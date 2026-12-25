@@ -1,3 +1,4 @@
+import { personalApi } from './personal.mjs'
 import { sharedInvites } from './shared.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -305,6 +306,7 @@ test('workerd + D1 + Chromium', { timeout: 230000 }, async (t) => {
     await link(a, '应用中心')
     await expect(a.getByRole('article')).toHaveCount(3)
     await expect(a.getByRole('alert')).toHaveCount(0)
+    assert.equal((await A('ai/personal', {})).status, 503) // No forwarding in manual HTTP preview
     assert.equal((await A('ai/ask', { question: 'again' })).status, 429)
     assert.equal((await B('ai/ask', { question: 'quota' })).status, 503)
     assert.equal((await B('ai/ask', { question: '长'.repeat(301) })).status, 422)
@@ -360,3 +362,5 @@ test('workerd + D1 + Chromium', { timeout: 230000 }, async (t) => {
 })
 
 test('limited shared invites', { timeout: 90000 }, sharedInvites)
+
+test('personal API', { timeout: 120000 }, personalApi)

@@ -8,6 +8,7 @@ interface Session {
   permissions: string[]
   applications: HubApplication[]
   sessionTag: string
+  expiresAt: number
 }
 export const session = shallowRef<Session>()
 export const applications = computed(() => session.value?.applications ?? [])
@@ -139,7 +140,7 @@ export function useApi() {
     validate()
     if (response.status === 401 && !busy.value) set(undefined, '登录已过期，请重新登录。')
     // The question form shows its own errors. Do not repeat them in unrelated views.
-    if (path !== '/api/ai/ask' && (response.status === 503 || response.status === 429))
+    if (!path.startsWith('/api/ai/') && (response.status === 503 || response.status === 429))
       message.value =
         (
           await response
