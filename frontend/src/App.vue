@@ -25,9 +25,10 @@ onMounted(() => restore())
   <template v-else>
     <header>
       <nav aria-label="主导航">
-        <RouterLink class="brand" to="/" lang="en">Personal Agent Hub</RouterLink>
+        <RouterLink class="brand" to="/" lang="en" aria-label="Personal Agent Hub"><span>Personal Agent&nbsp;</span>Hub</RouterLink>
         <RouterLink to="/">首页</RouterLink>
         <RouterLink to="/apps">应用中心</RouterLink>
+        <RouterLink to="/settings/ai">AI 模型设置</RouterLink>
         <div class="account">
           <strong :title="session.username">{{ session.username }}</strong>
           <span>{{ session.role === 'admin' ? '管理员' : '普通用户' }}</span>
@@ -60,5 +61,9 @@ header p { margin:0; padding:.5rem 1rem; text-align:center; }
   .account { width:100%; }
   .account button { margin-left:auto; }
   .account strong { max-width:45vw; }
+}
+@media (max-width:480px) {
+  .brand span { display:none; }
+  nav { column-gap:.75rem; }
 }
 </style>

@@ -14,6 +14,8 @@ from .auth.store import Accounts
 from .updates.checkout import Checkout
 from .updates.routes import update_router
 from .db import DEFAULT_DATABASE
+from .modules.ai.plan import Connections
+from .modules.ai.plan_routes import plan_router
 from .modules.bridge.routes import bridge_router
 from .modules.japanese.routes import japanese_router
 from .modules.poker.routes import poker_router
@@ -23,6 +25,7 @@ from .modules.poker.rooms import ROOMS, Rooms, room_router
 def create_app(database: Path = DEFAULT_DATABASE, *, updater: Checkout | None = None, ui_port: int = 5173) -> FastAPI:
     accounts = Accounts(database)
     game_lock = RLock()
+    connections = Connections(accounts)
     room_factory = Rooms
     games = {}
     next_cleanup = 0.0
@@ -74,6 +77,7 @@ def create_app(database: Path = DEFAULT_DATABASE, *, updater: Checkout | None = 
         finally:
             stop.set()
             await task
+            await asyncio.to_thread(connections.close)
 
     app = FastAPI(lifespan=lifespan, title="Personal Agent Hub Community", openapi_url=None, redirect_slashes=False)
     poker_routes = {("GET", "/api/poker/table"), ("GET", "/api/poker/review"),
@@ -89,6 +93,8 @@ def create_app(database: Path = DEFAULT_DATABASE, *, updater: Checkout | None = 
             db.execute("PRAGMA schema_version").fetchone()
         return {"status": "ok"}
 
+    app.state.connections = connections
+    app.include_router(plan_router(connections))
     app.include_router(room_router(get_rooms))
     app.include_router(poker_router(get_rooms))
     app.include_router(bridge_router(accounts.game_path, game_lock))

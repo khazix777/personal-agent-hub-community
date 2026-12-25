@@ -12,7 +12,7 @@ export function newPassword() {
 }
 
 // A private pipe keeps disposable test credentials out of command lines and logs.
-export function startServer(name: 'room' | 'settled' | 'update' | 'bridge', ...args: string[]) {
+export function startServer(name: 'room' | 'settled' | 'ai' | 'update' | 'bridge', ...args: string[]) {
   const password = newPassword()
   const child = spawn(python, ['-m', 'backend.tests.' + name + '_server', ...args],
     { cwd: root, stdio: ['pipe', 'inherit', 'inherit'] })

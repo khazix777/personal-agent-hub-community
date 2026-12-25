@@ -70,6 +70,21 @@ def install_auth(app: FastAPI, accounts: Accounts, ui_port: int, poker_routes: s
         request.state.user, request.state.tag = session
         if route in SHARED or (route in poker_routes and user.can("poker")):
             return
+        if path.startswith("/api/ai/"):
+            if not (route in {("GET", "/api/ai/state"), ("GET", "/api/ai/local")} or method == "POST" and path in {
+                    "/api/ai/start", "/api/ai/finish", "/api/ai/cancel", "/api/ai/models",
+                    "/api/ai/select", "/api/ai/usage", "/api/ai/test", "/api/ai/logout", "/api/ai/local/test"}):
+                return error(404, "没有这个接口")
+            if headers.getlist("x-hub-session") != [tag]:
+                return error(403, "请重新登录")
+            if method == "POST":
+                length = headers.get("content-length", "")
+                if (not length.isdecimal() or len(length) > 5 or int(length) > 4096
+                        or "transfer-encoding" in headers):
+                    return error(413, "请求大小无效")
+                if headers.get("content-type", "").split(";")[0].strip() != "application/json":
+                    return error(415, "请使用 JSON 请求")
+            return
         # Reject missing tags and unprivileged users before parsing any learning payload.
         if route in JAPANESE:
             if not user.can("japanese") or headers.getlist("x-hub-session") != [tag]:

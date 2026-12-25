@@ -7,10 +7,14 @@ anyio==4.16.0
     #   fastapi
     #   httpx2
     #   starlette
+cffi==2.1.1 ; platform_python_implementation != 'PyPy'
+    # via cryptography
 click==8.5.1
     # via uvicorn
 colorama==0.4.6 ; sys_platform == 'win32'
     # via pytest
+cryptography==51.0.1
+    # via pyjwt
 fastapi==0.165.2
     # via -r backend/requirements.in
 h11==0.16.0
@@ -35,12 +39,18 @@ packaging==26.4
     # via pytest
 pluggy==1.7.0
     # via pytest
+psutil==7.2.2
+    # via -r backend/requirements.in
+pycparser==3.12 ; implementation_name != 'PyPy' and platform_python_implementation != 'PyPy'
+    # via cffi
 pydantic==2.14.4
     # via fastapi
 pydantic-core==2.50.5
     # via pydantic
 pygments==2.21.0
     # via pytest
+pyjwt==2.15.1
+    # via -r backend/requirements.in
 pytest==9.2.0
     # via -r backend/requirements.in
 starlette==1.10.0

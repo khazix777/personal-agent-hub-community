@@ -13,6 +13,7 @@ const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: '/', component: Home, meta: { shared: true } },
+    { path: '/settings/ai', component: () => import('./modules/ai/Settings.vue'), meta: { shared: true } },
     { path: '/apps', component: Catalog, meta: { shared: true } },
     { path: '/apps/japanese', component: { render: () => h(Japanese) }, meta: { permission: 'japanese' } },
     { path: '/apps/bridge', component: { render: () => h(Bridge) }, meta: { permission: 'bridge' } },

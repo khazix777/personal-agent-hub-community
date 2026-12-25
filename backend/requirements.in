@@ -2,3 +2,5 @@ fastapi
 uvicorn
 pytest
 httpx2
+PyJWT[crypto]>=2.12,<3
+psutil>=7.0,<9
