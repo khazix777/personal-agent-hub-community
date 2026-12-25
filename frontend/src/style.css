@@ -2,22 +2,14 @@
 * { box-sizing: border-box; }
 body { margin: 0; }
 main { width: min(100% - 36px, 960px); margin-inline: auto; }
-header { border-bottom: 1px solid #ced7cd; }
-nav { display: flex; align-items: center; flex-wrap: wrap; gap: 1.4rem; padding: .65rem clamp(16px, 2vw, 32px); }
 a { color: #185745; text-underline-offset: .22em; }
-nav a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
-nav .router-link-exact-active:not(.brand) { text-decoration: underline; }
-.brand { margin-right: auto; font: bold 1.25rem Georgia, serif; }
 main { padding-block: clamp(2rem, 7vw, 5rem); }
 h1, h2, p { margin: 0 0 1rem; }
 h1 { font-size: clamp(2.1rem, 6vw, 4rem); line-height: 1.15; letter-spacing: -.04em; }
 h1[lang=en] { font-family: Georgia, serif; }
 h2 { font-size: 1.35rem; }
-.hero, article, .detail { border: 1px solid #cbd5ca; border-radius: 12px; padding: clamp(1.4rem, 4vw, 3rem); }
-.hero { color: #f6f8ec; background: #153c31; }
+article, .detail { border: 1px solid #cbd5ca; border-radius: 12px; padding: clamp(1.4rem, 4vw, 3rem); }
 .action { display: inline-block; padding: .65rem 1.15rem; margin-top: 1rem; border-radius: 6px; color: #163e30; background: #d8eeaa; text-decoration: none; font-weight: 650; }
-.service { display: flex; align-items: center; gap: 1rem; margin-top: 1.5rem; }
-.service h2 { margin: 0; }
 .status { display: inline-block; padding: .18rem .7rem; border-radius: 1rem; background: #e6e9dc; font-size: .88rem; }
 .online { background: #d9edce; }
 .error { color: #822e19; background: #f9e3d6; }
@@ -26,3 +18,53 @@ button { border: 1px solid #8b9c91; border-radius: 6px; padding: .4rem .8rem; co
 article, .detail { background: #fffef8; }
 article h2, .detail h1, .detail { margin-top: 1rem; }
 :focus-visible { outline: 3px solid #b77b18; outline-offset: 3px; }
+
+/* Shared platform surfaces. Applications retain their own controls and semantic palettes. */
+:root {
+  --hub-type: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --hub-bg:#080e1a;
+  --hub-text:#f1f6ff;
+  --hub-secondary:#d1dff0;
+  --hub-muted:#a9bbd1;
+  --hub-border:#293950;
+  --hub-accent:#84e1ff;
+  --hub-fill:linear-gradient(105deg,#89e9ff,#8eb8ff 82%);
+  --hub-panel:linear-gradient(130deg,#162539e8,#0e1728e6);
+}
+body { min-height:100dvh; }
+:root:has(.auth, .workspace, main > .bridge) { background:var(--hub-bg); }
+body:has(main > .bridge) {
+  background:var(--hub-bg);
+}
+body:has(.auth, .workspace) {
+  background:
+    radial-gradient(ellipse 56% 78% at 14% 24%,#1337636b,transparent),
+    radial-gradient(ellipse 55% 70% at 85% 87%,#26205b59,transparent),
+    var(--hub-bg);
+  color:var(--hub-text);
+}
+body:has(.auth, .workspace)::before {
+  content:""; position:fixed; inset:0; pointer-events:none; z-index:0;
+  background-image:linear-gradient(#7cb1ff12 1px,transparent 1px),linear-gradient(90deg,#7cb1ff12 1px,transparent 1px);
+  background-size:60px 60px; mask-image:radial-gradient(ellipse,#000d,transparent 86%);
+}
+.auth, .workspace, .hub-header { font-family:var(--hub-type); color:var(--hub-text); position:relative; }
+:is(.auth, .workspace) :focus-visible, .hub-header :focus-visible { outline:3px solid #a4eaff; outline-offset:4px; }
+@media (forced-colors:active) {
+  .auth button, .workspace a { border:1px solid ButtonText; }
+}
+
+.workspace { width:min(1120px,100% - 80px); padding:clamp(2.4rem,4.5vw,4.2rem) 0; }
+.workspace .eyebrow { display:flex; gap:.7rem; align-items:center; color:var(--hub-accent); font-size:.77rem; font-weight:650; letter-spacing:.18em; }
+.workspace .eyebrow::before { content:""; width:1.7rem; height:2px; background:currentColor; }
+.workspace .hub-action { display:inline-flex; gap:1.3rem; align-items:center; justify-content:center; text-decoration:none; color:#071a32;
+  font-weight:650; border-radius:11px; padding:.75rem 1.32rem; min-height:48px; background:var(--hub-fill); }
+.workspace .hub-action:hover { filter:brightness(1.08); }
+main.workspace + .update-bar { color:var(--hub-muted); }
+main.workspace + .update-bar button { background:#d1dff0; }
+main.workspace > .detail { color:#193b31; }
+/* Keep light work surfaces readable and the game palettes independent. */
+body:not(:has(.workspace,.auth,.poker,.bridge)) {
+  background:radial-gradient(ellipse at 80% 0%,#dfe9fd,transparent 54%),linear-gradient(130deg,#f6fafc,#eef4f8);
+}
+@media (max-width:780px) { .workspace { width:calc(100% - 36px); padding-block:1.55rem 3rem; } }

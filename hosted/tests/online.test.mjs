@@ -31,7 +31,12 @@ async function api(p) {
   }
 }
 async function play(page) {
+  await expect(page.getByRole('status')).toHaveText('服务在线')
+  await expect(page.locator('main a[href^="/apps/"]')).toHaveCount(0)
+  await width(page)
   await link(page, '进入应用中心')
+  await expect(page.getByRole('article')).toHaveCount(3)
+  await width(page)
   await link(page, '进入学习馆')
   await click(page, /学习新词/)
   await click(page, /翻卡/)
@@ -100,6 +105,25 @@ test('workerd + D1 + Chromium', { timeout: 230000 }, async (t) => {
     second = await device(browser, true)
   const a = first.page,
     b = second.page
+  await t.test('accessible workspace entry on desktop and mobile', async () => {
+    for (const page of [a, b]) {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      const login = button(page, '使用通行密钥登录')
+      await expect(login).toBeVisible()
+      await expect(page.locator('main')).toContainText('Personal Agent Hub')
+      await expect(page.locator('main')).not.toContainText(/扑克|桥牌|[♠♥♦♣]/)
+      await width(page)
+      await page.keyboard.press('Tab')
+      await expect(login).toBeFocused()
+      assert.notEqual(await login.evaluate((el) => getComputedStyle(el).outlineStyle), 'none')
+      await click(page, '注册账号')
+      await expect(page.getByLabel('邀请码')).toBeVisible()
+      await width(page)
+      assert.equal(await page.evaluate(() => document.getAnimations().length), 0)
+      await click(page, '返回登录')
+      await page.emulateMedia({ reducedMotion: 'no-preference' })
+    }
+  })
   const code = await invite(runtime.db)
   await register(a, '练习甲', code)
   await register(b, '练习乙', await invite(runtime.db))

@@ -1,0 +1,26 @@
+<script setup lang="ts">
+defineProps<{ name?: string }>()
+</script>
+<template>
+  <svg v-if="!name" class="hub-icon" aria-hidden="true" viewBox="0 0 40 40" fill="none" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M11.4 18.7 15 9a5.4 5.4 0 0 1 10 0l4.2 11.5-9.2 6.7" stroke="#75e5ff"/>
+    <path d="M25.5 15 34 22a5.4 5.4 0 0 1-5 9.2l-12-2-3.2-10.8" stroke="#a798ff"/>
+    <path d="m22.5 28.7-11.4 2.5a5.4 5.4 0 0 1-5-9.2l9.4-7.6 10 .6" stroke="#70adff"/>
+    <circle cx="20" cy="20.5" r="2.4" fill="#e3fbff"/>
+  </svg>
+  <svg v-else class="hub-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <path v-if="name==='home'" d="M3 11 12 3l9 8v9h-6v-6H9v6H3z"/>
+    <path v-else-if="name==='apps'" d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>
+    <path v-else-if="name==='ai'" d="M10 4c.7 6.2 2 7.6 8 9-6 1-7.5 3-8 8-1-5-2-7-8-8 6-1.4 7.2-3 8-9ZM19 2v6m-3-3h6"/>
+    <path v-else-if="name==='key'" d="M4 12a8 8 0 0 1 16 0v2M3 8a10 10 0 0 1 18 0M6 18c1.5-2 1.5-3 1.5-6a4.5 4.5 0 0 1 9 0c0 4 1 5 2 6M12 11v2c0 3-1 6-3 8m7-1-1.5-3M12.5 22l1-2"/>
+    <path v-else-if="name==='arrow'" d="M4 12h16m-6-6 6 6-6 6"/>
+    <path v-else-if="name==='logout'" d="M11 4H4v16h7m-1-8h11m-4-4 4 4-4 4"/>
+    <path v-else-if="name==='poker'" d="M12 2C9 6 3 9 3 14a4 4 0 0 0 7 2l-1 5h6l-1-5a4 4 0 0 0 7-2C21 9 15 6 12 2Z"/>
+    <path v-else-if="name==='bridge'" d="M2 17h20M6 20V5m12 15V5M2 12l4-5q6 10 12 0l4 5M10 12v5m4-5v5"/>
+    <path v-else-if="name==='japanese'" d="M3 5q4-2 9 1 5-3 9-1v14q-4-2-9 1-5-3-9-1zM12 6v14"/>
+    <path v-else d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/>
+  </svg>
+</template>
+<style scoped>
+.hub-icon { width:1.25em; height:1.25em; flex:none; vertical-align:middle; }
+</style>

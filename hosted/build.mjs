@@ -22,17 +22,16 @@ function put(file, data) {
   writeFileSync(dest, data)
 }
 const original = (name) => read('../frontend/src/' + name)
-const shell = original('Login.vue')
-put(
-  'src/Login.vue',
-  read('ui/Login.vue').replace('<!-- card-art -->', shell.match(/<svg[^]*?<\/svg>/)[0]) +
-    shell.slice(shell.indexOf('<style scoped>')),
-)
+put('src/Login.vue', read('ui/Login.vue'))
 put('src/session.ts', read('ui/session.ts'))
 put('src/modules/ai/Settings.vue', read('ui/Settings.vue'))
 put('index.html', read('../frontend/index.html'))
 const files = [
   'App.vue',
+  'HubIcon.vue',
+  'HubCover.vue',
+  'HubSignal.vue',
+  'AccessPanel.vue',
   'Home.vue',
   'main.ts',
   'Catalog.vue',
