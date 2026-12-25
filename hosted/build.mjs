@@ -32,6 +32,7 @@ const files = [
   'HubCover.vue',
   'HubSignal.vue',
   'AccessPanel.vue',
+  'modules/ai/ModelPanel.vue',
   'Home.vue',
   'main.ts',
   'Catalog.vue',

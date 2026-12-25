@@ -45,7 +45,7 @@ onMounted(() => restore())
       </nav>
       <p v-if="message" class="error" role="alert">{{ message }}</p>
     </header>
-    <main :key="session.sessionTag" :class="{ workspace: route.path === '/' || route.path === '/apps' }">
+    <main :key="session.sessionTag" :class="{ workspace: route.path === '/' || route.path === '/apps' || route.path === '/settings/ai' }">
       <RouterView v-if="allowed" :key="$route.fullPath" />
       <section v-else class="detail">
         <h1>无权访问</h1>
@@ -58,18 +58,18 @@ onMounted(() => restore())
 </template>
 
 <style scoped>
-.hub-header { background:#0b1321ef; border-bottom:1px solid #ffffff16; }
+header.hub-header { background:#f4f9fff5; border-bottom:1px solid var(--hub-border); }
 nav { max-width:1296px; margin:auto; display:flex; gap:clamp(1.6rem,5vw,5rem); align-items:center; padding:.85rem clamp(1.1rem,4vw,3rem); }
 .hub-header a { display:inline-flex; align-items:center; gap:.55rem; text-decoration:none; min-height:44px; color:var(--hub-muted); }
 .hub-header a.brand { font-size:1.25rem; font-weight:680; color:var(--hub-text); letter-spacing:-.03em; white-space:nowrap; }
 .brand .hub-icon { height:2.2rem; width:2.2rem; }
 .destinations { display:flex; gap:.4rem; }
 .destinations a { border-radius:10px; padding:.45rem 1rem; font-size:.925rem; }
-.destinations a.router-link-exact-active { color:#a8eaff; background:#17304b; }
-.destinations a:hover, .account button:hover { color:var(--hub-text); background:#203149; }
+.destinations a.router-link-exact-active { color:#134f9c; background:#d5eaff; }
+.destinations a:hover, .account button:hover { color:var(--hub-text); background:#e0eeff; }
 .account { display:flex; align-items:center; gap:.68rem; min-width:0; margin-left:auto; }
-.avatar { display:grid; place-items:center; width:2.12rem; height:2.12rem; flex:none; color:#cbeaff;
-  border:1px solid #416388; border-radius:50%; background:linear-gradient(120deg,#1c465d,#303458); font-weight:600; }
+.avatar { display:grid; place-items:center; width:2.12rem; height:2.12rem; flex:none; color:#254679;
+  border:1px solid #aac3e6; border-radius:50%; background:linear-gradient(120deg,#bfe8ff,#d8d8ff); font-weight:600; }
 .identity { display:grid; min-width:0; line-height:1.45; }
 .identity strong { max-width:min(15vw,13rem); text-overflow:ellipsis; overflow:hidden; white-space:nowrap; font-size:.9rem; }
 .identity span { font-size:.75rem; color:var(--hub-muted); }

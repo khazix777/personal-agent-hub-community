@@ -22,49 +22,57 @@ article h2, .detail h1, .detail { margin-top: 1rem; }
 /* Shared platform surfaces. Applications retain their own controls and semantic palettes. */
 :root {
   --hub-type: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-  --hub-bg:#080e1a;
-  --hub-text:#f1f6ff;
-  --hub-secondary:#d1dff0;
-  --hub-muted:#a9bbd1;
-  --hub-border:#293950;
-  --hub-accent:#84e1ff;
-  --hub-fill:linear-gradient(105deg,#89e9ff,#8eb8ff 82%);
-  --hub-panel:linear-gradient(130deg,#162539e8,#0e1728e6);
+  --hub-bg:#e8f2ff;
+  --hub-radius:20px;
+  --hub-field:#f7fbff;
+  --hub-line:#728ead;
+  --hub-shadow:0 14px 38px #32578f12, inset 0 1px 0 #ffffffa6;
+  --hub-text:#152b4e;
+  --hub-secondary:#2e496b;
+  --hub-muted:#415b7d;
+  --hub-border:#bacee6;
+  --hub-accent:#14599f;
+  --hub-fill:linear-gradient(105deg,#1268ba,#4c50c4 94%);
+  --hub-panel:linear-gradient(130deg,#ffffffed,#f4f8ffdc);
 }
-body { min-height:100dvh; }
-:root:has(.auth, .workspace, main > .bridge) { background:var(--hub-bg); }
-body:has(main > .bridge) {
-  background:var(--hub-bg);
-}
-body:has(.auth, .workspace) {
+:root { background:var(--hub-bg); }
+body {
+  min-height:100dvh;
   background:
-    radial-gradient(ellipse 56% 78% at 14% 24%,#1337636b,transparent),
-    radial-gradient(ellipse 55% 70% at 85% 87%,#26205b59,transparent),
-    var(--hub-bg);
-  color:var(--hub-text);
+    radial-gradient(ellipse 56% 78% at 14% 24%,var(--mist-left,#b4e9f9ab),transparent),
+    radial-gradient(ellipse 55% 70% at 85% 87%,var(--mist-right,#c7c7ffa1),transparent),
+    linear-gradient(135deg,#deedff,var(--hub-bg) 48%,#e0e7ff);
 }
-body:has(.auth, .workspace)::before {
+body:has(main > :is(.room-list,.bridge,.poker)) {
+  --mist-left:#a6d6efc9;
+  --mist-right:#9ddfcfb8;
+  --hub-bg:#d6e8f4;
+}
+body:has(main > .jp) {
+  --mist-left:#ffe4cdcf;
+  --mist-right:#ebd6ef9e;
+  --hub-bg:#faf5f2;
+}
+body:has(.auth, .workspace, .room-list, .jp)::before {
   content:""; position:fixed; inset:0; pointer-events:none; z-index:0;
-  background-image:linear-gradient(#7cb1ff12 1px,transparent 1px),linear-gradient(90deg,#7cb1ff12 1px,transparent 1px);
+  background-image:linear-gradient(#3b6cbb13 1px,transparent 1px),linear-gradient(90deg,#3b6cbb13 1px,transparent 1px);
   background-size:60px 60px; mask-image:radial-gradient(ellipse,#000d,transparent 86%);
 }
-.auth, .workspace, .hub-header { font-family:var(--hub-type); color:var(--hub-text); position:relative; }
-:is(.auth, .workspace) :focus-visible, .hub-header :focus-visible { outline:3px solid #a4eaff; outline-offset:4px; }
+.auth, .workspace, .room-list, .hub-header { color-scheme:light; font-family:var(--hub-type); color:var(--hub-text); position:relative; }
+:is(.auth, .workspace, .room-list, .jp) :focus-visible, .hub-header :focus-visible { outline:3px solid #114ec5; outline-offset:4px; }
 @media (forced-colors:active) {
   .auth button, .workspace a { border:1px solid ButtonText; }
 }
 
 .workspace { width:min(1120px,100% - 80px); padding:clamp(2.4rem,4.5vw,4.2rem) 0; }
+.workspace:has(> .ai-settings) { max-width:840px; padding-block:clamp(1rem,3.5vw,3rem) 3rem; }
 .workspace .eyebrow { display:flex; gap:.7rem; align-items:center; color:var(--hub-accent); font-size:.77rem; font-weight:650; letter-spacing:.18em; }
 .workspace .eyebrow::before { content:""; width:1.7rem; height:2px; background:currentColor; }
-.workspace .hub-action { display:inline-flex; gap:1.3rem; align-items:center; justify-content:center; text-decoration:none; color:#071a32;
+.workspace .hub-action { display:inline-flex; gap:1.3rem; align-items:center; justify-content:center; text-decoration:none; color:white;
   font-weight:650; border-radius:11px; padding:.75rem 1.32rem; min-height:48px; background:var(--hub-fill); }
-.workspace .hub-action:hover { filter:brightness(1.08); }
+.workspace .hub-action:hover { filter:brightness(.94); }
 main.workspace + .update-bar { color:var(--hub-muted); }
-main.workspace + .update-bar button { background:#d1dff0; }
+main.workspace + .update-bar button { color:var(--hub-accent); background:var(--hub-field); border-color:var(--hub-line); }
 main.workspace > .detail { color:#193b31; }
-/* Keep light work surfaces readable and the game palettes independent. */
-body:not(:has(.workspace,.auth,.poker,.bridge)) {
-  background:radial-gradient(ellipse at 80% 0%,#dfe9fd,transparent 54%),linear-gradient(130deg,#f6fafc,#eef4f8);
-}
+main:has(> .room-list) { width:min(1100px,100% - 36px); padding-block:clamp(1.4rem,4vw,4rem) 2rem; }
 @media (max-width:780px) { .workspace { width:calc(100% - 36px); padding-block:1.55rem 3rem; } }

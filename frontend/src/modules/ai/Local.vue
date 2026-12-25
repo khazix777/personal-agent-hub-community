@@ -54,7 +54,7 @@ onMounted(probe)
 </script>
 
 <template>
-  <section class="local" aria-label="免费本地 AI" :aria-busy="!!busy">
+  <section class="local model-card" aria-label="免费本地 AI" :aria-busy="!!busy">
     <div class="line">
       <h2>免费本地 AI <span v-if="local" :class="{ready:local.models.length}">{{ local.status }}</span></h2>
       <button :disabled="!!busy || disabled" @click="probe">重新检测</button>
@@ -63,7 +63,7 @@ onMounted(probe)
     <p v-if="busy" role="status">{{ busy }}</p>
     <p v-if="error" role="alert" class="error">{{ error }}</p>
     <template v-if="local">
-      <p>{{ local.detail }}</p>
+      <p :class="{ empty: !local.models.length }">{{ local.detail }}</p>
       <p class="hardware">可用内存 {{ local.memory }} GiB · 预计磁盘可用 {{ local.disk == null ? '未知' : local.disk + ' GiB' }} ·
         {{ local.gpu ? '已加载模型占用显存 ' + local.gpu + ' MiB' : '未检测到模型使用显存' }}</p>
       <form v-if="local.models.length" @submit.prevent="send">
@@ -98,21 +98,16 @@ onMounted(probe)
 
 <style scoped>
 .local, form, label { display:grid; gap:.65rem; grid-template-columns:minmax(0, 1fr); }
-.local { background:white; border:1px solid #dce4de; border-radius:16px; padding:clamp(1rem,3vw,1.6rem); margin-bottom:1rem; font-size:.93rem; overflow-wrap:anywhere; }
 h2, p, ol { margin:0; }
 h2 { font-size:1.25rem; }
 .line { display:flex; align-items:center; gap:.5rem; justify-content:space-between; flex-wrap:wrap; }
-span { display:inline-block; font-size:.8rem; border-radius:20px; padding:.2rem .6rem; background:#fcf0da; color:#834519; vertical-align:middle; }
-.ready { background:#e0f0e5; color:#16553f; }
-.hardware, small { color:#475f56; font-size:.86rem; }
-button, select, textarea { font:inherit; background:white; color:inherit; border:1px solid #bdcdc3; padding:.45rem .8rem; border-radius:9px; min-height:40px; }
-textarea { resize:vertical; }
-button, summary { cursor:pointer; font-weight:600; }
-.primary:enabled { background:#175a44; color:white; }
-button:disabled { cursor:default; color:#65736b; background:#eff2ef; }
-.answer { background:#eff8f2; padding:1rem; border-radius:10px; white-space:pre-wrap; }
-details { border-top:1px solid #dce4de; padding-top:.75rem; }
+span { display:inline-block; font-size:.8rem; border-radius:20px; padding:.2rem .6rem; background:#fff1d9; color:#824310; vertical-align:middle; }
+.ready { background:#d5f5ed; color:#12614c; }
+.empty { padding:.75rem 1rem; background:#edf1ff; color:#4b438c; border-radius:10px; }
+.hardware, small { color:var(--hub-muted); font-size:.86rem; }
+details { border-top:1px solid var(--hub-border); padding-top:.75rem; }
+summary { cursor:pointer; padding:.45rem 0; }
 ol { padding-left:1.2rem; }
 li { margin-top:.5rem; }
-code { background:#f0f3f1; }
+code { background:#e6efff; }
 </style>

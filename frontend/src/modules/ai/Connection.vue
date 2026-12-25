@@ -133,9 +133,9 @@ async function test() {
 </script>
 
 <template>
-  <section class="ac-plan" aria-label="ChatGPT 套餐" :aria-busy="!!busy">
+  <section class="ac-plan model-card" aria-label="ChatGPT 套餐" :aria-busy="!!busy">
     <div class="ac-row">
-      <h2>ChatGPT 套餐 <span class="ac-pill">{{ current ? '已连接' : '未连接' }}</span></h2>
+      <h2>ChatGPT 套餐 <span class="ac-pill" :class="{ connected: current }">{{ current ? '已连接' : '未连接' }}</span></h2>
       <a :href="usageUrl" target="_blank" rel="noopener noreferrer">管理 ChatGPT 用量 ↗</a>
     </div>
     <p v-if="current">当前账号与工作区注册 ID　<b>{{ profileName(current) }}</b></p>
@@ -182,7 +182,7 @@ async function test() {
               <option v-for="n in 6" :key="n" :value="n">{{ n }}</option>
             </select>
           </label>
-          <button class="ac-primary" :disabled="!plan.catalog.length || (!plan.paused && (!plan.available || limit === plan.daily_limit))" @click="act('正在保存…', () => usage(false))">
+          <button class="primary" :disabled="!plan.catalog.length || (!plan.paused && (!plan.available || limit === plan.daily_limit))" @click="act('正在保存…', () => usage(false))">
             {{ plan.paused ? '启用套餐用量' : '保存上限' }}
           </button>
           <button v-if="!plan.paused" @click="act('正在暂停…', () => usage(true))">暂停套餐用量</button>
@@ -204,34 +204,28 @@ async function test() {
     <dialog ref="welcome" aria-labelledby="plan-welcome">
       <h2 id="plan-welcome">已连接 ChatGPT 套餐</h2>
       <p>启用后，获准的请求会使用此账号的套餐或已有 credits。可随时在 <a :href="usageUrl" target="_blank" rel="noopener noreferrer">ChatGPT 设置</a> 中管理用量。</p>
-      <button class="ac-primary" @click="welcome?.close()">我知道了</button>
+      <button class="primary" @click="welcome?.close()">我知道了</button>
     </dialog>
   </section>
 </template>
 
 <style scoped>
-.ac-plan { display:grid; grid-template-columns:minmax(0,1fr); gap:.55rem; border-bottom:1px solid #dce4de; padding-bottom:1rem; font-size:.93rem; overflow-wrap:anywhere; }
-.ac-plan :is(h2,p) { margin:0; }
-.ac-plan h2 { font-size:1.25rem; }
-.ac-plan .ac-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.6rem; }
-.ac-plan .ac-pill { font-size:.82rem; font-weight:600; border-radius:20px; padding:.22rem .65rem; vertical-align:middle; background:#e0f0e5; color:#16553f; }
-.ac-plan .ac-amber { color:#90421d; }
-.ac-plan .ac-warn { color:#802a1d; background:#ffeadf; padding:.65rem .85rem; border-radius:8px; }
-.ac-plan fieldset { border:none; padding:0; margin:0; min-width:0; display:grid; grid-template-columns:minmax(0,1fr); gap:.55rem; }
-.ac-plan button,.ac-plan select { color:inherit; border:1px solid #bdcdc3; background:white; border-radius:9px; min-height:40px; padding:.42rem .8rem; font:inherit; font-size:.92rem; }
-.ac-plan select { display:block; width:100%; margin-top:.25rem; }
-.ac-plan button { font-weight:600; }
-.ac-plan button:disabled,.ac-plan select:disabled { cursor:default; color:#65736b; background:#eff2ef; border-color:transparent; }
-.ac-plan button:enabled:hover { border-color:#175a44; background:#e0f0e5; }
-.ac-plan button.ac-primary:enabled { color:white; background:#175a44; border-color:transparent; }
-.ac-plan .ac-check { display:flex; align-items:center; gap:.5rem; }
-.ac-plan input[type=checkbox] { margin:0; width:18px; height:18px; flex:none; accent-color:#175a44; }
+.ac-plan, fieldset { display:grid; grid-template-columns:minmax(0,1fr); gap:.75rem; }
+h2, p { margin:0; }
+h2 { font-size:1.25rem; }
+.ac-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.6rem; }
+.ac-pill { display:inline-block; font-size:.82rem; font-weight:600; border-radius:20px; padding:.22rem .65rem; vertical-align:middle; background:#e8effb; color:#41577b; }
+.connected { background:#d5f5ed; color:#12614c; }
+.ac-amber { color:#90421d; }
+fieldset { border:none; padding:0; margin:0; min-width:0; }
+select { margin-top:.35rem; }
+.ac-check { display:flex; align-items:center; gap:.5rem; }
+input[type=checkbox] { margin:0; width:18px; height:18px; flex:none; accent-color:var(--hub-accent); }
 .ac-plan-controls { display:flex; flex-wrap:wrap; align-items:end; gap:.6rem; margin-top:.35rem; }
-.ac-plan-controls label { min-width:0; flex:1 1 14rem; font-weight:600; }
-.ac-plan-controls select { font-weight:400; }
-.ac-plan dialog { width:min(460px,96%); max-height:90dvh; border:0; background:white; color:inherit; padding:1.5rem; border-radius:16px; }
-.ac-plan dialog::backdrop { background:#102d26a6; }
-.ac-plan dialog p { margin-block:1rem; }
+.ac-plan-controls label { min-width:0; flex:1 1 14rem; }
+dialog { width:min(460px,94%); max-height:90dvh; border:0; background:var(--hub-field); color:inherit; padding:1.5rem; border-radius:16px; }
+dialog::backdrop { background:#142947a6; }
+dialog p { margin-block:1rem; }
 .ac-plan button[data-oai-siwc-button]:enabled { background:#111; color:white; border-radius:24px; padding-inline:1.2rem; }
 @media (max-width:540px) {
   .ac-plan-controls label { flex-basis:100%; }
