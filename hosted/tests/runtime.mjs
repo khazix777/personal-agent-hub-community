@@ -73,19 +73,22 @@ export async function start(dir, fresh = true) {
     await mf.ready
     const db = await mf.getD1Database('DB')
     if (fresh) {
-      const migration = readFileSync('migrations/0001_online.sql', 'utf8')
-      const statements = migration
-        .replace(/^--.*$/gm, '')
-        .trim()
-        .split(/;\s*(?=CREATE |$)/)
-        .filter(Boolean)
-      await db.batch(statements.map((s) => db.prepare(s)))
+      await migrate(db, '0001_online')
+      if (fresh !== 'legacy') await migrate(db, '0002_shared_invites')
     }
     return { db, stop: () => mf.dispose() }
   } catch (e) {
     await mf.dispose()
     throw e
   }
+}
+export async function migrate(db, name) {
+  const statements = readFileSync('migrations/' + name + '.sql', 'utf8')
+    .replace(/^--.*$/gm, '')
+    .trim()
+    .split(/;\s*(?=CREATE |DROP |$)/)
+    .filter(Boolean)
+  await db.batch(statements.map((s) => db.prepare(s)))
 }
 export async function invite(db) {
   const code = random()

@@ -1,3 +1,4 @@
+import { sharedInvites } from './shared.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -320,3 +321,5 @@ test('workerd + D1 + Chromium', { timeout: 230000 }, async (t) => {
     assert.equal((await send('auth/begin', {})).status, 429)
   })
 })
+
+test('limited shared invites', { timeout: 90000 }, sharedInvites)
