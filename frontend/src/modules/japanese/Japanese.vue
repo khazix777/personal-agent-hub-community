@@ -258,8 +258,17 @@ function advance() {
 </template>
 
 <style scoped>
+.jp {
+  --ink:var(--hub-text); --muted:#536077; --line:#ccd7e4; --accent:#a23c2c; --wash:#ffe3d3;
+  position:relative; font-family:var(--hub-type);
+}
 .jp:focus { outline:none; }
-.jp .cover { background:linear-gradient(118deg,#faecdd 10%,#f8e1c8 75%,#f4c89c); color:#462c23; }
+.jp .tile {
+  border-radius:var(--hub-radius); border-color:var(--line);
+  background:linear-gradient(128deg,#fffdf9f2,#f5f9fff0); box-shadow:var(--hub-shadow);
+}
+.jp .cover { box-shadow:var(--hub-shadow); border:1px solid #ebcfc4; }
+.jp .cover { background:linear-gradient(118deg,#fff4e9 10%,#fbe4d6 72%,#f6d1b4); color:#462c23; }
 .jp h1,.jp [lang=ja],.topic-title,.seal { font-family:"Yu Mincho","Noto Serif CJK JP","Songti SC",serif; }
 .jp .cover p { font-size:.94rem; text-shadow:0 0 6px #fff; }
 .topics,.bank { display:grid; gap:.85rem; grid-template-columns:repeat(4,minmax(0,1fr)); }

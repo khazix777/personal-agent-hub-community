@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useApi } from '../../session'
 import { onMounted, onUnmounted, ref } from 'vue'
+import HubIcon from '../../HubIcon.vue'
 import WalletSummary from './WalletSummary.vue'
 import type { Room } from './table'
 const requestApi = useApi()
@@ -22,7 +23,7 @@ onUnmounted(() => { stopped = true; clearTimeout(timer) })
 </script>
 <template>
   <section class="room-list">
-    <h2>本地牌室</h2>
+    <h2><HubIcon name="poker" />本地牌室</h2>
     <WalletSummary v-if="rooms.length" :wallet="rooms[0].wallet" />
     <p v-if="unavailable">牌室服务暂不可用，正在重连。</p>
     <div class="grid">
@@ -37,9 +38,38 @@ onUnmounted(() => { stopped = true; clearTimeout(timer) })
   </section>
 </template>
 <style scoped>
-.room-list { margin:1.6rem 0; }
-.room-list h3 { margin:0 0 .5rem; }
-.room-list .grid { margin:.6rem 0 1rem; }
-.room-list article { background:#eef3ec; }
-.room-list article a + a { margin-left:1rem; }
+h2 { display:flex; gap:.55rem; align-items:center; font-size:clamp(1.65rem,3vw,2.3rem); }
+h2 .hub-icon { color:#12716f; width:1em; }
+.wallet, article {
+  border:1px solid #b2cde1; border-radius:var(--hub-radius); box-shadow:var(--hub-shadow);
+  padding:clamp(1.1rem,2.5vw,1.8rem);
+}
+.room-list .wallet {
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:0; text-align:center;
+  background:linear-gradient(110deg,#eff9ffdf,#cce9f8f0 52%,#bcf0e5db); padding-inline:.5rem;
+}
+.wallet :deep(div + div) { border-left:1px solid #a6c9dc; }
+.wallet :deep(dt) { color:var(--hub-muted); }
+.wallet :deep(dd) { font-size:clamp(1.15rem,2.1vw,1.65rem); }
+.grid { margin:1.3rem 0 1rem; }
+article { background:linear-gradient(135deg,#ffffffed,#edf8ffdf); }
+h3 { margin:0 0 .6rem; font-size:1.3rem; }
+article p { color:var(--hub-muted); margin-bottom:1.15rem; }
+a { display:inline-flex; align-items:center; min-height:44px; font-weight:600; color:var(--hub-accent); }
+article a { padding:0 1.2rem; border-radius:11px; color:white; background:linear-gradient(115deg,#087573,#195799); text-decoration:none; }
+article a + a { margin-left:.5rem; color:var(--hub-accent); background:transparent; }
+a:hover { text-decoration:underline; }
+@media(max-width:600px) {
+  .grid { gap:.8rem; margin-top:1rem; }
+  .wallet :deep(dt) { font-size:.78rem; }
+  article { display:grid; grid-template-columns:1fr auto; align-items:center; gap:.3rem; }
+  h3, article p { margin:0; }
+  article p { font-size:.91rem; grid-area:2/1; }
+  article a { justify-content:center; padding:0 .85rem; }
+  article a + a { margin:0; }
+}
+@media(max-width:355px) {
+  article { display:block; }
+  article p { margin:.5rem 0; }
+}
 </style>

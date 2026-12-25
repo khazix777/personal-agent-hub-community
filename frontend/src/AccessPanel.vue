@@ -23,8 +23,8 @@ defineProps<{ registering: boolean }>()
 .wordmark { font:540 clamp(1.85rem,3.9vw,3.45rem)/1.12 var(--hub-type); letter-spacing:-.055em; margin-top:.5rem; }
 .wordmark strong { font-weight:700; }
 .auth-panel { position:relative; min-width:0; padding:clamp(2rem,3.6vw,3.1rem); border-radius:26px;
-  background:linear-gradient(135deg,#18263cde,#101928ee 58%,#121d31e8) padding-box,linear-gradient(135deg,#536983,#243248 48%,#3c4460) border-box;
-  border:1px solid transparent; box-shadow:0 26px 100px #01050f61; }
+  background:linear-gradient(135deg,#ffffffed,#f6faffee 58%,#eef2ffeb) padding-box,linear-gradient(135deg,#ffffff,#b5cce5 48%,#a6b9e5) border-box;
+  border:1px solid transparent; box-shadow:0 26px 100px #34558c24; }
 .auth-brand { display:flex; align-items:center; gap:.65rem; color:var(--hub-secondary); font-size:.9rem; letter-spacing:.08em; margin-bottom:2.1rem; }
 .auth-brand .hub-icon { width:2.25rem; height:2.25rem; }
 .auth-panel :deep(h1) { margin:0 0 .85rem; font-size:2rem; letter-spacing:.015em; }
@@ -33,11 +33,11 @@ defineProps<{ registering: boolean }>()
 .auth-panel :deep(label) { margin:.95rem 0 .4rem; font-weight:600; }
 .auth-panel :deep(small) { color:var(--hub-muted); margin-top:.4rem; font-size:.82rem; }
 .auth-panel :deep(input), .auth-panel :deep(.submit) { width:100%; min-height:50px; border-radius:11px; padding:.62rem .9rem; font:inherit; }
-.auth-panel :deep(input) { color-scheme:dark; background:#081120c9; border:1px solid #738aab; color:var(--hub-text); }
+.auth-panel :deep(input) { background:var(--hub-field); border:1px solid var(--hub-line); color:var(--hub-text); }
 .auth-panel :deep(input:focus) { border-color:var(--hub-accent); }
-.auth-panel :deep(.submit) { display:flex; align-items:center; justify-content:center; gap:.6rem; background:var(--hub-fill); margin-top:1.7rem; color:#071a32; border:0; font-weight:700; }
-.auth-panel :deep(.submit:enabled:hover) { filter:brightness(1.08); }
-.auth-panel :deep(.error) { color:#ffcbc6; background:#502431; padding:.6rem .85rem; border-radius:8px; margin:.9rem 0 0; font-size:.9rem; }
+.auth-panel :deep(.submit) { display:flex; align-items:center; justify-content:center; gap:.6rem; background:var(--hub-fill); margin-top:1.7rem; color:white; border:0; font-weight:700; }
+.auth-panel :deep(.submit:enabled:hover) { filter:brightness(.94); }
+.auth-panel :deep(.error) { color:#8b2738; background:#ffe9ed; padding:.6rem .85rem; border-radius:8px; margin:.9rem 0 0; font-size:.9rem; }
 .auth-panel :deep(.switch) { margin-top:1rem; text-align:center; font-size:.925rem; color:var(--hub-muted); }
 .auth-panel :deep(.switch button) { min-height:44px; padding:0 .45rem; background:none; color:var(--hub-accent); border:0; font-weight:600; text-underline-offset:.26em; }
 .auth-panel :deep(.switch button:hover) { text-decoration:underline; }

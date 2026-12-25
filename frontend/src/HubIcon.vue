@@ -3,10 +3,10 @@ defineProps<{ name?: string }>()
 </script>
 <template>
   <svg v-if="!name" class="hub-icon" aria-hidden="true" viewBox="0 0 40 40" fill="none" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M11.4 18.7 15 9a5.4 5.4 0 0 1 10 0l4.2 11.5-9.2 6.7" stroke="#75e5ff"/>
-    <path d="M25.5 15 34 22a5.4 5.4 0 0 1-5 9.2l-12-2-3.2-10.8" stroke="#a798ff"/>
-    <path d="m22.5 28.7-11.4 2.5a5.4 5.4 0 0 1-5-9.2l9.4-7.6 10 .6" stroke="#70adff"/>
-    <circle cx="20" cy="20.5" r="2.4" fill="#e3fbff"/>
+    <path d="M11.4 18.7 15 9a5.4 5.4 0 0 1 10 0l4.2 11.5-9.2 6.7" stroke="#007eac"/>
+    <path d="M25.5 15 34 22a5.4 5.4 0 0 1-5 9.2l-12-2-3.2-10.8" stroke="#684acb"/>
+    <path d="m22.5 28.7-11.4 2.5a5.4 5.4 0 0 1-5-9.2l9.4-7.6 10 .6" stroke="#2d60cd"/>
+    <circle cx="20" cy="20.5" r="2.4" fill="#234d8f"/>
   </svg>
   <svg v-else class="hub-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
     <path v-if="name==='home'" d="M3 11 12 3l9 8v9h-6v-6H9v6H3z"/>

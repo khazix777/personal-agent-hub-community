@@ -52,5 +52,5 @@ defineProps<{ app: string }>()
   </svg>
 </template>
 <style scoped>
-svg { width:100%; display:block; background:radial-gradient(ellipse at 50% 60%, var(--tint,#1b4474),transparent 80%); color:var(--tone); }
+svg { width:100%; display:block; background:radial-gradient(ellipse at 50% 60%, var(--tint,#1b4474),transparent 85%),linear-gradient(130deg,#224168,#293656); color:var(--ink); }
 </style>
