@@ -42,7 +42,28 @@ npm run preview
 
 只在本机浏览器打开 `http://localhost:8793`，使用刚生成的邀请码。这个回环地址仅供测试，不能转发给朋友。手动预览的云问答处于关闭状态。
 
-## 个人免费账号发布
+## 用社区仓库的 GitHub Actions 发布
+
+这是仓库所有者的操作。先审查变更并合入社区版 main。使用 [GitHub 公共仓库的免费标准 Linux 运行器](https://docs.github.com/en/billing/concepts/product-billing/github-actions)和 [Cloudflare API 令牌](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/)。无需启用 Workers Builds、付费运行器或任何付费套餐。发布前核对个人账户仍为 **Workers Free**、D1 和 workers.dev 可用。遇到付款、升级、要求扩大权限或无法确认套餐时停止。
+
+1. 在[社区仓库的 Environments](https://github.com/khazix777/personal-agent-hub-community/settings/environments) 建立 `hub-production`。[限制部署分支](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)选 **Selected branches and tags**，仅添加 **Branch** 类型的 `main`，不允许标签。先完成限制再保存令牌。没有该保护时请停止。定期审核所有能修改 main 和环境的人及应用。
+2. 核对已有的独立 D1 `hub-friends`，不要重复建库。将下表四项作为该环境的 **Environment variables**。ID 和子域由所有者核对，避免在代码、截图或运行日志中公布。
+
+| 变量 | 取值 |
+| --- | --- |
+| `CLOUDFLARE_ACCOUNT_ID` | 个人 Free 账户的 32 位小写十六进制 ID |
+| `HUB_D1_DATABASE_ID` | 上述数据库的 UUID，勿填库名 |
+| `HUB_SUBDOMAIN` | 个人 workers.dev 子域前缀，不含协议、Worker 名及域名后缀 |
+| `HUB_ENABLE_FREE_AI` | 首次填 `false`。仅在完成下文 AI 免费资格、条款和授权核对后才能改为 `true` 并重新发布 |
+
+3. 本人到 Cloudflare 的 API Tokens 页面撤销先前未使用的部署令牌，重新创建有效期 90 天、资源只选该个人账户的自定义令牌。账户权限仅 **Workers Scripts Edit、D1 Edit、Account Settings Read**。本人将新值直接粘贴到上面受限环境的 **Environment secrets**，名称为 `CLOUDFLARE_API_TOKEN`。不要使用普通仓库变量、整个仓库共享的密钥、构建平台默认令牌、聊天、命令行或工作流输入来传递。到期前按相同范围轮换，泄露立即撤销。
+4. 首次发布保持仓库变量 `HUB_AUTO_DEPLOY` 未设置。由所有者打开 **Actions → Deploy hub-friends → Run workflow**，选择 `main`，核对当前提交、迁移和免费套餐后勾选 `workers_free`。在已有数据的库上迁移前按下文做备份。只运行官方社区仓库当前 main，分支、标签、分叉、其他触发人及过期提交均不发布。不要开启调试日志。
+5. 流程串行构建两套前端，生成临时配置，应用待执行的 D1 迁移，执行 Worker 预检，最后发布在线 Worker 及其静态资源。令牌只提供给迁移和正式部署命令。失败即停。迁移与部署并非同一事务，失败后先检查迁移记录和在线版本，不要删库重试。上线后在 Cloudflare 控制台核对 HTTPS 域名，并按下文第 4 步验收、发邀请。
+6. 首次手动发布成功且所有者另行同意后，才可在 **Settings → Secrets and variables → Actions → Variables** 设置**仓库变量** `HUB_AUTO_DEPLOY=true`，允许所有者推送经审核的 main 更新时发布。任务判断在进入环境前执行，所以此开关不能仅设在环境内。删除此变量即可恢复仅手动发布。套餐、权限或迁移有变化时先关掉自动发布，重新核对。
+
+## 仅供新建独立站点的本机发布步骤
+
+已有上述 GitHub Actions 环境时跳过以下建库、登录及命令行部署命令。两种途径都要核验域名、邀请码及免费模型资格。
 
 1. 仅在持有人明确授权发布后继续。若另设预发布站，必须使用另一个 Worker 名、单独创建的 D1 和各自的配置、邀请码与测试账号。仅改变 URL 无法隔离数据，禁止从生产复制数据或共用数据库。默认的本地模拟器已使用独立存储。使用本人的 Cloudflare 账号，在控制台核对 **Workers Free**、D1 免费额度和可用的 workers.dev 子域。不能确认免费状态、出现付款要求、已有付费用量或模型不再免费时停止。无需绑卡、购买域名、预付额度或开通付费套餐。确认账号下没有同名 Worker 或数据库，避免覆盖其他服务。
 2. 在已通过上述检查的 hosted 目录执行以下命令。本人在浏览器完成登录授权。若有多个账号，先选定个人账号并设置当前进程的 CLOUDFLARE_ACCOUNT_ID，再继续。请勿把凭据发给任何人。

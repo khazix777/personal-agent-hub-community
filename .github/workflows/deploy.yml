@@ -1,0 +1,119 @@
+name: Deploy hub-friends
+
+on:
+  workflow_dispatch:
+    inputs:
+      workers_free:
+        description: I verified Workers Free on the personal account and reviewed this main revision
+        type: boolean
+        required: true
+        default: false
+  push:
+    branches: [main]
+
+# Fetch the public main ref without a GitHub token. No third-party actions.
+permissions: {}
+
+jobs:
+  deploy:
+    if: >-
+      github.repository == 'khazix777/personal-agent-hub-community' &&
+      github.repository_id == '1510849725' &&
+      github.event.repository.private == false &&
+      github.ref == 'refs/heads/main' &&
+      github.actor == 'khazix777' && github.triggering_actor == 'khazix777' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.workers_free == true) ||
+       (github.event_name == 'push' && vars.HUB_AUTO_DEPLOY == 'true'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: hub-production
+    concurrency:
+      group: hub-friends-production
+      cancel-in-progress: false
+    defaults:
+      run:
+        shell: bash
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+      WRANGLER_LOG_SANITIZE: 'true'
+      WRANGLER_HIDE_BANNER: 'true'
+      CI: 'true'
+    steps:
+      - name: Verify current public main and select preinstalled Node 24
+        run: |
+          set -euo pipefail
+          git init -q
+          git remote add origin https://github.com/khazix777/personal-agent-hub-community.git
+          git fetch -q --no-tags --depth=1 origin refs/heads/main
+          [[ "$(git rev-parse FETCH_HEAD)" == "$GITHUB_SHA" ]] || exit 1
+          git checkout -q --detach "$GITHUB_SHA"
+          bins=("$RUNNER_TOOL_CACHE"/node/24.*/x64/bin)
+          [[ -x "${bins[0]}/node" ]] || exit 1
+          echo "${bins[0]}" >> "$GITHUB_PATH"
+
+      - name: Build both frontends without deployment credentials
+        run: |
+          set -euo pipefail
+          node -e "if (process.versions.node.split('.')[0] !== '24') process.exit(1)"
+          npm --prefix frontend ci --ignore-scripts --no-audit --no-fund
+          npm --prefix hosted ci --ignore-scripts --no-audit --no-fund
+          npm --prefix frontend --ignore-scripts run build
+          npm --prefix hosted --ignore-scripts run build
+
+      - name: Prepare the Free configuration
+        working-directory: hosted
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          HUB_D1_DATABASE_ID: ${{ vars.HUB_D1_DATABASE_ID }}
+          HUB_SUBDOMAIN: ${{ vars.HUB_SUBDOMAIN }}
+          HUB_ENABLE_FREE_AI: ${{ vars.HUB_ENABLE_FREE_AI }}
+        run: |
+          set -euo pipefail
+          umask 077
+          args=("$CLOUDFLARE_ACCOUNT_ID" "$HUB_D1_DATABASE_ID" "$HUB_SUBDOMAIN" --workers-free)
+          case "$HUB_ENABLE_FREE_AI" in
+            true) args+=(--free-ai) ;;
+            false|'') ;;
+            *) echo '::error::HUB_ENABLE_FREE_AI must be true or false'; exit 1 ;;
+          esac
+          node configure.mjs "${args[@]}" >/dev/null 2>&1 || {
+            echo '::error::Check the account ID, D1 ID and workers.dev subdomain'
+            exit 1
+          }
+          [[ "$(git ls-remote --exit-code origin refs/heads/main | cut -f1)" == "$GITHUB_SHA" ]] || exit 1
+
+      - name: Apply remote D1 migrations
+        working-directory: hosted
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          : "${CLOUDFLARE_API_TOKEN:?Missing deployment secret}"
+          node node_modules/wrangler/bin/wrangler.js d1 migrations apply hub-friends --remote --config wrangler.live.json </dev/null >/dev/null 2>&1 || {
+            echo '::error::D1 migration failed. Check database binding and D1 Edit permission.'
+            exit 1
+          }
+
+      - name: Check the deployment package offline
+        working-directory: hosted
+        run: |
+          set -euo pipefail
+          node node_modules/wrangler/bin/wrangler.js deploy --dry-run --config wrangler.live.json >/dev/null 2>&1 || {
+            echo '::error::Worker preflight failed'
+            exit 1
+          }
+          [[ "$(git ls-remote --exit-code origin refs/heads/main | cut -f1)" == "$GITHUB_SHA" ]] || exit 1
+
+      - name: Publish only the hosted Worker and assets
+        working-directory: hosted
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          : "${CLOUDFLARE_API_TOKEN:?Missing deployment secret}"
+          node node_modules/wrangler/bin/wrangler.js deploy --config wrangler.live.json </dev/null >/dev/null 2>&1 || {
+            echo '::error::Worker deploy failed. Check scoped permissions and Free plan availability.'
+            exit 1
+          }
