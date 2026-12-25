@@ -1,0 +1,137 @@
+import { Miniflare, convertV4MiniflareOptions } from 'miniflare'
+import { readFileSync, mkdtempSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { execFileSync } from 'node:child_process'
+import { createRequire } from 'node:module'
+import { random, digest } from '../src/common.mjs'
+const req = createRequire(resolve('../frontend/package.json'))
+export const { chromium } = req('playwright')
+export const { expect } = req('@playwright/test')
+export const origin = 'http://localhost:8793'
+export const makeDir = () => mkdtempSync(resolve('.cache/test-'))
+export function stage() {
+  execFileSync(
+    process.execPath,
+    ['node_modules/wrangler/bin/wrangler.js', 'deploy', '--dry-run', '--outdir', '.cache/staged'],
+    {
+      env: {
+        ...process.env,
+        WRANGLER_SEND_METRICS: 'false',
+        WRANGLER_HIDE_BANNER: 'true',
+        XDG_CONFIG_HOME: resolve('.cache'),
+      },
+    },
+  )
+}
+const testWorker = `
+import worker from './worker.mjs'
+export default {
+ fetch(request, env) {
+   env.FREE_AI='enabled'
+   env.AI={async run(model,arg){
+     if(model!=='@cf/google/gemma-4-26b-a4b-it'||arg.max_completion_tokens!==512||arg.tools)throw Error()
+     const q=arg.messages.at(-1).content
+     if(q==='quota')throw Error('upstream unavailable')
+     return {choices:[{message:{content:'模拟回答 '+q}}]}
+   }}
+   return worker.fetch(request,env)
+ }
+}`
+export async function start(dir, fresh = true) {
+  const cfg = JSON.parse(readFileSync('wrangler.json'))
+  const mf = new Miniflare(
+    convertV4MiniflareOptions({
+      host: '127.0.0.1',
+      port: 8793,
+      cf: false,
+      verbose: false,
+      outboundService: () => new Response(null, { status: 403 }),
+      compatibilityDate: cfg.compatibility_date,
+      compatibilityFlags: cfg.compatibility_flags,
+      modules: [
+        { type: 'ESModule', path: 'test.mjs', contents: testWorker },
+        {
+          type: 'ESModule',
+          path: 'worker.mjs',
+          contents: readFileSync('.cache/staged/worker.js', 'utf8'),
+        },
+      ],
+      assets: {
+        directory: resolve('dist'),
+        binding: 'ASSETS',
+        run_worker_first: true,
+        routerConfig: { has_user_worker: true },
+        assetConfig: { html_handling: 'none' },
+      },
+      bindings: cfg.vars,
+      d1Databases: ['DB'],
+      resourcePersistencePath: dir,
+      logRequests: false,
+    }),
+  )
+  try {
+    await mf.ready
+    const db = await mf.getD1Database('DB')
+    if (fresh) {
+      const migration = readFileSync('migrations/0001_online.sql', 'utf8')
+      const statements = migration
+        .replace(/^--.*$/gm, '')
+        .trim()
+        .split(/;\s*(?=CREATE |$)/)
+        .filter(Boolean)
+      await db.batch(statements.map((s) => db.prepare(s)))
+    }
+    return { db, stop: () => mf.dispose() }
+  } catch (e) {
+    await mf.dispose()
+    throw e
+  }
+}
+export async function invite(db) {
+  const code = random()
+  await db
+    .prepare('INSERT INTO invitations VALUES(?,unixepoch()+300)')
+    .bind(await digest(code))
+    .run()
+  return code
+}
+export async function device(browser, mobile = false, credential) {
+  const context = await browser.newContext({
+    viewport: mobile ? { width: 375, height: 812 } : { width: 1366, height: 860 },
+    isMobile: mobile,
+    hasTouch: mobile,
+  })
+  const page = await context.newPage()
+  page.setDefaultTimeout(6500)
+  const cdp = await context.newCDPSession(page)
+  await cdp.send('WebAuthn.enable')
+  const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', {
+    options: {
+      protocol: 'ctap2',
+      transport: 'internal',
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true,
+    },
+  })
+  if (credential) await cdp.send('WebAuthn.addCredential', { authenticatorId, credential })
+  const credentials = async () =>
+    (await cdp.send('WebAuthn.getCredentials', { authenticatorId })).credentials[0]
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.route('**/*', (route) => {
+    if (new URL(route.request().url()).origin === origin) return route.continue()
+    errors.push('external request')
+    return route.abort()
+  })
+  await page.goto(origin)
+  return { page, credentials, context, errors }
+}
+export async function register(page, name, code) {
+  await page.getByRole('button', { name: '注册账号' }).click()
+  await page.locator('#username').fill(name)
+  await page.locator('#invite').fill(code)
+  await page.getByRole('button', { name: '创建通行密钥' }).click()
+  await expect(page.locator('.account strong')).toHaveText(name)
+}
