@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { createRequire } from 'node:module'
 import { execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
+import { catalog } from './src/models.mjs'
 const read = (path) => readFileSync(path, 'utf8')
 assert.equal(
   JSON.parse(read('../package.json')).name,
@@ -25,6 +26,8 @@ const original = (name) => read('../frontend/src/' + name)
 put('src/Login.vue', read('ui/Login.vue'))
 put('src/session.ts', read('ui/session.ts'))
 put('src/modules/ai/Settings.vue', read('ui/Settings.vue'))
+put('src/modules/ai/Personal.vue', read('ui/Personal.vue'))
+put('src/modules/ai/models.ts', 'export default ' + JSON.stringify(catalog))
 put('index.html', read('../frontend/index.html'))
 const files = [
   'App.vue',

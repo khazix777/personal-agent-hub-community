@@ -18,7 +18,8 @@ const applications = [
   ['bridge', '合约桥牌', '选择座位，与电脑搭档完成叫牌、打牌和逐墩复盘。', '/apps/bridge', '可玩'],
   ['japanese', '日语学习馆', '练习日常和技术日语，翻卡、测验和复习错题。', '/apps/japanese', '可学习'],
 ].map(([id, name, description, route, status]) => ({ id, name, description, route, status }))
-const profile = (username, sessionTag) => ({
+const profile = (username, sessionTag, expiresAt) => ({
+  expiresAt,
   username,
   sessionTag,
   role: 'user',
@@ -42,7 +43,7 @@ export async function identify(request, db, tagRequired = true) {
   const hash = await key(request, 'hub')
   const row = await sql(
     db,
-    'SELECT uid,name,tag FROM sessions JOIN users ON uid=users.id WHERE hash=? AND expires>unixepoch()',
+    'SELECT uid,name,tag,expires FROM sessions JOIN users ON uid=users.id WHERE hash=? AND expires>unixepoch()',
     hash,
   ).first()
   check(row, 401, unauthorized)
@@ -196,16 +197,17 @@ async function finish(request, db, body, origin, rpID) {
     )
   }
   const ttl = 7 * 86400
+  const expiresAt = now() + ttl
   const result = await db.batch([
     write,
     sql(
       db,
       `INSERT INTO sessions
-    SELECT ?,?,?,unixepoch()+? WHERE changes()=1 AND EXISTS(SELECT 1 FROM users WHERE id=?)`,
+    SELECT ?,?,?,? WHERE changes()=1 AND EXISTS(SELECT 1 FROM users WHERE id=?)`,
       hash,
       uid,
       tag,
-      ttl,
+      expiresAt,
       uid,
     ),
   ])
@@ -217,7 +219,7 @@ async function finish(request, db, body, origin, rpID) {
   const headers = new Headers()
   headers.append('Set-Cookie', cookie('hub', token, ttl))
   headers.append('Set-Cookie', cookie('proof', '', 0))
-  return Response.json(profile(name, tag), { headers })
+  return Response.json(profile(name, tag, expiresAt), { headers })
 }
 
 export async function auth(request, env, path, body) {
@@ -225,7 +227,7 @@ export async function auth(request, env, path, body) {
     rpID = new URL(env.ORIGIN).hostname
   if (path === 'session' && !body) {
     const user = await identify(request, db, false)
-    return Response.json(profile(user.name, user.tag))
+    return Response.json(profile(user.name, user.tag, user.expires))
   }
   if (path === 'logout' && body) {
     fields(body, [])

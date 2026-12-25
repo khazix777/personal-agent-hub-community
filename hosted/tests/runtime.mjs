@@ -37,7 +37,7 @@ export default {
    return worker.fetch(request,env)
  }
 }`
-export async function start(dir, fresh = true) {
+export async function start(dir, fresh = true, options = {}) {
   const cfg = JSON.parse(readFileSync('wrangler.json'))
   const mf = new Miniflare(
     convertV4MiniflareOptions({
@@ -45,11 +45,15 @@ export async function start(dir, fresh = true) {
       port: 8793,
       cf: false,
       verbose: false,
-      outboundService: () => new Response(null, { status: 403 }),
+      outboundService: options.outbound ?? (() => new Response(null, { status: 403 })),
       compatibilityDate: cfg.compatibility_date,
       compatibilityFlags: cfg.compatibility_flags,
       modules: [
-        { type: 'ESModule', path: 'test.mjs', contents: testWorker },
+        {
+          type: 'ESModule',
+          path: 'test.mjs',
+          contents: options.noBinding ? "export { default } from './worker.mjs'" : testWorker,
+        },
         {
           type: 'ESModule',
           path: 'worker.mjs',
@@ -63,7 +67,7 @@ export async function start(dir, fresh = true) {
         routerConfig: { has_user_worker: true },
         assetConfig: { html_handling: 'none' },
       },
-      bindings: cfg.vars,
+      bindings: { ...cfg.vars, MOCK_EGRESS: !!options.outbound },
       d1Databases: ['DB'],
       resourcePersistencePath: dir,
       logRequests: false,
