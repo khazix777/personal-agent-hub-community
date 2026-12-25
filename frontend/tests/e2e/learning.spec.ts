@@ -1,0 +1,122 @@
+import { mkdir } from 'node:fs/promises'
+import path from 'node:path'
+import { test, expect, type Page } from '@playwright/test'
+import { login, newPassword, register, root, startServer } from './auth'
+
+async function viewport(page: Page, name: string) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  if (process.env.HUB_LEARNING_SHOTS) {
+    await page.screenshot({ animations: 'disabled', path: path.join(root, '.cache', name + '.png'), fullPage: true })
+  }
+}
+function button(page: Page, name: string | RegExp) {
+  return page.getByRole('button', { name, exact: typeof name === 'string' })
+}
+
+test('普通账号进入日语学习馆，翻卡、收藏、释义错题重练、读音测验和换号隔离', async ({ page, request }, info) => {
+  test.setTimeout(60000)
+  await mkdir(info.outputDir, { recursive: true })
+  const db = info.outputPath('learning.sqlite3')
+  let server = startServer('bridge', db, 'fresh')
+  const external: string[] = []
+  page.on('request', r => {
+    const url = new URL(r.url())
+    if (url.origin !== 'http://127.0.0.1:5183') external.push(url.origin)
+  })
+  try {
+    await server.ready(request)
+    await page.goto('/')
+    await expect(button(page, '登录')).toBeVisible()
+    expect((await page.request.get('/api/japanese/state')).status()).toBe(401)
+    const password = newPassword()
+    await register(page, '言葉学员', password)
+    await page.getByRole('link', { name: '进入应用中心' }).click()
+    await expect(page.getByRole('article')).toHaveCount(3)
+    expect((await page.request.get('/api/japanese/state')).status()).toBe(403)
+    await page.getByRole('link', { name: '进入学习馆' }).click()
+    await expect(page.getByRole('heading', { name: '日语学习馆' })).toBeVisible()
+    await viewport(page, 'jp-home')
+    await page.setViewportSize({width: 360, height: 800})
+    await viewport(page, 'jp-mobile')
+    await button(page, /学习新词/).click()
+    await button(page, /翻卡看读音/).press('Enter')
+    await expect(page.locator('.back')).toContainText('周六')
+    await button(page, '还需复习').click()
+    await expect(page.getByText('已加入今日复习')).toBeVisible()
+    await button(page, '今日学习').click()
+    await button(page, /到期复习 1/).click()
+    await button(page, /翻卡看读音/).click()
+    await button(page, '记住了').click()
+    await expect(page.getByText(/下次复习/)).toBeVisible()
+    await button(page, '词句库').click()
+    await page.getByLabel('主题').selectOption('IT 日语')
+    await page.getByLabel('学习难度').selectOption('N2')
+    await page.getByLabel('搜索词句').fill('引数')
+    const entry = page.locator('.entry').filter({ has: page.getByRole('heading', {name:'引数', exact:true}) })
+    await entry.getByRole('button', {name: '收藏 引数'}).click()
+    await expect(entry.getByRole('button', {name:'取消收藏 引数'})).toBeEnabled()
+    await page.getByLabel('练习模式').selectOption('meaning')
+    await entry.getByRole('button', {name:/释义练习/}).click()
+    await expect(page.locator('.feedback')).toHaveCount(0)
+    await page.locator('.choices button').filter({hasNotText:'传给函数的参数'}).first().click()
+    await button(page, '提交答案').click()
+    await expect(page.locator('.back')).toContainText('ひきすう')
+    await expect(page.getByText('再记一次')).toBeVisible()
+    await viewport(page, 'jp-feedback')
+    await button(page, '错题本').click()
+    await button(page, '重练错题').click()
+    await page.locator('.choices button').filter({ hasText:'传给函数的参数' }).first().click()
+    await button(page, '提交答案').click()
+    await expect(page.getByText('答对了')).toBeVisible()
+    await button(page, '错题本').click()
+    await expect(page.getByText(/还没有错题/)).toBeVisible()
+    await button(page, '收藏夹').click()
+    await page.getByLabel('练习模式').selectOption('reading')
+    await button(page, /读音练习/).click()
+    await page.locator('.choices button').filter({ hasText:'ひきすう' }).click()
+    await button(page, '提交答案').click()
+    await expect(page.getByText('答对了')).toBeVisible()
+    await button(page, /查看小结/).click()
+    await expect(page.getByText(/今日已学 2 条/)).toBeVisible()
+    await server.stop()
+    server = startServer('bridge', db, 'restore')
+    await server.ready(request)
+    await page.reload()
+    await expect(page.getByText('小测正确率 67%')).toBeVisible()
+    await button(page, '退出登录').click()
+    await register(page, '另一位学员', newPassword())
+    await page.goto('/apps/japanese')
+    await button(page, '收藏夹').click()
+    await expect(page.getByText(/把它加入收藏夹/)).toBeVisible()
+    await button(page, '退出登录').click()
+    await login(page, password, '言葉学员')
+    await page.goto('/apps/japanese')
+    await button(page, '收藏夹').click()
+    await expect(page.locator('.entry')).toContainText('引数')
+    expect(external).toEqual([])
+  } finally {
+    await server.stop()
+  }
+})
+
+test('本机管理员从首页进入日语学习馆练习例句', async ({ page, request }, info) => {
+  test.setTimeout(60000)
+  await mkdir(info.outputDir, { recursive: true })
+  const db = info.outputPath('examples.sqlite3')
+  const server = startServer('bridge', db, 'fresh')
+  try {
+    await server.ready(request)
+    await page.goto('/')
+    await login(page, server.password)
+    await page.getByRole('link', { name: '进入应用中心' }).click()
+    await expect(page.getByRole('article')).toHaveCount(3)
+    await expect(page.getByRole('article')).toContainText(['德州扑克', '合约桥牌', '日语学习馆'])
+    await viewport(page, 'hub')
+    await page.getByRole('link', { name: '进入学习馆' }).click()
+    await expect(page.getByRole('heading', { name: '日语学习馆' })).toBeVisible()
+    await button(page, /例句翻卡/).click()
+    await expect(page.locator('.example')).toBeVisible()
+  } finally {
+    await server.stop()
+  }
+})

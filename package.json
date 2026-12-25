@@ -1,0 +1,9 @@
+{
+  "name": "personal-agent-hub-community",
+  "private": true,
+  "scripts": {
+    "install": "node scripts/install.cjs",
+    "start": ".\\scripts\\start.cmd",
+    "start:offline": ".\\scripts\\start.cmd --no-pull"
+  }
+}

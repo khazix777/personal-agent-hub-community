@@ -1,0 +1,43 @@
+import { defineConfig, normalizePath } from 'vite'
+import { realpathSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { documentRevision } from './revision'
+import vue from '@vitejs/plugin-vue'
+
+const root = fileURLToPath(new URL('.', import.meta.url))
+
+export default defineConfig({
+  plugins: [
+    vue(), documentRevision(root),
+    {
+      name: 'hub-local-only',
+      configureServer(server) {
+        server.middlewares.use('/__open-in-editor', (_req, res) => { res.writeHead(404).end() })
+      }
+    }
+  ],
+  publicDir: false,
+  server: {
+    host: '127.0.0.1', port: 5173, strictPort: true, cors: false,
+    fs: {
+      strict: true,
+      allow: ['src', 'index.html', 'node_modules', realpathSync(root + 'node_modules')],
+      deny: ['.env', '.env.*', '*.{crt,pem,key,sqlite*,db*}', '**/.git/**', normalizePath(root) + 'test-results/**']
+    },
+    headers: {
+      'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer',
+      'Content-Security-Policy': "frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+    },
+    proxy: {
+      '/api': {
+        target: `http://127.0.0.1:${process.env.HUB_API_PORT || '8765'}`,
+        changeOrigin: false,
+        configure(proxy) {
+          // Vite includes the request URL in proxy error logs.
+          proxy.on('error', (_error, request) => { request.url = '/api' })
+        }
+      }
+    }
+  },
+  preview: { host: '127.0.0.1', cors: false }
+})

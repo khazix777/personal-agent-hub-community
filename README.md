@@ -1,0 +1,29 @@
+# Personal Agent Hub 社区版
+
+在同一台电脑上用不同账号玩德州扑克、合约桥牌和练习日语。牌局、虚拟筹码和学习进度按账号保存在本机。装好依赖后可断网使用。
+
+## Windows 快速开始
+
+安装 Git 和 Node.js 24（含 npm），在 PowerShell 中运行以下命令。
+
+```powershell
+git clone --branch main https://github.com/khazix777/personal-agent-hub-community.git
+Set-Location personal-agent-hub-community
+```
+
+按[安装指南](docs/windows-setup.md)核对 uv 0.13.9 并放到项目的 `.tools\uv.exe`。然后在根目录依次运行以下两条命令。
+
+```powershell
+npm install
+npm start
+```
+
+看到就绪提示后，打开[本机首页](http://127.0.0.1:5173/)，点「注册账号」。普通账号可直接使用所有三款应用，无需初始化管理员。
+
+| 应用 | 从「进入应用中心」开始 |
+| --- | --- |
+| 德州扑克 | 在三间本地牌室旁观、入座，或进入原五人桌和电脑对局。使用虚拟筹码。 |
+| 合约桥牌 | [选座并发第一副](docs/bridge.md)，在「新手玩法」查看规则。牌局自动保存，可逐墩复盘。 |
+| 日语学习馆 | 在词句库里翻卡、收藏，练习读音或释义。换账号后各自保留进度。 |
+
+以后在项目根目录用 `npm start` 拉取更新并启动，断网时用 `npm run start:offline`。停服、依赖变更和个人存档迁移请看[Windows 指南](docs/windows-setup.md)。请勿分享数据目录和备份，或把服务端口开放到网络。
