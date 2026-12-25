@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { rmSync } from 'node:fs'
-import { stage, makeDir, start, device, invite, register, chromium, expect, origin } from './runtime.mjs'
+import { stage, makeDir, start, device, register, chromium, expect, origin } from './runtime.mjs'
 
 const button = (p, name) => p.getByRole('button', { name }).first()
 const click = (p, name) => button(p, name).click()
@@ -99,9 +99,8 @@ test('workerd + D1 + Chromium', { timeout: 230000 }, async (t) => {
     second = await device(browser, true)
   const a = first.page,
     b = second.page
-  const code = await invite(runtime.db)
-  await register(a, '练习甲', code)
-  await register(b, '练习乙', await invite(runtime.db))
+  await register(a, '练习甲')
+  await register(b, '练习乙')
   const A = await api(a),
     B = await api(b)
   await t.test('HTTPS cookie attributes, enrollment, origin and route controls', async () => {
@@ -109,7 +108,7 @@ test('workerd + D1 + Chromium', { timeout: 230000 }, async (t) => {
     const ck = cookies.find((c) => c.name === '__Host-hub')
     assert(ck.httpOnly && ck.secure && ck.sameSite === 'Strict')
     assert.equal(await a.evaluate(() => document.cookie), '')
-    assert.equal((await A('auth/begin', { username: '练习丙', invite: code })).status, 403)
+    assert.equal((await A('auth/begin', { username: '练习丙', invite: 'obsolete' })).status, 422)
     assert.equal((await A('auth/finish', { proof: {} })).status, 401)
     assert.equal(
       (await A('bridge/next', { rev: 0, value: 'club' }, undefined, { Origin: 'https://other.invalid' }))
@@ -311,8 +310,7 @@ test('workerd + D1 + Chromium', { timeout: 230000 }, async (t) => {
     await button(p, '注册账号').waitFor()
     assert.deepEqual(fresh.errors, [])
     await runtime.db.prepare('DELETE FROM attempts').run()
-    const code = await invite(runtime.db)
-    const payload = { username: '测试人员', invite: code }
+    const payload = { username: '测试人员' }
     for (let i = 0; i < 5; i++) assert.equal((await send('auth/begin', payload)).status, 200)
     assert.equal((await send('auth/begin', payload)).status, 429)
     // Exhaust the current IP bucket using rejected requests.

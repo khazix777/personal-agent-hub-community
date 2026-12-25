@@ -1,10 +1,11 @@
 import { computed, ref, shallowRef } from 'vue'
 import { startAuthentication, startRegistration } from '@simplewebauthn/browser'
+import { challenge } from './protection'
 import type { HubApplication } from './registry'
 
 interface Session {
   username: string
-  role: 'user'
+  role: 'user' | 'admin'
   permissions: string[]
   applications: HubApplication[]
   sessionTag: string
@@ -70,7 +71,7 @@ async function post(op: string, body: object) {
 }
 export async function authenticate(
   op: 'register' | 'login' | 'logout',
-  data?: { username: string; invite: string },
+  data?: { username: string; claim?: string },
 ) {
   if (busy.value) return false
   generation++
@@ -82,8 +83,19 @@ export async function authenticate(
       if (!response.ok && response.status !== 401) throw Error()
       set()
     } else {
-      const options = await post('begin', data ?? {})
-      const optionsJSON = await options.json()
+      let options = await post('begin', data ?? {})
+      let optionsJSON = await options.json()
+      if (options.status === 428 && data && !data.claim) {
+        let token
+        try {
+          token = await challenge(optionsJSON.sitekey)
+        } catch {
+          message.value = '注册保护未完成，请刷新页面重试。'
+          return false
+        }
+        options = await post('begin', { ...data, turnstile: token })
+        optionsJSON = await options.json()
+      }
       if (!options.ok) {
         message.value = optionsJSON.detail
         return false
@@ -126,7 +138,10 @@ export function useApi() {
     validate()
     const headers = new Headers(options.headers)
     headers.set('X-Hub-Session', tag!)
-    const retry = options.method === 'POST' && !path.startsWith('/api/ai/')
+    const retry =
+      options.method === 'POST' &&
+      !path.startsWith('/api/ai/') &&
+      !path.startsWith('/api/community/')
     if (retry) headers.set('Idempotency-Key', crypto.randomUUID())
     const send = () => {
       validate()

@@ -3,7 +3,6 @@ import { readFileSync, mkdtempSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { createRequire } from 'node:module'
-import { random, digest } from '../src/common.mjs'
 const req = createRequire(resolve('../frontend/package.json'))
 export const { chromium } = req('playwright')
 export const { expect } = req('@playwright/test')
@@ -39,13 +38,24 @@ export default {
 }`
 export async function start(dir, fresh = true) {
   const cfg = JSON.parse(readFileSync('wrangler.json'))
+  const widget = fresh === 'widget'
+  if (widget) cfg.vars.TURNSTILE_SECRET = 'fixture'
   const mf = new Miniflare(
     convertV4MiniflareOptions({
       host: '127.0.0.1',
       port: 8793,
       cf: false,
       verbose: false,
-      outboundService: () => new Response(null, { status: 403 }),
+      outboundService: async (req) => {
+        if (!widget || req.url !== 'https://challenges.cloudflare.com/turnstile/v0/siteverify')
+          return new Response(null, { status: 403 })
+        const data = new URLSearchParams(await req.text())
+        return Response.json({
+          success: data.get('response') === 'test-only' && data.get('secret') === 'fixture',
+          hostname: 'localhost',
+          action: 'signup',
+        })
+      },
       compatibilityDate: cfg.compatibility_date,
       compatibilityFlags: cfg.compatibility_flags,
       modules: [
@@ -73,13 +83,8 @@ export async function start(dir, fresh = true) {
     await mf.ready
     const db = await mf.getD1Database('DB')
     if (fresh) {
-      const migration = readFileSync('migrations/0001_online.sql', 'utf8')
-      const statements = migration
-        .replace(/^--.*$/gm, '')
-        .trim()
-        .split(/;\s*(?=CREATE |$)/)
-        .filter(Boolean)
-      await db.batch(statements.map((s) => db.prepare(s)))
+      await migrate(db, '0001_online')
+      if (fresh !== 'legacy') await migrate(db, '0002_registration')
     }
     return { db, stop: () => mf.dispose() }
   } catch (e) {
@@ -87,13 +92,14 @@ export async function start(dir, fresh = true) {
     throw e
   }
 }
-export async function invite(db) {
-  const code = random()
-  await db
-    .prepare('INSERT INTO invitations VALUES(?,unixepoch()+300)')
-    .bind(await digest(code))
-    .run()
-  return code
+export async function migrate(db, name) {
+  const migration = readFileSync('migrations/' + name + '.sql', 'utf8')
+  const statements = migration
+    .replace(/^--.*$/gm, '')
+    .trim()
+    .split(/;\s*(?=^(?:CREATE|ALTER|DROP|DELETE|INSERT) |(?![\s\S]))/m)
+    .filter(Boolean)
+  await db.batch(statements.map((s) => db.prepare(s)))
 }
 export async function device(browser, mobile = false, credential) {
   const context = await browser.newContext({
@@ -128,10 +134,11 @@ export async function device(browser, mobile = false, credential) {
   await page.goto(origin)
   return { page, credentials, context, errors }
 }
-export async function register(page, name, code) {
+export async function register(page, name) {
   await page.getByRole('button', { name: '注册账号' }).click()
   await page.locator('#username').fill(name)
-  await page.locator('#invite').fill(code)
+  await expect(page.locator('input')).toHaveCount(1)
+  await expect(page.locator('textarea')).toHaveCount(0)
   await page.getByRole('button', { name: '创建通行密钥' }).click()
   await expect(page.locator('.account strong')).toHaveText(name)
 }

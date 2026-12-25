@@ -5,7 +5,8 @@ import {
   verifyAuthenticationResponse,
 } from '@simplewebauthn/server'
 import { decodeAttestationObject, isoBase64URL } from '@simplewebauthn/server/helpers'
-import { check, fields, sql, digest, random, now, encode } from './common.mjs'
+import { enrollment, enroll } from './registration.mjs'
+import { check, fields, sql, digest, random, encode, limit } from './common.mjs'
 
 const applications = [
   [
@@ -16,14 +17,20 @@ const applications = [
     '可玩',
   ],
   ['bridge', '合约桥牌', '选择座位，与电脑搭档完成叫牌、打牌和逐墩复盘。', '/apps/bridge', '可玩'],
-  ['japanese', '日语学习馆', '练习日常和技术日语，翻卡、测验和复习错题。', '/apps/japanese', '可学习'],
+  [
+    'japanese',
+    '日语学习馆',
+    '练习日常和技术日语，翻卡、测验和复习错题。',
+    '/apps/japanese',
+    '可学习',
+  ],
 ].map(([id, name, description, route, status]) => ({ id, name, description, route, status }))
-const profile = (username, sessionTag) => ({
+const profile = (username, sessionTag, role) => ({
   username,
   sessionTag,
-  role: 'user',
+  role,
   applications,
-  permissions: applications.map((a) => a.id),
+  permissions: applications.map((a) => a.id).concat(role === 'admin' ? ['community'] : []),
 })
 const unauthorized = '验证未通过或已过期，请重新登录。'
 const cookie = (name, value, age) =>
@@ -42,7 +49,7 @@ export async function identify(request, db, tagRequired = true) {
   const hash = await key(request, 'hub')
   const row = await sql(
     db,
-    'SELECT uid,name,tag FROM sessions JOIN users ON uid=users.id WHERE hash=? AND expires>unixepoch()',
+    'SELECT uid,name,tag,role FROM sessions JOIN users ON uid=users.id WHERE disabled=0 AND hash=? AND expires>unixepoch()',
     hash,
   ).first()
   check(row, 401, unauthorized)
@@ -50,41 +57,17 @@ export async function identify(request, db, tagRequired = true) {
   return { ...row, hash }
 }
 
-export async function limit(db, scope, id, max, window) {
-  const end = (Math.floor(now() / window) + 1) * window
-  const bucket = await digest([scope, id, end].join('|'))
-  const hit = await sql(
-    db,
-    `INSERT INTO attempts VALUES(?,1,?)
-    ON CONFLICT(bucket) DO UPDATE SET n=n+1 WHERE n<? RETURNING n`,
-    bucket,
-    end,
-    max,
-  ).first()
-  check(hit, 429, '请求频繁，请稍后再试。')
-}
-
-async function begin(request, db, body, rpID) {
-  fields(body, ['username', 'invite'])
+async function begin(env, body, rpID, ip) {
+  const db = env.DB
+  fields(body, ['username', 'claim', 'turnstile'])
   let options,
     name = null,
-    invite = null
-  if ('username' in body || 'invite' in body) {
-    check(typeof body.username === 'string' && /^[\p{L}\p{N}_-]{3,32}$/u.test(body.username))
-    name = body.username.normalize('NFC')
-    check(
-      typeof body.invite === 'string' && /^[\w-]{43}$/.test(body.invite),
-      403,
-      '邀请码无效或已用完。',
-    )
-    invite = await digest(body.invite)
-    await limit(db, 'signup', invite, 5, 600)
-    check(
-      await sql(db, 'SELECT 1 FROM invitations WHERE hash=? AND expires>unixepoch()', invite).first(),
-      403,
-      '邀请码无效或已用完。',
-    )
-    check(!(await sql(db, 'SELECT 1 FROM users WHERE name=?', name).first()), 409, '用户名已被使用。')
+    claim = null
+  if (Object.keys(body).length) {
+    const signup = await enrollment(env, body, ip, rpID)
+    if (signup.sitekey) return Response.json({ sitekey: signup.sitekey }, { status: 428 })
+    name = signup.name
+    claim = signup.hash
     options = await generateRegistrationOptions({
       rpName: 'Personal Agent Hub',
       rpID,
@@ -104,7 +87,7 @@ async function begin(request, db, body, rpID) {
       await digest(token),
       options.challenge,
       name,
-      invite,
+      claim,
     ),
   ])
   return Response.json(options, { headers: { 'Set-Cookie': cookie('proof', token, 180) } })
@@ -129,7 +112,7 @@ async function finish(request, db, body, origin, rpID) {
   const token = random(),
     tag = random(),
     hash = await digest(token)
-  let uid, name, write
+  let uid, write
   if (row.name) {
     let info
     try {
@@ -141,22 +124,14 @@ async function finish(request, db, body, origin, rpID) {
     check(info?.userVerified && info.credential.id === proof.id, 401, unauthorized)
     const cred = info.credential
     uid = crypto.randomUUID()
-    name = row.name
-    write = sql(
-      db,
-      `INSERT INTO users SELECT ?,?,?,?,?,? WHERE EXISTS
-       (SELECT 1 FROM invitations WHERE hash=? AND expires>unixepoch())`,
-      uid,
-      name,
-      cred.id,
-      encode(cred.publicKey),
-      cred.counter,
-      row.invite,
-      row.invite,
-    )
+    write = enroll(db, row, uid, cred, encode(cred.publicKey))
   } else {
     await limit(db, 'account', proof.id, 12, 600)
-    const user = await sql(db, 'SELECT * FROM users WHERE credential=?', proof.id).first()
+    const user = await sql(
+      db,
+      'SELECT * FROM users WHERE credential=? AND disabled=0',
+      proof.id,
+    ).first()
     check(user, 401, unauthorized)
     let info
     try {
@@ -172,13 +147,13 @@ async function finish(request, db, body, origin, rpID) {
     } catch {}
     check(info?.userVerified, 401, unauthorized)
     uid = user.id
-    name = user.name
     write = sql(
       db,
-      'UPDATE users SET counter=? WHERE id=? AND counter=?',
+      'UPDATE users SET counter=? WHERE id=? AND counter=? AND disabled=0 AND revision=?',
       info.newCounter,
       uid,
       user.counter,
+      user.revision,
     )
   }
   const ttl = 7 * 86400
@@ -187,19 +162,27 @@ async function finish(request, db, body, origin, rpID) {
     sql(
       db,
       `INSERT INTO sessions
-    SELECT ?,?,?,unixepoch()+? WHERE changes()=1 AND EXISTS(SELECT 1 FROM users WHERE id=?)`,
+    SELECT ?,?,?,unixepoch()+? WHERE changes()=1 AND EXISTS(SELECT 1 FROM users WHERE id=? AND disabled=0)`,
       hash,
       uid,
       tag,
       ttl,
       uid,
     ),
+    sql(db, 'SELECT name,role FROM users WHERE id=? AND disabled=0', uid),
   ])
-  check(result[1].meta.changes === 1, 409, '验证已变更，请重新登录。')
+  check(
+    result[1].meta.changes === 1,
+    409,
+    row.name
+      ? '注册未完成，名称、名额或认领状态已变化。请重新核对后再试。'
+      : '验证已变更，请重新登录。',
+  )
+  const account = result[2].results[0]
   const headers = new Headers()
   headers.append('Set-Cookie', cookie('hub', token, ttl))
   headers.append('Set-Cookie', cookie('proof', '', 0))
-  return Response.json(profile(name, tag), { headers })
+  return Response.json(profile(account.name, tag, account.role), { headers })
 }
 
 export async function auth(request, env, path, body) {
@@ -207,7 +190,7 @@ export async function auth(request, env, path, body) {
     rpID = new URL(env.ORIGIN).hostname
   if (path === 'session' && !body) {
     const user = await identify(request, db, false)
-    return Response.json(profile(user.name, user.tag))
+    return Response.json(profile(user.name, user.tag, user.role))
   }
   if (path === 'logout' && body) {
     fields(body, [])
@@ -216,6 +199,7 @@ export async function auth(request, env, path, body) {
     return Response.json({ ok: true }, { headers: { 'Set-Cookie': cookie('hub', '', 0) } })
   }
   check(body && ['begin', 'finish'].includes(path), 404, '无此入口')
-  await limit(db, 'ip', request.headers.get('CF-Connecting-IP') || 'local', 40, 600)
-  return path === 'begin' ? begin(request, db, body, rpID) : finish(request, db, body, env.ORIGIN, rpID)
+  const ip = request.headers.get('CF-Connecting-IP') || 'local'
+  await limit(db, 'ip', ip, 40, 600)
+  return path === 'begin' ? begin(env, body, rpID, ip) : finish(request, db, body, env.ORIGIN, rpID)
 }

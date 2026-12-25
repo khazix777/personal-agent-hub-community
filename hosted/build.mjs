@@ -29,6 +29,8 @@ put(
     shell.slice(shell.indexOf('<style scoped>')),
 )
 put('src/session.ts', read('ui/session.ts'))
+put('src/protection.ts', read('ui/protection.ts'))
+put('src/Community.vue', read('ui/Community.vue'))
 put('src/modules/ai/Settings.vue', read('ui/Settings.vue'))
 put('index.html', read('../frontend/index.html'))
 const files = [
@@ -68,8 +70,19 @@ for (const file of files) {
       .replace(', defineAsyncComponent', '')
       .replace(/^const LocalUpdate.*$/m, '')
       .replace(/^ +<LocalUpdate.*$/m, '')
-      .replace(/<span>\{\{ session.role .*?<\/span>/, '<span>云端账号</span>')
-    assert(!code.includes('LocalUpdate'))
+      .replace(
+        '<div class="account">',
+        `<RouterLink v-if="can('community')" to="/settings/community">社区管理</RouterLink><div class="account">`,
+      )
+    assert(!code.includes('LocalUpdate') && code.includes('/settings/community'))
+  }
+  if (file === 'main.ts') {
+    code = code.replace(
+      'routes: [',
+      `routes: [
+      { path: '/settings/community', component: () => import('./Community.vue'), meta: { permission: 'community' } },`,
+    )
+    assert(code.includes('Community.vue'))
   }
   if (file === 'modules/poker/Poker.vue') {
     const target = 'const r = await requestApi(readUrl, {cache:'

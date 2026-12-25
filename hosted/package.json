@@ -4,9 +4,8 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node --test tests/*.test.mjs",
-    "preview": "wrangler dev --local --ip 127.0.0.1 --port 8793",
-    "invite": "node invite.mjs"
+    "test": "node --test --test-concurrency=1 tests/*.test.mjs",
+    "preview": "wrangler dev --local --ip 127.0.0.1 --port 8793"
   },
   "dependencies": {
     "@noble/hashes": "2.5.1",

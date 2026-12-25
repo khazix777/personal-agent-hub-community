@@ -8,6 +8,11 @@ on:
         type: boolean
         required: true
         default: false
+      backup_ready:
+        description: I verified the D1 recovery point and backup plan before applying migrations
+        type: boolean
+        required: true
+        default: false
   push:
     branches: [main]
 
@@ -22,7 +27,7 @@ jobs:
       github.event.repository.private == false &&
       github.ref == 'refs/heads/main' &&
       github.actor == 'khazix777' && github.triggering_actor == 'khazix777' &&
-      ((github.event_name == 'workflow_dispatch' && inputs.workers_free == true) ||
+      ((github.event_name == 'workflow_dispatch' && inputs.workers_free == true && inputs.backup_ready == true) ||
        (github.event_name == 'push' && vars.HUB_AUTO_DEPLOY == 'true'))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -67,6 +72,7 @@ jobs:
           HUB_D1_DATABASE_ID: ${{ vars.HUB_D1_DATABASE_ID }}
           HUB_SUBDOMAIN: ${{ vars.HUB_SUBDOMAIN }}
           HUB_ENABLE_FREE_AI: ${{ vars.HUB_ENABLE_FREE_AI }}
+          HUB_APPROVED_SCHEMA: ${{ vars.HUB_APPROVED_SCHEMA }}
         run: |
           set -euo pipefail
           umask 077
@@ -76,6 +82,14 @@ jobs:
             false|'') ;;
             *) echo '::error::HUB_ENABLE_FREE_AI must be true or false'; exit 1 ;;
           esac
+          # Automatic publishing is limited to a schema already migrated and approved manually.
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            schema=$(sha256sum migrations/*.sql | sha256sum | cut -d' ' -f1)
+            [[ "$schema" == "$HUB_APPROVED_SCHEMA" ]] || {
+              echo '::error::New or unconfirmed schema. Verify the D1 backup and publish manually.'
+              exit 1
+            }
+          fi
           node configure.mjs "${args[@]}" >/dev/null 2>&1 || {
             echo '::error::Check the account ID, D1 ID and workers.dev subdomain'
             exit 1
@@ -83,6 +97,7 @@ jobs:
           [[ "$(git ls-remote --exit-code origin refs/heads/main | cut -f1)" == "$GITHUB_SHA" ]] || exit 1
 
       - name: Apply remote D1 migrations
+        if: github.event_name == 'workflow_dispatch' && inputs.backup_ready == true
         working-directory: hosted
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
