@@ -242,3 +242,8 @@ playwright-report/
 .env.*
 data-*/
 backups/
+
+# Hosted development credentials and emulator state
+.wrangler/
+.dev.vars*
+hosted/wrangler.live.json

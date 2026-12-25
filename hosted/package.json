@@ -1,0 +1,21 @@
+{
+  "name": "community-online",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "preview": "wrangler dev --local --ip 127.0.0.1 --port 8793",
+    "invite": "node invite.mjs"
+  },
+  "dependencies": {
+    "@noble/hashes": "2.5.1",
+    "@simplewebauthn/browser": "14.2.0",
+    "@simplewebauthn/server": "14.2.1"
+  },
+  "devDependencies": {
+    "miniflare": "5.20261217.1",
+    "prettier": "3.10.3",
+    "wrangler": "4.177.0"
+  }
+}
