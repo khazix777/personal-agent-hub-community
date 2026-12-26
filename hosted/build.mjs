@@ -23,7 +23,7 @@ function put(file, data) {
   writeFileSync(dest, data)
 }
 const original = (name) => read('../frontend/src/' + name)
-for (const file of ['Friends.vue', 'Launch.vue', 'Table.vue', 'social.ts', 'cadence.ts']) {
+for (const file of ['Chat.vue','Friends.vue', 'Launch.vue', 'Table.vue', 'social.ts', 'cadence.ts']) {
   put('src/' + file, read('ui/' + file))
 }
 put('src/Login.vue', read('ui/Login.vue'))
@@ -86,7 +86,8 @@ for (const file of files) {
       .replace(/<span>\{\{ session.role .*?<\/span>/, '<span>云端账号</span>')
       .replace('import Login from', "import Friends from './Friends.vue'\nimport Login from")
       .replace('<div class="destinations">','<div class="destinations"><Friends :key="session.sessionTag" />')
-      .replace('@media (max-width:780px)', '@media (max-width:900px)')
+      .replace('.destinations a { padding:.45rem 1rem;', '.destinations a { padding:.45rem .65rem;')
+      .replace('@media (max-width:780px)', '@media (max-width:960px)')
       .replace('@media (max-width:370px)', '@media (max-width:435px)')
     assert(!code.includes('LocalUpdate') && code.includes('<Friends '))
   }

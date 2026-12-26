@@ -4,7 +4,7 @@ import CardFace from './modules/poker/CardFace.vue'
 import SeatAvatar from './modules/poker/SeatAvatar.vue'
 import { nextPoll } from './cadence'
 import Launch from './Launch.vue'
-import { failure, friends, serverTime, useSocial } from './social'
+import { tableTurn, openChat, failure, friends, serverTime, useSocial } from './social'
 
 type Seat = {
   seat: number
@@ -145,6 +145,7 @@ function apply(t: Table) {
     }
     room.value = t
   }
+  tableTurn.value = !!room.value && actor.value === me.value
   loading.value = false
   countdown()
   if (prev?.phase !== t.phase)
@@ -228,6 +229,7 @@ onMounted(() => {
   window.addEventListener('friend-table', wake)
 })
 onUnmounted(() => {
+  tableTurn.value = false
   disposed = true
   clearInterval(clock)
   clearTimeout(timer)
@@ -282,6 +284,7 @@ function contacts() {
   <section class="together" :data-version="room?.version">
     <header>
       <RouterLink to="/apps/poker/rooms">‹ 牌室</RouterLink>
+      <button v-if="room" @click="openChat('t.'+room.room)">桌聊</button>
       <button @click="refresh(true)" :disabled="busy">同步牌桌</button>
       <button v-if="room" @click="leave?.showModal()">离席</button>
     </header>

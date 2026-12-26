@@ -117,6 +117,7 @@ export async function friendTables(t) {
       await run("INSERT INTO saves(uid,app,state,version) VALUES('old','poker','{\"v\":42}',17)")
       await run('INSERT INTO invitations VALUES(?,unixepoch()+600)', 'b'.repeat(43))
       await migrate(db, '0003_friends')
+      await migrate(db, '0004_chat')
       assert.deepEqual(await first("SELECT state,version FROM saves WHERE uid='old'"), {
         state: '{"v":42}',
         version: 17,

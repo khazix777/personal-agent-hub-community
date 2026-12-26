@@ -51,17 +51,20 @@ export async function identify(request, db, tagRequired = true) {
   return { ...row, hash }
 }
 
-export async function limit(db, scope, id, max, window) {
+export async function limitStatement(db, scope, id, max, window) {
   const end = (Math.floor(now() / window) + 1) * window
   const bucket = await digest([scope, id, end].join('|'))
-  const hit = await sql(
+  return sql(
     db,
     `INSERT INTO attempts VALUES(?,1,?)
     ON CONFLICT(bucket) DO UPDATE SET n=n+1 WHERE n<? RETURNING n`,
     bucket,
     end,
     max,
-  ).first()
+  )
+}
+export async function limit(db, scope, id, max, window) {
+  const hit = await (await limitStatement(db, scope, id, max, window)).first()
   check(hit, 429, '请求频繁，请稍后再试。')
 }
 
