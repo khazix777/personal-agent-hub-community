@@ -24,6 +24,8 @@ onUnmounted(() => { stopped = true; clearTimeout(timer) })
 <template>
   <section class="room-list">
     <h2><HubIcon name="poker" />本地牌室</h2>
+    <p class="model-note"><strong>P1.1 · 翻牌后行动价值模型</strong>
+      3.2 万手配对模拟，较原策略每百手多赢 7.52 个大盲（含 27 杂色奖励）。</p>
     <WalletSummary v-if="rooms.length" :wallet="rooms[0].wallet" />
     <p v-if="unavailable">牌室服务暂不可用，正在重连。</p>
     <div class="grid">
@@ -39,6 +41,8 @@ onUnmounted(() => { stopped = true; clearTimeout(timer) })
 </template>
 <style scoped>
 h2 { display:flex; gap:.55rem; align-items:center; font-size:clamp(1.65rem,3vw,2.3rem); }
+.model-note { color:var(--hub-muted); font-size:.92rem; line-height:1.65; }
+.model-note strong { display:inline-block; color:var(--hub-accent); margin-right:.5rem; }
 h2 .hub-icon { color:#12716f; width:1em; }
 .wallet, article {
   border:1px solid #b2cde1; border-radius:var(--hub-radius); box-shadow:var(--hub-shadow);

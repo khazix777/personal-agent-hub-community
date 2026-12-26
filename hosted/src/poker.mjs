@@ -1,6 +1,6 @@
 import { check, shuffle } from './common.mjs'
 import { ranks, best, distribute } from './showdown.mjs'
-import { decide } from './opponents.mjs'
+import { select as decide } from './policy.mjs'
 
 export const streets = ['翻牌前', '翻牌', '转牌', '河牌']
 const names = ['你', '松跟', '稳健', '紧手', '进取', '晚舟', '潮生', '远山']
@@ -18,7 +18,7 @@ function pay(h, i, amount, action) {
   h.events.push({ kind: 'chips', seat: i, amount, total: seat.street, street: h.street, action })
 }
 
-export function deal(stacks = [500, 500, 500, 500, 500], prev, replacements = []) {
+export function deal(stacks = [500, 500, 500, 500, 500], prev, replacements = [], mix = shuffle) {
   const n = stacks.length,
     playing = stacks.flatMap((v, i) => (v ? [i] : []))
   let button = order(playing, prev?.button ?? -1, n)[0]
@@ -26,7 +26,7 @@ export function deal(stacks = [500, 500, 500, 500, 500], prev, replacements = []
   const turn = order(playing, button, n)
   const small = playing.length === 2 ? button : turn[0],
     big = order(playing, small, n)[0]
-  const deck = shuffle([...ranks].flatMap((r) => [...'♣♦♥♠'].map((s) => r + s)))
+  const deck = mix([...ranks].flatMap((r) => [...'♣♦♥♠'].map((s) => r + s)))
   const arrivals = []
   const seats = stacks.map((stack, i) => {
     const old = prev?.seats[i]
@@ -101,6 +101,15 @@ function legal(h, i) {
 }
 
 export function act(h, i, kind, amount) {
+  return perform(h, i, kind, amount, true)
+}
+
+// Offline paired evaluation only. The live routes always use act().
+export function actWithoutGift(h, i, kind, amount) {
+  return perform(h, i, kind, amount, false)
+}
+
+function perform(h, i, kind, amount, bonus) {
   const allowed = legal(h, i)
   check(
     typeof kind === 'string' &&
@@ -127,10 +136,10 @@ export function act(h, i, kind, amount) {
   if (i && ['call', 'fold'].includes(kind) && allowed.call >= 20) mood(s, -1)
   s.acted_at = h.price
   h.log.push(name(s, i) + ' · ' + text + (s.stack ? '' : '（全下）'))
-  advance(h, i)
+  advance(h, i, bonus)
 }
 
-function settle(h, playing) {
+function settle(h, playing, bonus) {
   const strength = h.seats.map((s, i) =>
     playing.length > 1 && playing.includes(i) ? best([...s.cards, ...h.board]) : [],
   )
@@ -147,6 +156,7 @@ function settle(h, playing) {
   })
   h.done = true
   h.actor = null
+  if (!bonus) return
   const winners = Object.keys(h.pots.find((p) => p.kind === '主池')?.awards ?? {})
   if (winners.length !== 1) return
   const winner = Number(winners[0]),
@@ -164,7 +174,7 @@ function settle(h, playing) {
   h.seats[winner].stack += gift.total
 }
 
-function advance(h, after) {
+function advance(h, after, bonus = true) {
   while (true) {
     const playing = live(h),
       ready = playing.filter((i) => h.seats[i].stack > 0)
@@ -177,7 +187,7 @@ function advance(h, after) {
       h.actor = order(pending, after, h.seats.length)[0]
       return
     }
-    if (playing.length === 1 || h.street === 3) return settle(h, playing)
+    if (playing.length === 1 || h.street === 3) return settle(h, playing, bonus)
     h.street++
     h.deck.pop()
     for (let n = h.street === 1 ? 3 : 1; n; n--) {

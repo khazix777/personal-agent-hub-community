@@ -3,6 +3,7 @@ from hashlib import blake2s
 
 from .engine import BIG, act, observe
 from .showdown import RANKS, best
+from .policy import adjust
 
 
 # Scores are policy weights, not calibrated showdown probabilities.
@@ -75,6 +76,11 @@ def hand_roll(view, seat):
 
 
 def decide(view, seat, *, tendency=0):
+    base = baseline(view, seat, tendency=tendency)
+    return adjust(view, seat, base, hand_roll)
+
+
+def baseline(view, seat, *, tendency=0):
     actions, board = view["actions"], view["board"]
     seats = view["seats"]
     player = seats[seat]

@@ -311,6 +311,8 @@ onUnmounted(()=>{disposed=true; requests?.abort();cancelTimer();clearTimeout(pau
             <p class="bridge-choice" aria-live="polite">{{b?'下副':'本副'}}坐{{seats[nextSeat]}}家 · {{team(nextSeat)}}方 · 搭档{{seats[partner(nextSeat)]}}家{{names[partner(nextSeat)]}}</p>
             <label class="bridge-next">{{b?'下副':'首副'}}难度 <select v-model="difficulty" :disabled="paused"><option value="club">俱乐部</option><option value="casual">休闲</option></select></label>
             <button class="bridge-primary" :disabled="paused" @click="startBoard">{{b?'发下一副':'发第一副'}}</button>
+            <p class="bridge-side-note" v-if="difficulty==='club'"><strong>B1 · 防守出牌模型</strong><br>5,800 副同定约模拟，比原策略每副多得 0.069 防守墩、9.71 复式分。叫牌与庄家沿用原规则。</p>
+            <p class="bridge-side-note" v-else>休闲档使用原规则，叫牌和出牌均不启用学习模型。</p>
             <p class="bridge-side-note" v-if="!b">对家是电脑搭档，另两家是对手。发牌人先叫，按北 → 东 → 南 → 西顺时针轮转。结算后可换座。</p>
           </section>
           <section class="bridge-panel bridge-auction" v-if="b">

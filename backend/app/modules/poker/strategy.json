@@ -1,0 +1,222 @@
+{
+  "version": "P1.1",
+  "enabled": true,
+  "seeds": {
+    "train": 724113,
+    "validation": 20261227,
+    "test": 20261228
+  },
+  "weights": {
+    "probe-3-draw-many": {
+      "n": 250,
+      "mean": 0.2463,
+      "weight": 1566
+    },
+    "probe-3-draw-one": {
+      "n": 51,
+      "mean": 0.1578,
+      "weight": 386
+    },
+    "probe-3-high-many": {
+      "n": 2260,
+      "mean": 0.1308,
+      "weight": 1120
+    },
+    "probe-3-high-one": {
+      "n": 809,
+      "mean": 0.2854,
+      "weight": 2487
+    },
+    "probe-3-pair-many": {
+      "n": 1413,
+      "mean": 0.1665,
+      "weight": 1398
+    },
+    "probe-3-pair-one": {
+      "n": 439,
+      "mean": 0.2319,
+      "weight": 1844
+    },
+    "probe-3-two-many": {
+      "n": 54,
+      "mean": 0.2142,
+      "weight": 487
+    },
+    "probe-3-two-one": {
+      "n": 9,
+      "mean": 0.4619,
+      "weight": 0
+    },
+    "probe-4-draw-many": {
+      "n": 373,
+      "mean": 0.066,
+      "weight": 254
+    },
+    "probe-4-draw-one": {
+      "n": 103,
+      "mean": 0.1587,
+      "weight": 706
+    },
+    "probe-4-high-many": {
+      "n": 863,
+      "mean": 0.1022,
+      "weight": 745
+    },
+    "probe-4-high-one": {
+      "n": 391,
+      "mean": 0.2648,
+      "weight": 2117
+    },
+    "probe-4-pair-many": {
+      "n": 1166,
+      "mean": 0.129,
+      "weight": 1051
+    },
+    "probe-4-pair-one": {
+      "n": 532,
+      "mean": 0.1754,
+      "weight": 1412
+    },
+    "probe-4-two-many": {
+      "n": 138,
+      "mean": 0.1958,
+      "weight": 1021
+    },
+    "probe-4-two-one": {
+      "n": 62,
+      "mean": 0.2623,
+      "weight": 1129
+    },
+    "probe-5-high-many": {
+      "n": 425,
+      "mean": 0.027,
+      "weight": -31
+    },
+    "probe-5-high-one": {
+      "n": 200,
+      "mean": 0.3072,
+      "weight": 2197
+    },
+    "probe-5-pair-many": {
+      "n": 994,
+      "mean": -0.0019,
+      "weight": -185
+    },
+    "probe-5-pair-one": {
+      "n": 517,
+      "mean": 0.1439,
+      "weight": 1143
+    },
+    "probe-5-two-many": {
+      "n": 375,
+      "mean": 0.0592,
+      "weight": 315
+    },
+    "probe-5-two-one": {
+      "n": 188,
+      "mean": -0.0036,
+      "weight": -228
+    },
+    "release-3-draw-large": {
+      "n": 207,
+      "mean": -0.1189,
+      "weight": -1895
+    },
+    "release-3-draw-small": {
+      "n": 233,
+      "mean": -0.239,
+      "weight": -2765
+    },
+    "release-3-high-large": {
+      "n": 9,
+      "mean": -0.1263,
+      "weight": 0
+    },
+    "release-3-high-small": {
+      "n": 113,
+      "mean": -0.1588,
+      "weight": -1917
+    },
+    "release-3-pair-large": {
+      "n": 1978,
+      "mean": 0.1064,
+      "weight": 784
+    },
+    "release-3-pair-small": {
+      "n": 1866,
+      "mean": 0.034,
+      "weight": 85
+    },
+    "release-3-two-large": {
+      "n": 439,
+      "mean": 0.13,
+      "weight": 662
+    },
+    "release-3-two-small": {
+      "n": 262,
+      "mean": -0.1095,
+      "weight": -1536
+    },
+    "release-4-draw-large": {
+      "n": 476,
+      "mean": 0.0049,
+      "weight": -390
+    },
+    "release-4-draw-small": {
+      "n": 433,
+      "mean": -0.1788,
+      "weight": -2055
+    },
+    "release-4-high-large": {
+      "n": 6,
+      "mean": -0.9302,
+      "weight": 0
+    },
+    "release-4-high-small": {
+      "n": 133,
+      "mean": -0.1225,
+      "weight": -1438
+    },
+    "release-4-pair-large": {
+      "n": 738,
+      "mean": 0.0895,
+      "weight": 526
+    },
+    "release-4-pair-small": {
+      "n": 1203,
+      "mean": 0.0465,
+      "weight": 239
+    },
+    "release-4-two-large": {
+      "n": 469,
+      "mean": -0.035,
+      "weight": -778
+    },
+    "release-4-two-small": {
+      "n": 559,
+      "mean": -0.0438,
+      "weight": -757
+    },
+    "release-5-pair-large": {
+      "n": 199,
+      "mean": 0.0624,
+      "weight": 163
+    },
+    "release-5-pair-small": {
+      "n": 193,
+      "mean": -0.0916,
+      "weight": -1077
+    },
+    "release-5-two-large": {
+      "n": 412,
+      "mean": -0.0782,
+      "weight": -1025
+    },
+    "release-5-two-small": {
+      "n": 352,
+      "mean": -0.1001,
+      "weight": -1157
+    }
+  },
+  "hands": 24000
+}
