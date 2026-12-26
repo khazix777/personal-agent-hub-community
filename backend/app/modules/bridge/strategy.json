@@ -1,0 +1,271 @@
+{
+  "version": "B1",
+  "enabled": {
+    "bid": false,
+    "declare": false,
+    "defend": true
+  },
+  "seeds": {
+    "train": 413527,
+    "validation": 617933,
+    "test": 888419
+  },
+  "boards": 6000,
+  "weights": {
+    "bid-nt-1-mid": {
+      "n": 436,
+      "mean": -0.0251,
+      "weight": -335
+    },
+    "bid-nt-1-strong": {
+      "n": 155,
+      "mean": -0.0528,
+      "weight": -673
+    },
+    "bid-nt-1-weak": {
+      "n": 711,
+      "mean": 0.0005,
+      "weight": -86
+    },
+    "bid-nt-3-mid": {
+      "n": 105,
+      "mean": 0.0893,
+      "weight": 188
+    },
+    "bid-nt-3-strong": {
+      "n": 187,
+      "mean": -0.2605,
+      "weight": -2536
+    },
+    "bid-over-1-mid": {
+      "n": 665,
+      "mean": -0.0323,
+      "weight": -426
+    },
+    "bid-over-1-strong": {
+      "n": 192,
+      "mean": -0.0868,
+      "weight": -995
+    },
+    "bid-over-1-weak": {
+      "n": 70,
+      "mean": -0.0411,
+      "weight": -517
+    },
+    "bid-over-2-mid": {
+      "n": 97,
+      "mean": -0.0872,
+      "weight": -806
+    },
+    "bid-over-2-strong": {
+      "n": 67,
+      "mean": -0.0669,
+      "weight": -631
+    },
+    "bid-suit-1-mid": {
+      "n": 716,
+      "mean": -0.0734,
+      "weight": -861
+    },
+    "bid-suit-1-strong": {
+      "n": 167,
+      "mean": -0.2277,
+      "weight": -2133
+    },
+    "bid-suit-1-weak": {
+      "n": 947,
+      "mean": 0.0491,
+      "weight": 332
+    },
+    "bid-suit-2-mid": {
+      "n": 52,
+      "mean": -0.1769,
+      "weight": -1369
+    },
+    "bid-suit-2-strong": {
+      "n": 37,
+      "mean": -0.1108,
+      "weight": 0
+    },
+    "bid-suit-2-weak": {
+      "n": 654,
+      "mean": 0.0004,
+      "weight": -181
+    },
+    "bid-suit-3-mid": {
+      "n": 386,
+      "mean": -0.1259,
+      "weight": -1366
+    },
+    "bid-suit-3-strong": {
+      "n": 22,
+      "mean": -0.2691,
+      "weight": 0
+    },
+    "bid-suit-4-mid": {
+      "n": 407,
+      "mean": 0.1096,
+      "weight": 747
+    },
+    "bid-suit-4-strong": {
+      "n": 917,
+      "mean": -0.0882,
+      "weight": -1036
+    },
+    "bid-suit-5-strong": {
+      "n": 15,
+      "mean": -0.0413,
+      "weight": 0
+    },
+    "declare-1-cover-other-honor": {
+      "n": 747,
+      "mean": -0.0982,
+      "weight": -1090
+    },
+    "declare-1-cover-other-spot": {
+      "n": 749,
+      "mean": -0.0632,
+      "weight": -730
+    },
+    "declare-1-duck-other-honor": {
+      "n": 613,
+      "mean": -0.0196,
+      "weight": -342
+    },
+    "declare-1-duck-other-spot": {
+      "n": 65,
+      "mean": -0.1231,
+      "weight": -1028
+    },
+    "declare-2-cover-ally-honor": {
+      "n": 2216,
+      "mean": -0.1124,
+      "weight": -1183
+    },
+    "declare-2-cover-ally-spot": {
+      "n": 110,
+      "mean": -0.0303,
+      "weight": -413
+    },
+    "declare-2-duck-other-honor": {
+      "n": 215,
+      "mean": -0.1039,
+      "weight": -1156
+    },
+    "declare-2-duck-other-spot": {
+      "n": 74,
+      "mean": -0.1216,
+      "weight": -1012
+    },
+    "declare-lead-high-honor": {
+      "n": 99,
+      "mean": -0.0034,
+      "weight": -271
+    },
+    "declare-lead-high-spot": {
+      "n": 604,
+      "mean": -0.0188,
+      "weight": -293
+    },
+    "declare-lead-low-honor": {
+      "n": 5712,
+      "mean": -0.022,
+      "weight": -282
+    },
+    "declare-lead-low-spot": {
+      "n": 1037,
+      "mean": -0.1061,
+      "weight": -1141
+    },
+    "declare-trump-long": {
+      "n": 1938,
+      "mean": 0.0105,
+      "weight": 29
+    },
+    "declare-trump-short": {
+      "n": 3046,
+      "mean": -0.0096,
+      "weight": -159
+    },
+    "defend-1-cover-other-honor": {
+      "n": 211,
+      "mean": -0.1043,
+      "weight": -1141
+    },
+    "defend-1-cover-other-spot": {
+      "n": 325,
+      "mean": -0.0677,
+      "weight": -770
+    },
+    "defend-1-duck-other-honor": {
+      "n": 241,
+      "mean": -0.0166,
+      "weight": -349
+    },
+    "defend-1-duck-other-spot": {
+      "n": 64,
+      "mean": 0.0937,
+      "weight": 272
+    },
+    "defend-2-cover-ally-honor": {
+      "n": 573,
+      "mean": 0.0273,
+      "weight": 94
+    },
+    "defend-2-cover-ally-spot": {
+      "n": 436,
+      "mean": 0.0367,
+      "weight": 202
+    },
+    "defend-2-duck-other-honor": {
+      "n": 849,
+      "mean": -0.0891,
+      "weight": -991
+    },
+    "defend-2-duck-other-spot": {
+      "n": 622,
+      "mean": -0.0681,
+      "weight": -774
+    },
+    "defend-lead-high-honor": {
+      "n": 708,
+      "mean": -0.0447,
+      "weight": -564
+    },
+    "defend-lead-high-spot": {
+      "n": 2749,
+      "mean": 0.0001,
+      "weight": -52
+    },
+    "defend-lead-low-honor": {
+      "n": 3214,
+      "mean": -0.0226,
+      "weight": -294
+    },
+    "defend-lead-low-spot": {
+      "n": 1260,
+      "mean": -0.0577,
+      "weight": -657
+    },
+    "defend-opening-high-honor": {
+      "n": 690,
+      "mean": -0.0261,
+      "weight": -384
+    },
+    "defend-opening-high-spot": {
+      "n": 971,
+      "mean": -0.0082,
+      "weight": -196
+    },
+    "defend-opening-low-honor": {
+      "n": 3447,
+      "mean": 0.0125,
+      "weight": 46
+    },
+    "defend-opening-low-spot": {
+      "n": 393,
+      "mean": -0.0704,
+      "weight": -790
+    }
+  }
+}

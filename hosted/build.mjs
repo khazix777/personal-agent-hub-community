@@ -77,7 +77,7 @@ for (const file of files) {
   if (file === 'modules/poker/Poker.vue') {
     const target = 'const r = await requestApi(readUrl, {cache:'
     assert(code.includes(target))
-    code = code.replace('pollRoom, 250', 'pollRoom, 1700').replace(
+    code = code.replace('pollRoom, 250', 'pollRoom, 1500').replace(
       target,
       `const tick = table.value && hand.value?.actor !== 0 && !(hand.value?.done && room.value?.member==='active')
       const r = await requestApi(tick ? api+'/tick'+(props.watchOnly?'?watch=true':'') : readUrl, {

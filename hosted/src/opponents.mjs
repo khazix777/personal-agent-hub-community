@@ -39,7 +39,9 @@ function postflop(cards, board) {
   if (dangerous && category < 6) made -= 0.07
   if (board.length === 5) return [made, 0, dangerous]
   const outs = unique(
-    windows(combined).flatMap((w, i) => (w.length === 1 && w.join() !== visible[i].join() ? w : [])),
+    windows(combined).flatMap((w, i) =>
+      w.length === 1 && w.join() !== visible[i].join() ? w : [],
+    ),
   ).length
   const draw = cards.some(
     (c) =>
@@ -66,22 +68,26 @@ function preflop(high, low, suited) {
 function round(v) {
   return v % 1 === 0.5 ? 2 * Math.round((v - 0.5) / 2) : Math.round(v)
 }
+export function handRoll(view, seat) {
+  const cards = view.seats[seat].cards,
+    board = view.board
+  const key = [view.number, seat, ...[...cards].sort(), ...board].join('|')
+  const [a, b] = blake2s(bytes(key), { dkLen: 2 })
+  return (256 * a + b) / 65536
+}
 export function decide(view, seat, tendency = 0) {
   const { actions, board, seats, price, events, button } = view,
     player = seats[seat]
   const cards = player.cards
-  const roll = () => {
-    const key = [view.number, seat, ...[...cards].sort(), ...board].join('|')
-    const [a, b] = blake2s(bytes(key), { dkLen: 2 })
-    return (256 * a + b) / 65536
-  }
+  const roll = () => handRoll(view, seat)
   const others = seats.flatMap((s, i) => (i !== seat && s.dealt && !s.folded ? [i] : []))
   const position = (i) => (i - button - 1 + seats.length) % seats.length
   const behind = others.filter((i) => seats[i].stack && position(i) > position(seat)).length
   const style = player.profile,
     mood = player.mood * 0.012
   const aggression = [0, -0.025, 0, -0.035, 0.05][style] + mood
-  const looseness = Math.min(0.06, Math.max(-0.06, tendency)) + [0, 0.045, 0, -0.035, 0.02][style] + mood
+  const looseness =
+    Math.min(0.06, Math.max(-0.06, tendency)) + [0, 0.045, 0, -0.035, 0.02][style] + mood
   const crowd = others.length - 1,
     cost = actions.call ?? 0,
     cap = player.paid + cost
@@ -100,7 +106,8 @@ export function decide(view, seat, tendency = 0) {
     const street = board.length - 2,
       prev = wagers(street - 1),
       bets = cost ? wagers(street) : []
-    const checked = street > 1 && events.some((e) => e.kind === 'board' && e.index === 0) && !prev.length
+    const checked =
+      street > 1 && events.some((e) => e.kind === 'board' && e.index === 0) && !prev.length
     const top = Math.max(...board.map(rank))
     const pair = cards.map(rank).includes(top) && count(board.map(rank), top) === 1
     const thin = !price && pair && made >= 0.53 && made < 0.76 && !wet && (checked || !behind)
@@ -110,7 +117,8 @@ export function decide(view, seat, tendency = 0) {
       !behind &&
       outs >= 8 &&
       aggression >= 0 &&
-      (!price || (bets.length === 1 && odds <= 0.2 && commitment <= 0.12 && roll() < 0.16 + aggression))
+      (!price ||
+        (bets.length === 1 && odds <= 0.2 && commitment <= 0.12 && roll() < 0.16 + aggression))
     const blocker = cards.some((c) => 'AK'.includes(c[0]))
     const bluff =
       responsive &&
@@ -178,7 +186,8 @@ export function decide(view, seat, tendency = 0) {
       pressure += Math.min(1, (6 - price / 10) / 2, (0.15 - commitment) / 0.08) * (light - pressure)
     }
     defend =
-      quality >= 0.92 || quality + looseness + entry >= 0.32 + pressure + reraise + 0.16 * commitment
+      quality >= 0.92 ||
+      quality + looseness + entry >= 0.32 + pressure + reraise + 0.16 * commitment
     fraction = 0.72 + 0.3 * quality + aggression
   }
   if (attack && actions.raise) {

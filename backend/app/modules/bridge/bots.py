@@ -1,5 +1,6 @@
 """Offline natural bidding and play using only a seat's observation."""
 from .engine import BIDS, RANKS, SUITS, winner
+from .policy import adjust
 
 PERSONAS = (("steady", 0), ("bold", -1), ("steady", 0), ("careful", 1))
 
@@ -9,6 +10,10 @@ def points(hand):
 
 
 def choose_bid(view, legal):
+    return adjust(view, legal, baseline_bid(view, legal))
+
+
+def baseline_bid(view, legal):
     hand, seat = view["hand"], view["seat"]
     p = points(hand)
     ls = {s: sum(c[1] == s for c in hand) for s in SUITS}
@@ -83,6 +88,10 @@ def choose_bid(view, legal):
 
 
 def choose_card(v, legal):
+    return adjust(v, legal, baseline_card(v, legal))
+
+
+def baseline_card(v, legal):
     if len(legal) == 1:
         return legal[0]
     turn, current = v["turn"], v["current"]

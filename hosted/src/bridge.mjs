@@ -1,4 +1,5 @@
 // Mirrors the public bridge engine. Only observation objects are passed to the policy.
+import { adjustBridge } from './contract.mjs'
 import { check, fields, shuffle } from './common.mjs'
 
 const ranks = '23456789TJQKA',
@@ -13,8 +14,8 @@ const ofSuit = (hand, suit) => hand.filter((c) => c[1] === suit)
 const controller = (g) =>
   g.phase === 'play' && g.turn === g.contract.dummy ? g.contract.declarer : g.turn
 
-function deal(number, level, human_seat) {
-  const cards = shuffle([...deck]),
+function deal(number, level, human_seat, mix = shuffle) {
+  const cards = mix([...deck]),
     dealer = (number - 1) % 4
   const hands = Array.from({ length: 4 }, (_, i) =>
     cards.filter((_, j) => j % 4 === i).sort((a, b) => deck.indexOf(b) - deck.indexOf(a)),
@@ -193,8 +194,16 @@ export function bridge(state, op, arg) {
         ? arg.value === undefined || arg.value === ''
         : op === (g.phase === 'auction' ? 'bid' : 'play')),
   )
-  if (g.phase === 'auction') call(g, auto ? chooseBid(observe(g, actor), calls(g)) : arg.value)
-  else play(g, auto ? chooseCard(observe(g, actor), cards(g)) : arg.value)
+  const auction = g.phase === 'auction'
+  let decision = arg.value
+  if (auto) {
+    const view = observe(g, actor)
+    const legal = auction ? calls(g) : cards(g)
+    const base = auction ? chooseBid(view, legal) : chooseCard(view, legal)
+    decision = adjustBridge(view, legal, base)
+  }
+  if (auction) call(g, decision)
+  else play(g, decision)
   if (g.phase === 'done') {
     const { number, contract, score_ns, multiplier, won } = g
     state.history = [
@@ -347,3 +356,6 @@ function chooseCard(v, legal) {
     ? cs[0]
     : cs[Math.min(3, cs.length - 1)]
 }
+
+// Offline experiments use the same transitions and frozen policies as the table.
+export { deal, controller, observe, calls, cards, call, play, chooseBid, chooseCard }

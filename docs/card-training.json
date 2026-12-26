@@ -1,0 +1,1526 @@
+{
+  "poker": {
+    "version": "P1.1",
+    "enabled": true,
+    "seeds": {
+      "train": 724113,
+      "validation": 20261227,
+      "test": 20261228
+    },
+    "pairs": 21892,
+    "sha256": "b1aeeafe012da344316276e5d92fbea07e021a1bf05ff674459df5973fcf5f85",
+    "resources": {
+      "node": "v24.22.3",
+      "elapsedMs": 15914,
+      "cpuMs": 17710,
+      "peakKiB": 87884
+    },
+    "validation": {
+      "all": {
+        "delta": {
+          "n": 6000,
+          "mean": 12.0833,
+          "lo": 4.9692,
+          "hi": 19.1975
+        },
+        "potDelta": {
+          "n": 6000,
+          "mean": 11.9367,
+          "lo": 4.8321,
+          "hi": 19.0412
+        },
+        "giftDelta": {
+          "n": 6000,
+          "mean": 0.1467,
+          "lo": -0.1408,
+          "hi": 0.4341
+        },
+        "base": {
+          "gifts": 3,
+          "potBB100": 9.8383,
+          "giftBB100": -0.44,
+          "bb100": 9.3983,
+          "vpip": 0.4107,
+          "raiseRate": 0.1042,
+          "meanWager": 79.1169,
+          "light": 4147,
+          "flop3": 0.7123,
+          "threePlus": 0.5438
+        },
+        "candidate": {
+          "gifts": 2,
+          "potBB100": 21.775,
+          "giftBB100": -0.2933,
+          "bb100": 21.4817,
+          "vpip": 0.4107,
+          "raiseRate": 0.1225,
+          "meanWager": 67.4903,
+          "light": 4147,
+          "flop3": 0.7123,
+          "threePlus": 0.5438
+        }
+      },
+      "seats5": {
+        "delta": {
+          "n": 1500,
+          "mean": 13.3067,
+          "lo": -0.0488,
+          "hi": 26.6621
+        },
+        "potDelta": {
+          "n": 1500,
+          "mean": 13.3067,
+          "lo": -0.0488,
+          "hi": 26.6621
+        },
+        "giftDelta": {
+          "n": 1500,
+          "mean": 0,
+          "lo": 0,
+          "hi": 0
+        },
+        "base": {
+          "gifts": 1,
+          "potBB100": 21.52,
+          "giftBB100": -0.5867,
+          "bb100": 20.9333,
+          "vpip": 0.3967,
+          "raiseRate": 0.1063,
+          "meanWager": 71.6962,
+          "light": 1173,
+          "flop3": 0.5806,
+          "threePlus": 0.3495
+        },
+        "candidate": {
+          "gifts": 1,
+          "potBB100": 34.8267,
+          "giftBB100": -0.5867,
+          "bb100": 34.24,
+          "vpip": 0.3967,
+          "raiseRate": 0.1346,
+          "meanWager": 59.1477,
+          "light": 1173,
+          "flop3": 0.5806,
+          "threePlus": 0.3495
+        }
+      },
+      "loose": {
+        "delta": {
+          "n": 1507,
+          "mean": 13.3776,
+          "lo": -2.6107,
+          "hi": 29.3659
+        },
+        "potDelta": {
+          "n": 1507,
+          "mean": 13.3776,
+          "lo": -2.6107,
+          "hi": 29.3659
+        },
+        "giftDelta": {
+          "n": 1507,
+          "mean": 0,
+          "lo": 0,
+          "hi": 0
+        },
+        "base": {
+          "gifts": 0,
+          "potBB100": 3.1387,
+          "giftBB100": 0,
+          "bb100": 3.1387,
+          "vpip": 0.4718,
+          "raiseRate": 0.0901,
+          "meanWager": 77.2931,
+          "light": 1027,
+          "flop3": 0.7293,
+          "threePlus": 0.5638
+        },
+        "candidate": {
+          "gifts": 0,
+          "potBB100": 16.5163,
+          "giftBB100": 0,
+          "bb100": 16.5163,
+          "vpip": 0.4718,
+          "raiseRate": 0.1071,
+          "meanWager": 62.1471,
+          "light": 1027,
+          "flop3": 0.7293,
+          "threePlus": 0.5638
+        }
+      },
+      "sticky": {
+        "delta": {
+          "n": 2012,
+          "mean": 9.7565,
+          "lo": -3.1879,
+          "hi": 22.7008
+        },
+        "potDelta": {
+          "n": 2012,
+          "mean": 9.7565,
+          "lo": -3.1879,
+          "hi": 22.7008
+        },
+        "giftDelta": {
+          "n": 2012,
+          "mean": 0,
+          "lo": 0,
+          "hi": 0
+        },
+        "base": {
+          "gifts": 2,
+          "potBB100": 11.9881,
+          "giftBB100": -0.8748,
+          "bb100": 11.1133,
+          "vpip": 0.3837,
+          "raiseRate": 0.1014,
+          "meanWager": 87.5682,
+          "light": 1383,
+          "flop3": 0.7787,
+          "threePlus": 0.6616
+        },
+        "candidate": {
+          "gifts": 2,
+          "potBB100": 21.7445,
+          "giftBB100": -0.8748,
+          "bb100": 20.8698,
+          "vpip": 0.3837,
+          "raiseRate": 0.1157,
+          "meanWager": 75.4447,
+          "light": 1383,
+          "flop3": 0.7787,
+          "threePlus": 0.6616
+        }
+      },
+      "mixed": {
+        "delta": {
+          "n": 4028,
+          "mean": 10,
+          "lo": 1.1969,
+          "hi": 18.8031
+        },
+        "potDelta": {
+          "n": 4028,
+          "mean": 9.7815,
+          "lo": 0.9957,
+          "hi": 18.5674
+        },
+        "giftDelta": {
+          "n": 4028,
+          "mean": 0.2185,
+          "lo": -0.2097,
+          "hi": 0.6467
+        },
+        "base": {
+          "gifts": 3,
+          "potBB100": 1.8918,
+          "giftBB100": -0.6554,
+          "bb100": 1.2363,
+          "vpip": 0.4024,
+          "raiseRate": 0.1006,
+          "meanWager": 82.9961,
+          "light": 2778,
+          "flop3": 0.7268,
+          "threePlus": 0.5716
+        },
+        "candidate": {
+          "gifts": 2,
+          "potBB100": 11.6733,
+          "giftBB100": -0.4369,
+          "bb100": 11.2363,
+          "vpip": 0.4024,
+          "raiseRate": 0.1149,
+          "meanWager": 71.515,
+          "light": 2778,
+          "flop3": 0.7268,
+          "threePlus": 0.5716
+        }
+      },
+      "seats6": {
+        "delta": {
+          "n": 1500,
+          "mean": 15.8333,
+          "lo": 0.7859,
+          "hi": 30.8808
+        },
+        "potDelta": {
+          "n": 1500,
+          "mean": 15.8333,
+          "lo": 0.7859,
+          "hi": 30.8808
+        },
+        "giftDelta": {
+          "n": 1500,
+          "mean": 0,
+          "lo": 0,
+          "hi": 0
+        },
+        "base": {
+          "gifts": 0,
+          "potBB100": 26.2133,
+          "giftBB100": 0,
+          "bb100": 26.2133,
+          "vpip": 0.4247,
+          "raiseRate": 0.1164,
+          "meanWager": 76.937,
+          "light": 1030,
+          "flop3": 0.7029,
+          "threePlus": 0.5243
+        },
+        "candidate": {
+          "gifts": 0,
+          "potBB100": 42.0467,
+          "giftBB100": 0,
+          "bb100": 42.0467,
+          "vpip": 0.4247,
+          "raiseRate": 0.1412,
+          "meanWager": 65.291,
+          "light": 1030,
+          "flop3": 0.7029,
+          "threePlus": 0.5243
+        }
+      },
+      "standard": {
+        "delta": {
+          "n": 1972,
+          "mean": 16.3387,
+          "lo": 4.2877,
+          "hi": 28.3898
+        },
+        "potDelta": {
+          "n": 1972,
+          "mean": 16.3387,
+          "lo": 4.2877,
+          "hi": 28.3898
+        },
+        "giftDelta": {
+          "n": 1972,
+          "mean": 0,
+          "lo": 0,
+          "hi": 0
+        },
+        "base": {
+          "gifts": 0,
+          "potBB100": 26.07,
+          "giftBB100": 0,
+          "bb100": 26.07,
+          "vpip": 0.4275,
+          "raiseRate": 0.1114,
+          "meanWager": 72.2105,
+          "light": 1369,
+          "flop3": 0.683,
+          "threePlus": 0.4872
+        },
+        "candidate": {
+          "gifts": 0,
+          "potBB100": 42.4087,
+          "giftBB100": 0,
+          "bb100": 42.4087,
+          "vpip": 0.4275,
+          "raiseRate": 0.1375,
+          "meanWager": 60.8157,
+          "light": 1369,
+          "flop3": 0.683,
+          "threePlus": 0.4872
+        }
+      },
+      "seats7": {
+        "delta": {
+          "n": 1500,
+          "mean": 11.22,
+          "lo": -2.0712,
+          "hi": 24.5112
+        },
+        "potDelta": {
+          "n": 1500,
+          "mean": 10.6333,
+          "lo": -2.5752,
+          "hi": 23.8418
+        },
+        "giftDelta": {
+          "n": 1500,
+          "mean": 0.5867,
+          "lo": -0.5632,
+          "hi": 1.7365
+        },
+        "base": {
+          "gifts": 1,
+          "potBB100": -15.6667,
+          "giftBB100": -0.5867,
+          "bb100": -16.2533,
+          "vpip": 0.4267,
+          "raiseRate": 0.0944,
+          "meanWager": 77.5657,
+          "light": 993,
+          "flop3": 0.7704,
+          "threePlus": 0.6224
+        },
+        "candidate": {
+          "gifts": 0,
+          "potBB100": -5.0333,
+          "giftBB100": 0,
+          "bb100": -5.0333,
+          "vpip": 0.4267,
+          "raiseRate": 0.1095,
+          "meanWager": 66.5452,
+          "light": 993,
+          "flop3": 0.7704,
+          "threePlus": 0.6224
+        }
+      },
+      "pressure": {
+        "delta": {
+          "n": 2016,
+          "mean": 10.2431,
+          "lo": -1.6965,
+          "hi": 22.1826
+        },
+        "potDelta": {
+          "n": 2016,
+          "mean": 9.8065,
+          "lo": -2.082,
+          "hi": 21.6951
+        },
+        "giftDelta": {
+          "n": 2016,
+          "mean": 0.4365,
+          "lo": -0.419,
+          "hi": 1.2921
+        },
+        "base": {
+          "gifts": 1,
+          "potBB100": -8.1845,
+          "giftBB100": -0.4365,
+          "bb100": -8.621,
+          "vpip": 0.4211,
+          "raiseRate": 0.0998,
+          "meanWager": 78.0827,
+          "light": 1395,
+          "flop3": 0.6753,
+          "threePlus": 0.4824
+        },
+        "candidate": {
+          "gifts": 0,
+          "potBB100": 1.622,
+          "giftBB100": 0,
+          "bb100": 1.622,
+          "vpip": 0.4211,
+          "raiseRate": 0.1141,
+          "meanWager": 67.2039,
+          "light": 1395,
+          "flop3": 0.6753,
+          "threePlus": 0.4824
+        }
+      },
+      "seats8": {
+        "delta": {
+          "n": 1500,
+          "mean": 7.9733,
+          "lo": -7.1479,
+          "hi": 23.0946
+        },
+        "potDelta": {
+          "n": 1500,
+          "mean": 7.9733,
+          "lo": -7.1479,
+          "hi": 23.0946
+        },
+        "giftDelta": {
+          "n": 1500,
+          "mean": 0,
+          "lo": 0,
+          "hi": 0
+        },
+        "base": {
+          "gifts": 1,
+          "potBB100": 7.2867,
+          "giftBB100": -0.5867,
+          "bb100": 6.7,
+          "vpip": 0.3947,
+          "raiseRate": 0.0992,
+          "meanWager": 91.9094,
+          "light": 951,
+          "flop3": 0.8244,
+          "threePlus": 0.7224
+        },
+        "candidate": {
+          "gifts": 1,
+          "potBB100": 15.26,
+          "giftBB100": -0.5867,
+          "bb100": 14.6733,
+          "vpip": 0.3947,
+          "raiseRate": 0.1032,
+          "meanWager": 83.25,
+          "light": 951,
+          "flop3": 0.8244,
+          "threePlus": 0.7224
+        }
+      },
+      "steady": {
+        "delta": {
+          "n": 1507,
+          "mean": 4.0411,
+          "lo": -6.5712,
+          "hi": 14.6535
+        },
+        "potDelta": {
+          "n": 1507,
+          "mean": 4.0411,
+          "lo": -6.5712,
+          "hi": 14.6535
+        },
+        "giftDelta": {
+          "n": 1507,
+          "mean": 0,
+          "lo": 0,
+          "hi": 0
+        },
+        "base": {
+          "gifts": 1,
+          "potBB100": 57.2064,
+          "giftBB100": -0.5839,
+          "bb100": 56.6224,
+          "vpip": 0.3968,
+          "raiseRate": 0.116,
+          "meanWager": 81.6567,
+          "light": 1038,
+          "flop3": 0.7052,
+          "threePlus": 0.5385
+        },
+        "candidate": {
+          "gifts": 1,
+          "potBB100": 61.2475,
+          "giftBB100": -0.5839,
+          "bb100": 60.6636,
+          "vpip": 0.3968,
+          "raiseRate": 0.1381,
+          "meanWager": 71.5943,
+          "light": 1038,
+          "flop3": 0.7052,
+          "threePlus": 0.5385
+        }
+      },
+      "tight": {
+        "delta": {
+          "n": 1496,
+          "mean": 5.8556,
+          "lo": -5.8142,
+          "hi": 17.5254
+        },
+        "potDelta": {
+          "n": 1496,
+          "mean": 5.2674,
+          "lo": -6.3069,
+          "hi": 16.8417
+        },
+        "giftDelta": {
+          "n": 1496,
+          "mean": 0.5882,
+          "lo": -0.5647,
+          "hi": 1.7412
+        },
+        "base": {
+          "gifts": 2,
+          "potBB100": 4.3249,
+          "giftBB100": -1.1765,
+          "bb100": 3.1484,
+          "vpip": 0.3362,
+          "raiseRate": 0.0805,
+          "meanWager": 80.543,
+          "light": 1060,
+          "flop3": 0.7123,
+          "threePlus": 0.5349
+        },
+        "candidate": {
+          "gifts": 1,
+          "potBB100": 9.5922,
+          "giftBB100": -0.5882,
+          "bb100": 9.004,
+          "vpip": 0.3362,
+          "raiseRate": 0.0948,
+          "meanWager": 68.5157,
+          "light": 1060,
+          "flop3": 0.7123,
+          "threePlus": 0.5349
+        }
+      },
+      "bold": {
+        "delta": {
+          "n": 1490,
+          "mean": 25.1611,
+          "lo": 7.6567,
+          "hi": 42.6654
+        },
+        "potDelta": {
+          "n": 1490,
+          "mean": 25.1611,
+          "lo": 7.6567,
+          "hi": 42.6654
+        },
+        "giftDelta": {
+          "n": 1490,
+          "mean": 0,
+          "lo": 0,
+          "hi": 0
+        },
+        "base": {
+          "gifts": 0,
+          "potBB100": -25.7584,
+          "giftBB100": 0,
+          "bb100": -25.7584,
+          "vpip": 0.4376,
+          "raiseRate": 0.1317,
+          "meanWager": 77.3902,
+          "light": 1022,
+          "flop3": 0.7025,
+          "threePlus": 0.5382
+        },
+        "candidate": {
+          "gifts": 0,
+          "potBB100": -0.5973,
+          "giftBB100": 0,
+          "bb100": -0.5973,
+          "vpip": 0.4376,
+          "raiseRate": 0.151,
+          "meanWager": 67.3212,
+          "light": 1022,
+          "flop3": 0.7025,
+          "threePlus": 0.5382
+        }
+      }
+    },
+    "test": {
+      "all": {
+        "delta": {
+          "n": 32000,
+          "mean": 7.5216,
+          "lo": 4.1032,
+          "hi": 10.9399
+        },
+        "potDelta": {
+          "n": 32000,
+          "mean": 7.4941,
+          "lo": 4.0766,
+          "hi": 10.9116
+        },
+        "giftDelta": {
+          "n": 32000,
+          "mean": 0.0275,
+          "lo": -0.0264,
+          "hi": 0.0814
+        },
+        "base": {
+          "gifts": 46,
+          "potBB100": 2.6216,
+          "giftBB100": 0.0275,
+          "bb100": 2.6491,
+          "vpip": 0.4103,
+          "raiseRate": 0.1027,
+          "meanWager": 73.3453,
+          "light": 22355,
+          "flop3": 0.7032,
+          "threePlus": 0.5272
+        },
+        "candidate": {
+          "gifts": 45,
+          "potBB100": 10.1156,
+          "giftBB100": 0.055,
+          "bb100": 10.1706,
+          "vpip": 0.4103,
+          "raiseRate": 0.1247,
+          "meanWager": 62.4964,
+          "light": 22355,
+          "flop3": 0.7032,
+          "threePlus": 0.5272
+        }
+      },
+      "seats5": {
+        "delta": {
+          "n": 8000,
+          "mean": 7.1613,
+          "lo": 0.0719,
+          "hi": 14.2506
+        },
+        "potDelta": {
+          "n": 8000,
+          "mean": 7.1613,
+          "lo": 0.0719,
+          "hi": 14.2506
+        },
+        "giftDelta": {
+          "n": 8000,
+          "mean": 0,
+          "lo": 0,
+          "hi": 0
+        },
+        "base": {
+          "gifts": 14,
+          "potBB100": -4.465,
+          "giftBB100": -0.33,
+          "bb100": -4.795,
+          "vpip": 0.4254,
+          "raiseRate": 0.1161,
+          "meanWager": 64.3045,
+          "light": 6218,
+          "flop3": 0.5762,
+          "threePlus": 0.3464
+        },
+        "candidate": {
+          "gifts": 14,
+          "potBB100": 2.6963,
+          "giftBB100": -0.33,
+          "bb100": 2.3663,
+          "vpip": 0.4254,
+          "raiseRate": 0.1507,
+          "meanWager": 53.3474,
+          "light": 6218,
+          "flop3": 0.5762,
+          "threePlus": 0.3464
+        }
+      },
+      "loose": {
+        "delta": {
+          "n": 8006,
+          "mean": 3.3562,
+          "lo": -5.2379,
+          "hi": 11.9504
+        },
+        "potDelta": {
+          "n": 8006,
+          "mean": 3.3562,
+          "lo": -5.2379,
+          "hi": 11.9504
+        },
+        "giftDelta": {
+          "n": 8006,
+          "mean": 0,
+          "lo": 0,
+          "hi": 0
+        },
+        "base": {
+          "gifts": 12,
+          "potBB100": -4.0595,
+          "giftBB100": -0.1099,
+          "bb100": -4.1694,
+          "vpip": 0.4728,
+          "raiseRate": 0.0888,
+          "meanWager": 79.1209,
+          "light": 5629,
+          "flop3": 0.7259,
+          "threePlus": 0.5482
+        },
+        "candidate": {
+          "gifts": 12,
+          "potBB100": -0.7032,
+          "giftBB100": -0.1099,
+          "bb100": -0.8131,
+          "vpip": 0.4728,
+          "raiseRate": 0.1139,
+          "meanWager": 63.9953,
+          "light": 5629,
+          "flop3": 0.7259,
+          "threePlus": 0.5482
+        }
+      },
+      "standard": {
+        "delta": {
+          "n": 8097,
+          "mean": 11.4141,
+          "lo": 5.4821,
+          "hi": 17.3461
+        },
+        "potDelta": {
+          "n": 8097,
+          "mean": 11.4141,
+          "lo": 5.4821,
+          "hi": 17.3461
+        },
+        "giftDelta": {
+          "n": 8097,
+          "mean": 0,
+          "lo": 0,
+          "hi": 0
+        },
+        "base": {
+          "gifts": 11,
+          "potBB100": 9.9247,
+          "giftBB100": 0.1087,
+          "bb100": 10.0333,
+          "vpip": 0.413,
+          "raiseRate": 0.1059,
+          "meanWager": 69.6924,
+          "light": 5701,
+          "flop3": 0.6751,
+          "threePlus": 0.484
+        },
+        "candidate": {
+          "gifts": 11,
+          "potBB100": 21.3388,
+          "giftBB100": 0.1087,
+          "bb100": 21.4474,
+          "vpip": 0.413,
+          "raiseRate": 0.1329,
+          "meanWager": 59.2516,
+          "light": 5701,
+          "flop3": 0.6751,
+          "threePlus": 0.484
+        }
+      },
+      "seats6": {
+        "delta": {
+          "n": 8000,
+          "mean": 7.415,
+          "lo": -0.0388,
+          "hi": 14.8688
+        },
+        "potDelta": {
+          "n": 8000,
+          "mean": 7.305,
+          "lo": -0.1427,
+          "hi": 14.7527
+        },
+        "giftDelta": {
+          "n": 8000,
+          "mean": 0.11,
+          "lo": -0.1056,
+          "hi": 0.3256
+        },
+        "base": {
+          "gifts": 12,
+          "potBB100": 7.9688,
+          "giftBB100": 2.64,
+          "bb100": 10.6088,
+          "vpip": 0.4264,
+          "raiseRate": 0.1031,
+          "meanWager": 70.1449,
+          "light": 5681,
+          "flop3": 0.6858,
+          "threePlus": 0.4962
+        },
+        "candidate": {
+          "gifts": 11,
+          "potBB100": 15.2738,
+          "giftBB100": 2.75,
+          "bb100": 18.0238,
+          "vpip": 0.4264,
+          "raiseRate": 0.129,
+          "meanWager": 58.709,
+          "light": 5681,
+          "flop3": 0.6858,
+          "threePlus": 0.4962
+        }
+      },
+      "pressure": {
+        "delta": {
+          "n": 7845,
+          "mean": -3.6252,
+          "lo": -11.1193,
+          "hi": 3.8688
+        },
+        "potDelta": {
+          "n": 7845,
+          "mean": -3.6252,
+          "lo": -11.1193,
+          "hi": 3.8688
+        },
+        "giftDelta": {
+          "n": 7845,
+          "mean": 0,
+          "lo": 0,
+          "hi": 0
+        },
+        "base": {
+          "gifts": 9,
+          "potBB100": -0.5545,
+          "giftBB100": 0.3365,
+          "bb100": -0.218,
+          "vpip": 0.4024,
+          "raiseRate": 0.0993,
+          "meanWager": 77.6317,
+          "light": 5421,
+          "flop3": 0.6788,
+          "threePlus": 0.4822
+        },
+        "candidate": {
+          "gifts": 9,
+          "potBB100": -4.1797,
+          "giftBB100": 0.3365,
+          "bb100": -3.8432,
+          "vpip": 0.4024,
+          "raiseRate": 0.1096,
+          "meanWager": 67.0776,
+          "light": 5421,
+          "flop3": 0.6788,
+          "threePlus": 0.4822
+        }
+      },
+      "mixed": {
+        "delta": {
+          "n": 23903,
+          "mean": 6.203,
+          "lo": 2.0916,
+          "hi": 10.3144
+        },
+        "potDelta": {
+          "n": 23903,
+          "mean": 6.1662,
+          "lo": 2.056,
+          "hi": 10.2764
+        },
+        "giftDelta": {
+          "n": 23903,
+          "mean": 0.0368,
+          "lo": -0.0353,
+          "hi": 0.109
+        },
+        "base": {
+          "gifts": 35,
+          "potBB100": 0.1477,
+          "giftBB100": 0,
+          "bb100": 0.1477,
+          "vpip": 0.4094,
+          "raiseRate": 0.1016,
+          "meanWager": 74.6474,
+          "light": 16654,
+          "flop3": 0.7129,
+          "threePlus": 0.542
+        },
+        "candidate": {
+          "gifts": 34,
+          "potBB100": 6.3139,
+          "giftBB100": 0.0368,
+          "bb100": 6.3507,
+          "vpip": 0.4094,
+          "raiseRate": 0.1219,
+          "meanWager": 63.7041,
+          "light": 16654,
+          "flop3": 0.7129,
+          "threePlus": 0.542
+        }
+      },
+      "seats7": {
+        "delta": {
+          "n": 8000,
+          "mean": 11.4563,
+          "lo": 6.4202,
+          "hi": 16.4923
+        },
+        "potDelta": {
+          "n": 8000,
+          "mean": 11.4563,
+          "lo": 6.4202,
+          "hi": 16.4923
+        },
+        "giftDelta": {
+          "n": 8000,
+          "mean": 0,
+          "lo": 0,
+          "hi": 0
+        },
+        "base": {
+          "gifts": 12,
+          "potBB100": 8.9462,
+          "giftBB100": -1.32,
+          "bb100": 7.6263,
+          "vpip": 0.4016,
+          "raiseRate": 0.1032,
+          "meanWager": 78.4079,
+          "light": 5295,
+          "flop3": 0.753,
+          "threePlus": 0.5981
+        },
+        "candidate": {
+          "gifts": 12,
+          "potBB100": 20.4025,
+          "giftBB100": -1.32,
+          "bb100": 19.0825,
+          "vpip": 0.4016,
+          "raiseRate": 0.1205,
+          "meanWager": 69.2159,
+          "light": 5295,
+          "flop3": 0.753,
+          "threePlus": 0.5981
+        }
+      },
+      "seats8": {
+        "delta": {
+          "n": 8000,
+          "mean": 4.0538,
+          "lo": -3.4151,
+          "hi": 11.5226
+        },
+        "potDelta": {
+          "n": 8000,
+          "mean": 4.0538,
+          "lo": -3.4151,
+          "hi": 11.5226
+        },
+        "giftDelta": {
+          "n": 8000,
+          "mean": 0,
+          "lo": 0,
+          "hi": 0
+        },
+        "base": {
+          "gifts": 8,
+          "potBB100": -1.9637,
+          "giftBB100": -0.88,
+          "bb100": -2.8437,
+          "vpip": 0.388,
+          "raiseRate": 0.0875,
+          "meanWager": 84.1755,
+          "light": 5161,
+          "flop3": 0.8245,
+          "threePlus": 0.7065
+        },
+        "candidate": {
+          "gifts": 8,
+          "potBB100": 2.09,
+          "giftBB100": -0.88,
+          "bb100": 1.21,
+          "vpip": 0.388,
+          "raiseRate": 0.097,
+          "meanWager": 74.375,
+          "light": 5161,
+          "flop3": 0.8245,
+          "threePlus": 0.7065
+        }
+      },
+      "sticky": {
+        "delta": {
+          "n": 7977,
+          "mean": 11.7889,
+          "lo": 4.2018,
+          "hi": 19.376
+        },
+        "potDelta": {
+          "n": 7977,
+          "mean": 11.7889,
+          "lo": 4.2018,
+          "hi": 19.376
+        },
+        "giftDelta": {
+          "n": 7977,
+          "mean": 0,
+          "lo": 0,
+          "hi": 0
+        },
+        "base": {
+          "gifts": 19,
+          "potBB100": -0.1617,
+          "giftBB100": -0.8825,
+          "bb100": -1.0443,
+          "vpip": 0.4144,
+          "raiseRate": 0.1027,
+          "meanWager": 77.6434,
+          "light": 5577,
+          "flop3": 0.7789,
+          "threePlus": 0.6525
+        },
+        "candidate": {
+          "gifts": 19,
+          "potBB100": 11.6272,
+          "giftBB100": -0.8825,
+          "bb100": 10.7446,
+          "vpip": 0.4144,
+          "raiseRate": 0.1255,
+          "meanWager": 66.8137,
+          "light": 5577,
+          "flop3": 0.7789,
+          "threePlus": 0.6525
+        }
+      },
+      "peers": {
+        "delta": {
+          "n": 8081,
+          "mean": 10.2302,
+          "lo": 3.9994,
+          "hi": 16.4609
+        },
+        "potDelta": {
+          "n": 8081,
+          "mean": 10.1213,
+          "lo": 3.8976,
+          "hi": 16.345
+        },
+        "giftDelta": {
+          "n": 8081,
+          "mean": 0.1089,
+          "lo": -0.1045,
+          "hi": 0.3223
+        },
+        "base": {
+          "gifts": 7,
+          "potBB100": 1.1348,
+          "giftBB100": 0.5445,
+          "bb100": 1.6792,
+          "vpip": 0.4113,
+          "raiseRate": 0.1027,
+          "meanWager": 68.933,
+          "light": 5656,
+          "flop3": 0.6803,
+          "threePlus": 0.4905
+        },
+        "candidate": {
+          "gifts": 6,
+          "potBB100": 11.256,
+          "giftBB100": 0.6534,
+          "bb100": 11.9094,
+          "vpip": 0.4113,
+          "raiseRate": 0.1293,
+          "meanWager": 57.917,
+          "light": 5656,
+          "flop3": 0.6803,
+          "threePlus": 0.4905
+        }
+      },
+      "steady": {
+        "delta": {
+          "n": 8002,
+          "mean": 10.5524,
+          "lo": 4.343,
+          "hi": 16.7618
+        },
+        "potDelta": {
+          "n": 8002,
+          "mean": 10.5524,
+          "lo": 4.343,
+          "hi": 16.7618
+        },
+        "giftDelta": {
+          "n": 8002,
+          "mean": 0,
+          "lo": 0,
+          "hi": 0
+        },
+        "base": {
+          "gifts": 13,
+          "potBB100": 6.2372,
+          "giftBB100": 1.2097,
+          "bb100": 7.4469,
+          "vpip": 0.3952,
+          "raiseRate": 0.1006,
+          "meanWager": 72.3847,
+          "light": 5565,
+          "flop3": 0.7026,
+          "threePlus": 0.5308
+        },
+        "candidate": {
+          "gifts": 13,
+          "potBB100": 16.7896,
+          "giftBB100": 1.2097,
+          "bb100": 17.9993,
+          "vpip": 0.3952,
+          "raiseRate": 0.1233,
+          "meanWager": 62.3255,
+          "light": 5565,
+          "flop3": 0.7026,
+          "threePlus": 0.5308
+        }
+      },
+      "tight": {
+        "delta": {
+          "n": 7999,
+          "mean": 6.1983,
+          "lo": 0.951,
+          "hi": 11.4456
+        },
+        "potDelta": {
+          "n": 7999,
+          "mean": 6.0883,
+          "lo": 0.8496,
+          "hi": 11.3269
+        },
+        "giftDelta": {
+          "n": 7999,
+          "mean": 0.11,
+          "lo": -0.1056,
+          "hi": 0.3256
+        },
+        "base": {
+          "gifts": 13,
+          "potBB100": -3.6917,
+          "giftBB100": -1.4302,
+          "bb100": -5.1219,
+          "vpip": 0.3338,
+          "raiseRate": 0.083,
+          "meanWager": 63.2043,
+          "light": 5720,
+          "flop3": 0.6921,
+          "threePlus": 0.5045
+        },
+        "candidate": {
+          "gifts": 12,
+          "potBB100": 2.3965,
+          "giftBB100": -1.3202,
+          "bb100": 1.0764,
+          "vpip": 0.3338,
+          "raiseRate": 0.1002,
+          "meanWager": 54.8402,
+          "light": 5720,
+          "flop3": 0.6921,
+          "threePlus": 0.5045
+        }
+      },
+      "bold": {
+        "delta": {
+          "n": 7993,
+          "mean": 9.9837,
+          "lo": 3.1303,
+          "hi": 16.8372
+        },
+        "potDelta": {
+          "n": 7993,
+          "mean": 9.9837,
+          "lo": 3.1303,
+          "hi": 16.8372
+        },
+        "giftDelta": {
+          "n": 7993,
+          "mean": 0,
+          "lo": 0,
+          "hi": 0
+        },
+        "base": {
+          "gifts": 8,
+          "potBB100": 12.0118,
+          "giftBB100": 0.4404,
+          "bb100": 12.4521,
+          "vpip": 0.4396,
+          "raiseRate": 0.1393,
+          "meanWager": 75.5977,
+          "light": 5441,
+          "flop3": 0.6922,
+          "threePlus": 0.5256
+        },
+        "candidate": {
+          "gifts": 8,
+          "potBB100": 21.9955,
+          "giftBB100": 0.4404,
+          "bb100": 22.4359,
+          "vpip": 0.4396,
+          "raiseRate": 0.1612,
+          "meanWager": 65.9424,
+          "light": 5441,
+          "flop3": 0.6922,
+          "threePlus": 0.5256
+        }
+      }
+    },
+    "withoutGift": {
+      "delta": {
+        "n": 32000,
+        "mean": 7.4941,
+        "lo": 4.0766,
+        "hi": 10.9116
+      },
+      "potDelta": {
+        "n": 32000,
+        "mean": 7.4941,
+        "lo": 4.0766,
+        "hi": 10.9116
+      },
+      "giftDelta": {
+        "n": 32000,
+        "mean": 0,
+        "lo": 0,
+        "hi": 0
+      },
+      "base": {
+        "gifts": 0,
+        "potBB100": 2.6216,
+        "giftBB100": 0,
+        "bb100": 2.6216,
+        "vpip": 0.4103,
+        "raiseRate": 0.1027,
+        "meanWager": 73.3453,
+        "light": 22355,
+        "flop3": 0.7032,
+        "threePlus": 0.5272
+      },
+      "candidate": {
+        "gifts": 0,
+        "potBB100": 10.1156,
+        "giftBB100": 0,
+        "bb100": 10.1156,
+        "vpip": 0.4103,
+        "raiseRate": 0.1247,
+        "meanWager": 62.4964,
+        "light": 22355,
+        "flop3": 0.7032,
+        "threePlus": 0.5272
+      }
+    },
+    "sessions": {
+      "carry": {
+        "seed": 438034,
+        "rounds": 40,
+        "count": 400,
+        "base": {
+          "gifts": 16,
+          "potBB100": -2.9694,
+          "giftBB100": -0.3269,
+          "bb100": -3.2962
+        },
+        "candidate": {
+          "gifts": 16,
+          "potBB100": 5.6119,
+          "giftBB100": 0.0031,
+          "bb100": 5.615
+        },
+        "delta": {
+          "n": 400,
+          "mean": 8.9113,
+          "lo": 5.0089,
+          "hi": 12.8136
+        },
+        "potDelta": {
+          "n": 400,
+          "mean": 8.5813,
+          "lo": 4.7249,
+          "hi": 12.4376
+        },
+        "giftDelta": {
+          "n": 400,
+          "mean": 0.33,
+          "lo": -0.2194,
+          "hi": 0.8794
+        }
+      },
+      "carryOff": {
+        "seed": 438034,
+        "rounds": 40,
+        "count": 400,
+        "base": {
+          "gifts": 0,
+          "potBB100": -2.7462,
+          "giftBB100": 0,
+          "bb100": -2.7462
+        },
+        "candidate": {
+          "gifts": 0,
+          "potBB100": 5.7044,
+          "giftBB100": 0,
+          "bb100": 5.7044
+        },
+        "delta": {
+          "n": 400,
+          "mean": 8.4506,
+          "lo": 4.5709,
+          "hi": 12.3304
+        },
+        "potDelta": {
+          "n": 400,
+          "mean": 8.4506,
+          "lo": 4.5709,
+          "hi": 12.3304
+        },
+        "giftDelta": {
+          "n": 400,
+          "mean": 0,
+          "lo": 0,
+          "hi": 0
+        }
+      }
+    },
+    "pairedResources": {
+      "node": "v24.22.3",
+      "elapsedMs": 25724,
+      "cpuMs": 28044,
+      "peakKiB": 124512
+    }
+  },
+  "bridge": {
+    "version": "B1",
+    "enabled": {
+      "bid": false,
+      "declare": false,
+      "defend": true
+    },
+    "seeds": {
+      "train": 413527,
+      "validation": 617933,
+      "test": 888419
+    },
+    "pairs": 40983,
+    "sha256": "26f3e8e3cae507a4efeee87a5a540f4475aa4e291fa2bb44770ba45e44e560e6",
+    "resources": {
+      "node": "v24.22.3",
+      "elapsedMs": 12616,
+      "cpuMs": 13898,
+      "peakKiB": 118856
+    },
+    "validation": {
+      "bid": {
+        "delta": {
+          "n": 1500,
+          "mean": 2.3,
+          "lo": -2.0372,
+          "hi": 6.6372
+        },
+        "base": {
+          "tables": 3000,
+          "score": 0,
+          "contracts": 2918,
+          "made": 0.6367,
+          "tricks": 6.5,
+          "declared": 1459
+        },
+        "candidate": {
+          "tables": 3000,
+          "score": 2.3,
+          "contracts": 2918,
+          "made": 0.6768,
+          "tricks": 6.477,
+          "declared": 1436
+        }
+      },
+      "declare": {
+        "delta": {
+          "n": 1459,
+          "mean": -0.5826,
+          "lo": -5.9925,
+          "hi": 4.8273
+        },
+        "base": {
+          "tables": 1459,
+          "score": 109.3968,
+          "contracts": 1459,
+          "made": 0.6367,
+          "tricks": 8.3605,
+          "declared": 1459
+        },
+        "candidate": {
+          "tables": 1459,
+          "score": 108.8143,
+          "contracts": 1459,
+          "made": 0.6354,
+          "tricks": 8.3639,
+          "declared": 1459
+        },
+        "trickDelta": {
+          "n": 1459,
+          "mean": 0.0034,
+          "lo": -0.0251,
+          "hi": 0.032
+        }
+      },
+      "defend": {
+        "delta": {
+          "n": 1459,
+          "mean": 9.6916,
+          "lo": -0.976,
+          "hi": 20.3592
+        },
+        "base": {
+          "tables": 1459,
+          "score": -109.3968,
+          "contracts": 1459,
+          "made": 0.6367,
+          "tricks": 4.6395,
+          "declared": 0
+        },
+        "candidate": {
+          "tables": 1459,
+          "score": -99.7053,
+          "contracts": 1459,
+          "made": 0.6093,
+          "tricks": 4.7265,
+          "declared": 0
+        },
+        "trickDelta": {
+          "n": 1459,
+          "mean": 0.087,
+          "lo": 0.0108,
+          "hi": 0.1633
+        }
+      }
+    },
+    "test": {
+      "bid": {
+        "delta": {
+          "n": 6000,
+          "mean": 0.815,
+          "lo": -1.2028,
+          "hi": 2.8328
+        },
+        "base": {
+          "tables": 12000,
+          "score": 0,
+          "contracts": 11600,
+          "made": 0.6488,
+          "tricks": 6.5,
+          "declared": 5800
+        },
+        "candidate": {
+          "tables": 12000,
+          "score": 0.815,
+          "contracts": 11600,
+          "made": 0.6857,
+          "tricks": 6.4703,
+          "declared": 5681
+        }
+      },
+      "declare": {
+        "delta": {
+          "n": 5800,
+          "mean": -0.969,
+          "lo": -3.9825,
+          "hi": 2.0445
+        },
+        "base": {
+          "tables": 5800,
+          "score": 107.3241,
+          "contracts": 5800,
+          "made": 0.6488,
+          "tricks": 8.31,
+          "declared": 5800
+        },
+        "candidate": {
+          "tables": 5800,
+          "score": 106.3552,
+          "contracts": 5800,
+          "made": 0.6447,
+          "tricks": 8.3007,
+          "declared": 5800
+        },
+        "trickDelta": {
+          "n": 5800,
+          "mean": -0.0093,
+          "lo": -0.0244,
+          "hi": 0.0057
+        }
+      },
+      "defend": {
+        "delta": {
+          "n": 5800,
+          "mean": 9.7052,
+          "lo": 3.8713,
+          "hi": 15.5391
+        },
+        "base": {
+          "tables": 5800,
+          "score": -107.3241,
+          "contracts": 5800,
+          "made": 0.6488,
+          "tricks": 4.69,
+          "declared": 0
+        },
+        "candidate": {
+          "tables": 5800,
+          "score": -97.619,
+          "contracts": 5800,
+          "made": 0.6291,
+          "tricks": 4.759,
+          "declared": 0
+        },
+        "trickDelta": {
+          "n": 5800,
+          "mean": 0.069,
+          "lo": 0.0309,
+          "hi": 0.107
+        }
+      }
+    }
+  }
+}

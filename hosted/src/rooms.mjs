@@ -1,6 +1,6 @@
 import { check, now } from './common.mjs'
 import { act, deal, observe, streets } from './poker.mjs'
-import { decide } from './opponents.mjs'
+import { select as decide } from './policy.mjs'
 const rooms = { pine: ['松间', 7, 6], lake: ['听潮', 8, 6], hill: ['山岚', 8, 7] }
 export function openRooms() {
   const state = { chips: 5000 }

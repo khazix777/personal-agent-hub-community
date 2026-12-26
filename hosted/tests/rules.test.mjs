@@ -4,8 +4,20 @@ import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
 import { best } from '../src/showdown.mjs'
 import { act, observe, practice } from '../src/poker.mjs'
-import { decide } from '../src/opponents.mjs'
-import { bridge, bridgeView, score } from '../src/bridge.mjs'
+import { decide as baseline } from '../src/opponents.mjs'
+import { adjustBridge, alternative } from '../src/contract.mjs'
+import { select as decide, proposal } from '../src/policy.mjs'
+import {
+  bridge,
+  bridgeView,
+  score,
+  controller,
+  observe as visible,
+  calls,
+  cards,
+  chooseBid,
+  chooseCard,
+} from '../src/bridge.mjs'
 import { openRooms, command, roomView } from '../src/rooms.mjs'
 
 test('public Python rules and bot decisions agree with Worker', () => {
@@ -24,10 +36,12 @@ test('public Python rules and bot decisions agree with Worker', () => {
     if (kind === 'rank') assert.deepEqual(best(g), moves)
     if (kind === 'score') assert.equal(score(...g), moves)
     if (kind === 'poker') {
-      for (const [seat, action, amount] of moves) {
+      for (const [seat, action, amount, alt] of moves) {
         const v = observe(g, seat)
         assert(v.seats.every((s, i) => i === seat || !s.cards.length))
         if (seat) {
+          const offer = proposal(v, seat, baseline(v, seat))
+          assert.deepEqual(offer ? [offer[0], [offer[1][0], offer[1][1] ?? null]] : null, alt)
           const [method, target] = decide(v, seat)
           assert.deepEqual([method, target ?? null], [action, amount])
         }
@@ -37,9 +51,19 @@ test('public Python rules and bot decisions agree with Worker', () => {
     }
     if (kind === 'bridge') {
       const state = { game: g }
-      for (const [op, value] of moves) {
+      for (const [op, value, reference] of moves) {
         const view = bridgeView(state, 0)
         assert(!view.review && !view.hands)
+        if (reference) {
+          const v = visible(g, controller(g))
+          const auction = g.phase === 'auction'
+          const legal = auction ? calls(g) : cards(g)
+          const base = auction ? chooseBid(v, legal) : chooseCard(v, legal)
+          assert.deepEqual(
+            [base, alternative(v, legal, base) ?? null, adjustBridge(v, legal, base)],
+            reference,
+          )
+        }
         bridge(state, op, { rev: 0, value })
       }
       assert.deepEqual(bridgeView({ game: g }, 0), expected)
@@ -90,6 +114,8 @@ test('CPU sample, isolated five-seat decisions in Node, excludes DB and network'
       samples.length +
       ' p95=' +
       samples[Math.floor(samples.length * 0.95)] +
+      ' p99=' +
+      samples[Math.floor(samples.length * 0.99)] +
       ' max=' +
       samples.at(-1),
   )
