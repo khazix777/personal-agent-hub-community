@@ -1,3 +1,4 @@
+import { chat, chatIndex, history } from './chat.mjs'
 import { check, digest, fields, now, sql, uuid } from './common.mjs'
 import { limit } from './auth.mjs'
 import { table } from './tables.mjs'
@@ -25,7 +26,7 @@ function kind(row, uid) {
   return row.state
 }
 async function inbox(db, uid) {
-  const [links, invites, membership] = await db.batch([
+  const [links, invites, membership, channels, invitations] = await db.batch([
     sql(
       db,
       `SELECT a,b,owner,block_a,block_b,state,stamp,expires,name FROM social_links l
@@ -46,8 +47,11 @@ async function inbox(db, uid) {
       `SELECT m.seat FROM table_members m JOIN friend_tables t ON t.id=m.room WHERE uid=? AND t.expires>unixepoch()`,
       uid,
     ),
+    ...chatIndex(db, uid),
   ])
   return {
+    channels: channels.results,
+    groups: invitations.results,
     links: links.results.flatMap((row) => {
       const status = kind(row, uid)
       return ['none', 'hidden'].includes(status)
@@ -166,6 +170,7 @@ export async function social(request, db, user, path, body) {
   if (!body) {
     check(path !== 'friends/search', 405)
     throttle(uid)
+    if (path === 'chat') return Response.json(await history(request, db, user))
     return Response.json(
       path === 'friends'
         ? await inbox(db, uid)
@@ -183,6 +188,11 @@ export async function social(request, db, user, path, body) {
     409,
     '请求已过期，请刷新后重试。',
   )
+  // A read cursor only advances to a visible message. Replays are a no-op.
+  if (path === 'chat' && body.action === 'read') {
+    await chat(db, user, body)
+    return Response.json({ ok: true })
+  }
   const signature = await digest(JSON.stringify([path, body]))
   const receipt = sql(db, 'SELECT signature FROM social_ops WHERE uid=? AND request=?', uid, id)
   const replay = (row) => {
@@ -191,7 +201,7 @@ export async function social(request, db, user, path, body) {
     return true
   }
   const reply = async () =>
-    Response.json(path === 'friends' ? { ok: true } : await table(db, user))
+    Response.json(path === 'table' ? await table(db, user) : { ok: true })
   // One D1 round trip. Cleanup cannot remove an entry in the accepted retry window.
   const cleanup = sql(
     db,
@@ -202,6 +212,7 @@ export async function social(request, db, user, path, body) {
   if (path === 'friends') await limit(db, 'contacts', uid, 30, 600)
   try {
     const op = { id, signature }
+    if (path === 'chat') return Response.json((await chat(db, user, body, op)) ?? { ok: true })
     if (path === 'friends') await friend(db, user, body, op)
     else {
       const committed = await table(db, user, body, op)

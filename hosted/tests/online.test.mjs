@@ -1,3 +1,4 @@
+import { chatTests } from './chat.mjs'
 import { friendTables } from './friends.mjs'
 import { regions } from './eligibility.mjs'
 import { personalApi } from './personal.mjs'
@@ -375,3 +376,4 @@ test('personal API', { timeout: 120000 }, personalApi)
 test('provider eligibility', { timeout: 120000 }, regions)
 
 test('friends and shared poker tables', { timeout: 150000 }, friendTables)
+test('online chat', { timeout: 150000 }, chatTests)

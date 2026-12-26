@@ -103,7 +103,7 @@ async function handle(request, env) {
   if (path.startsWith('auth/') && !search) return auth(request, env, path.slice(5), body)
   const user = await identify(request, env.DB)
   if (post) await limit(env.DB, 'write', user.uid, 120, 60)
-  if (!search && ['friends','friends/search','table'].includes(path)) {
+  if (!search && ['friends','friends/search','table','chat'].includes(path)) {
     check(site === 'same-origin' || request.headers.get('Origin') === origin,403,'仅允许同源访问')
     return social(request, env.DB, user, path, body)
   }

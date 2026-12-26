@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import Chat from './Chat.vue'
+import { openChat } from './social'
 import {
   failure,
   friends,
@@ -133,6 +135,7 @@ function invitation(invite: Invite, action: 'accept' | 'decline') {
     >好友
     <b v-if="notifications" aria-live="polite">{{ notifications }}</b>
   </button>
+  <Chat />
   <Teleport to="body">
     <dialog class="contacts" ref="modal" aria-labelledby="contacts-title" @close="reset">
       <div class="line">
@@ -187,7 +190,8 @@ function invitation(invite: Invite, action: 'accept' | 'decline') {
         <p v-if="!friends.length">添加好友后，可以在德扑好友桌邀请对方。</p>
         <div class="row" v-for="p in friends" :key="p.stamp!">
           <strong>{{ p.name }}</strong
-          ><button @click="change(p, 'remove')">删除</button
+          ><button @click="modal?.close(); openChat('d.' + p.stamp)" class="primary">私聊</button>
+          <button @click="change(p, 'remove')">删除</button
           ><button @click="change(p, 'block')">屏蔽</button>
         </div>
         <h3 v-if="sent.length">已发申请</h3>
@@ -203,7 +207,7 @@ function invitation(invite: Invite, action: 'accept' | 'decline') {
         <div class="confirm" v-if="confirm">
           <p>
             确认{{ confirm.action === 'block' ? '屏蔽' : '删除' }}
-            {{ confirm.person.name }}？待处理的牌桌邀请将撤回。已经入座的玩家不会被移出。
+            {{ confirm.person.name }}？私聊将关闭，群聊与牌桌邀请将撤回。已加入的群和牌桌仍保留。
           </p>
           <div class="line">
             <button @click="confirm = undefined">返回</button

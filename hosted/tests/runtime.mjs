@@ -93,7 +93,10 @@ export async function start(dir, fresh = true, options = {}) {
     if (fresh) {
       await migrate(db, '0001_online')
       if (fresh !== 'legacy') await migrate(db, '0002_shared_invites')
-      if (fresh === true) await migrate(db,'0003_friends')
+      if (fresh === true || fresh === 'social') await migrate(db,'0003_friends')
+      if (fresh === true) {
+        await migrate(db,'0004_chat')
+      }
     }
     return { db, stop: () => mf.dispose() }
   } catch (e) {
@@ -105,7 +108,7 @@ export async function migrate(db, name) {
   const statements = readFileSync('migrations/' + name + '.sql', 'utf8')
     .replace(/^--.*$/gm, '')
     .trim()
-    .split(/;\s*(?=CREATE |DROP |$)/)
+    .split(/;\s*(?=CREATE |DROP |$)|;[\r\n]+(?=INSERT INTO )/)
     .filter(Boolean)
   await db.batch(statements.map((s) => db.prepare(s)))
 }
