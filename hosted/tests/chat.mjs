@@ -57,6 +57,9 @@ const table = async (a, action, props = {}, v) =>
   )
 const write = (a, channel, text) => a({ action: 'send', channel, text })
 const read = async (a, c) => ok(await a(null, c))
+const poll = (a, c, page, headers = {}) =>
+  a(null, c, 'chat', id(), { 'X-Hub-Snapshot': page.snapshot, ...headers })
+const manage = (a, c) => a(null, c, 'chat', id(), { 'X-Hub-Manage': '1' })
 const index = async (a, c) => (await inbox(a)).channels.find((x) => x.channel === c)
 const stamp = async (a, name) => (await inbox(a)).links.find((x) => x.name === name).stamp
 export async function chatTests(t) {
@@ -74,7 +77,11 @@ export async function chatTests(t) {
       .prepare(query)
       .bind(...args)
       .run()
-  const first = (q) => runtime.db.prepare(q).first()
+  const first = (q, ...args) =>
+    runtime.db
+      .prepare(q)
+      .bind(...args)
+      .first()
   await t.test(
     '0004 only backfills live channels without modifying an existing save, friendship or table',
     async () => {
@@ -185,6 +192,8 @@ export async function chatTests(t) {
       let ticket = (await inbox(B)).groups[0].ticket
       assert.equal((await C({ action: 'accept', ticket })).status, 403)
       assert.equal((await B(null, g)).status, 403)
+      assert.equal((await manage(B, g)).status, 403)
+      assert.equal(ok(await manage(A, g)).pending[0].ticket, ticket)
       ok(await A({ action: 'cancel', ticket }))
       assert.equal((await B({ action: 'accept', ticket })).status, 403)
       for (const [user, name] of [
@@ -203,19 +212,43 @@ export async function chatTests(t) {
       for (let i = 0; i < 22; i++) ok(await write([A, B, C][i % 3], g, '群聊 ' + i))
       const list = await read(B, g)
       assert(list.more)
+      assert.equal(list.members, undefined)
+      assert.equal(list.pending, undefined)
+      assert.equal(list.size, 3)
+      const quiet = ok(await poll(B, g, list))
+      assert.deepEqual(Object.keys(quiet).sort(), ['clock', 'same', 'status'])
+      assert.equal(quiet.same, true)
+      assert.equal(ok(await poll(C, g, list)).items.length, 20)
+      assert.equal(ok(await manage(B, g)).items, undefined)
+      assert.equal(ok(await manage(B, g)).members.length, 3)
+      assert.equal((await poll(B, g, { snapshot: 'bad' })).status, 422)
+      assert.equal(
+        ok(await poll(B, g, { snapshot: '1000000000' + list.snapshot.slice(10) })).items.length,
+        20,
+      )
+      assert.equal(
+        ok(await poll(B, g, { snapshot: '9999999999' + list.snapshot.slice(10) })).items.length,
+        20,
+      )
       assert.equal(list.items.length, 20)
       const older = ok(await B(null, g, 'chat', id(), { 'X-Hub-Before': list.items[0].id }))
       assert.deepEqual(
         older.items.map((m) => m.body),
         ['群聊 0', '群聊 1'],
       )
+      assert.equal(ok(await poll(B, g, older, { 'X-Hub-Before': list.items[0].id })).same, true)
+      assert.equal(ok(await poll(B, g, older)).items.length, 20)
       assert.equal((await index(C, g)).unread, 15)
+      const prior = await read(C, g)
       ok(await C({ action: 'leave', channel: g }))
       assert.equal((await C(null, g)).status, 403)
       assert.equal((await write(C, g, '已退出')).status, 403)
+      assert.equal((await poll(C, g, prior)).status, 403)
+      assert.equal((await manage(C, g)).status, 403)
       await inviteTo(names[2])
       ok(await C({ action: 'accept', ticket: (await inbox(C)).groups[0].ticket }))
       assert.equal((await read(C, g)).items.length, 0)
+      assert.deepEqual(ok(await poll(C, g, prior)).items, [])
       ok(await A({ action: 'kick', channel: g, name: names[2] }))
       assert.equal((await C(null, g)).status, 403)
     },
@@ -237,13 +270,17 @@ export async function chatTests(t) {
       await runtime.stop()
       runtime = await start(root, false)
       assert.equal((await read(A, c)).items.at(-1).body, '先来一手吧')
+      const previous = await read(B, c)
+      assert.equal(ok(await poll(B, c, previous)).same, true)
       await table(B, 'leave', {}, v)
+      assert.equal((await poll(B, c, previous)).status, 403)
       assert.equal((await B(null, c)).status, 403)
       assert.equal((await write(B, c, '已离席')).status, 403)
       v = ok(await A(null, null, 'table'))
       v = await table(A, 'invite', { seat: 2, name: names[1] }, v)
       v = await table(B, 'accept', { ticket: (await inbox(B)).invites[0].ticket })
       assert.equal((await read(B, c)).items.length, 0)
+      assert.deepEqual(ok(await poll(B, c, previous)).items, [])
       v = await table(A, 'start', {}, v)
       ok(await write(B, c, '开局啦'))
       assert.equal((await read(A, c)).items.at(-1).body, '开局啦')
@@ -261,7 +298,18 @@ export async function chatTests(t) {
       assert.equal((await C(null, prior)).status, 403)
       const absent = (await inbox(A)).links.find((x) => x.name === names[2])
       assert(!absent)
+      // The newest message belongs to A. Blocking B must invalidate older
+      // messages even though the most recent visible ID is unchanged.
+      ok(await write(A, g, '仍在群内'))
+      const [ag, bg, direct] = await Promise.all([read(A, g), read(B, g), read(B, dm)])
+      assert(ag.items.some((x) => x.name === names[1]))
       await contacts(A, names[1], 'block')
+      assert.equal((await poll(B, dm, direct)).status, 403)
+      const visible = ok(await poll(A, g, ag))
+      assert.equal(visible.items.at(-1).id, ag.items.at(-1).id)
+      assert(!visible.items.some((x) => x.name === names[1]))
+      assert(!ok(await poll(B, g, bg)).items.some((x) => x.name === names[0]))
+      assert.equal((await index(B, g)).unread, 7)
       assert.equal((await A(null, dm)).status, 403)
       assert.equal((await write(B, dm, '不再是好友')).status, 403)
       ok(await write(B, g, '屏蔽后'))
@@ -269,6 +317,7 @@ export async function chatTests(t) {
       assert(!(await read(B, g)).items.some((x) => x.name === names[0]))
       ok(await A({ action: 'close', channel: g }))
       assert.equal((await B(null, g)).status, 403)
+      assert.equal((await manage(B, g)).status, 403)
       const c = 't.' + ok(await B(null, null, 'table')).room
       await run('UPDATE chat_messages SET sent=unixepoch()-604801')
       assert.equal((await read(B, c)).items.length, 0)
@@ -281,6 +330,34 @@ export async function chatTests(t) {
       )
       assert.equal((await write(B, c, '超限')).status, 429)
       await run('UPDATE chat_days SET total=1')
+      await run(
+        'UPDATE chat_sender_day SET total=240 WHERE author=(SELECT id FROM users WHERE name=?)',
+        names[0],
+      )
+      assert.equal((await write(A, c, '到达每日上限')).status, 429)
+      const count = async () =>
+        (await first('SELECT count(*) AS n FROM chat_messages WHERE sent>unixepoch()-604800')).n
+      const before = await count()
+      await run(
+        'UPDATE chat_sender_day SET day=day-1 WHERE author=(SELECT id FROM users WHERE name=?)',
+        names[0],
+      )
+      const hit = await write(A, c, '次日首次')
+      ok(hit)
+      await run('UPDATE attempts SET n=120 WHERE expires>=unixepoch()')
+      assert.equal((await write(A, c, '写预算不足')).status, 429)
+      assert.equal(await count(), before + 1)
+      await run('DELETE FROM attempts')
+      ok(await write(A, c, '次日'))
+      assert.equal(
+        (
+          await first(
+            'SELECT total FROM chat_sender_day WHERE author=(SELECT id FROM users WHERE name=?)',
+            names[0],
+          )
+        ).total,
+        2,
+      )
       for (let i = 0; i < 19; i++) ok(await write(B, c, '限速 ' + i))
       if (final[1].status !== 200) ok(await write(B, c, '最后一条'))
       assert.equal((await write(B, c, '超过每分钟上限')).status, 429)
@@ -316,9 +393,7 @@ async function browserFlow(t, users, names, dm, A, B, C) {
       const say = async (page, text) => {
         await page.getByLabel('输入消息').fill(text)
         await click(page, '发送')
-        await expect(
-          page.locator('.mine .bubble p').filter({ hasText: text }).last(),
-        ).toBeVisible()
+        await expect(page.locator('.mine .bubble p').filter({ hasText: text }).last()).toBeVisible()
       }
       const open = (pg) => click(pg, /聊天中心/)
       const enter = async (pg, title) => {
@@ -403,6 +478,7 @@ async function browserFlow(t, users, names, dm, A, B, C) {
           document.dispatchEvent(new Event('visibilitychange'))
         }, hidden)
       await hide(true)
+      await expect(q.locator('.feed')).toHaveCount(0)
       await say(r, '还有谁要来？')
       await new Promise((resolve) => setTimeout(resolve, 4000))
       assert.equal(polls, 0)
@@ -429,6 +505,10 @@ async function browserFlow(t, users, names, dm, A, B, C) {
       await click(q, '桌聊')
       await expect(q.locator('.feed')).toContainText('下一手继续吗？')
       await click(q, '关闭聊天')
+      const g = (await inbox(A)).channels.find((x) => x.title === '周六夜话').channel
+      ok(await A({ action: 'kick', channel: g, name: '周晴川' }))
+      await expect(r.locator('.feed')).toHaveCount(0, { timeout: 17000 })
+      await expect(r.locator('.messenger')).not.toContainText('还有谁要来')
       await click(p, '关闭聊天')
       await click(r, '关闭聊天')
       for (const x of users) assert.deepEqual(x.errors, [])

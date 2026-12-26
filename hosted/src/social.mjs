@@ -182,6 +182,7 @@ export async function social(request, db, user, path, body) {
     await limit(db, 'name-day', uid, 60, 86400)
     return Response.json(await friend(db, user, body))
   }
+  if (path === 'chat' && body.action === 'send') throttle(uid)
   const id = request.headers.get('Idempotency-Key')
   check(
     uuid(id) && Number.isSafeInteger(body.time) && Math.abs(body.time - Date.now()) < 300000,
@@ -200,15 +201,17 @@ export async function social(request, db, user, path, body) {
     check(row.signature === signature, 409, '操作编号已使用。')
     return true
   }
-  const reply = async () =>
-    Response.json(path === 'table' ? await table(db, user) : { ok: true })
-  // One D1 round trip. Cleanup cannot remove an entry in the accepted retry window.
-  const cleanup = sql(
-    db,
-    'DELETE FROM social_ops WHERE rowid IN (SELECT rowid FROM social_ops WHERE expires<unixepoch() LIMIT 8)',
-  )
-  const [prior] = await db.batch([receipt, cleanup])
-  if (replay(prior.results[0])) return reply()
+  const reply = async () => Response.json(path === 'table' ? await table(db, user) : { ok: true })
+  // For sends, use the receipt uniqueness constraint in the write batch.
+  // A conflict rolls back the entire transaction. Only failures probe for replay.
+  if (path !== 'chat' || body.action !== 'send') {
+    const cleanup = sql(
+      db,
+      'DELETE FROM social_ops WHERE rowid IN (SELECT rowid FROM social_ops WHERE expires<unixepoch() LIMIT 8)',
+    )
+    const [prior] = await db.batch([receipt, cleanup])
+    if (replay(prior.results[0])) return reply()
+  }
   if (path === 'friends') await limit(db, 'contacts', uid, 30, 600)
   try {
     const op = { id, signature }

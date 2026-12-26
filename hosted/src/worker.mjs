@@ -102,7 +102,9 @@ async function handle(request, env) {
   const body = post ? await read(request, path === 'auth/finish' ? 16384 : 2048) : null
   if (path.startsWith('auth/') && !search) return auth(request, env, path.slice(5), body)
   const user = await identify(request, env.DB)
-  if (post) await limit(env.DB, 'write', user.uid, 120, 60)
+  // Chat sends consume this same write budget inside their atomic D1 batch.
+  const sending = !search && path === 'chat' && body?.action === 'send'
+  if (post && !sending) await limit(env.DB, 'write', user.uid, 120, 60)
   if (!search && ['friends','friends/search','table','chat'].includes(path)) {
     check(site === 'same-origin' || request.headers.get('Origin') === origin,403,'仅允许同源访问')
     return social(request, env.DB, user, path, body)

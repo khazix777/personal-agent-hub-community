@@ -1,5 +1,5 @@
-import { check, fields, sql, uuid, bytes } from './common.mjs'
-import { limit } from './auth.mjs'
+import { check, fields, sql, uuid, bytes, digest, now } from './common.mjs'
+import { limit, limitStatement } from './auth.mjs'
 
 const denied = '会话不可用，或你已不在其中。'
 const notHidden = (viewer) => `m.sent>unixepoch()-604800 AND NOT EXISTS(
@@ -36,11 +36,17 @@ export function chatIndex(db, uid) {
   return [
     sql(
       db,
-      `SELECT a.channel,a.title,a.admin,
+      `WITH summary AS MATERIALIZED (SELECT a.channel,a.title,a.admin,
   (SELECT count(*) FROM (SELECT 1 FROM chat_messages m
-    WHERE m.channel=a.channel AND m.seq>a.seen AND m.author<>a.uid AND ${visible} LIMIT 100)) AS unread,
+    WHERE m.channel=a.channel AND m.seq>max(a.seen,a.floor) AND m.author<>a.uid
+    AND m.sent>unixepoch()-604800 AND m.author NOT IN (
+      SELECT b FROM social_links WHERE a=? AND (block_a=1 OR block_b=1)
+      UNION ALL SELECT a FROM social_links WHERE b=? AND (block_a=1 OR block_b=1)
+    ) ORDER BY seq DESC LIMIT 100)) AS unread,
   (SELECT sent FROM chat_messages m WHERE m.channel=a.channel AND ${visible} ORDER BY seq DESC LIMIT 1) AS recent
-  FROM chat_access a WHERE a.uid=? ORDER BY unread>0 DESC,recent DESC,a.title`,
+  FROM chat_access a WHERE a.uid=?) SELECT * FROM summary ORDER BY unread>0 DESC,recent DESC,title`,
+      uid,
+      uid,
       uid,
     ),
     sql(
@@ -52,36 +58,20 @@ export function chatIndex(db, uid) {
     ),
   ]
 }
+// The snapshot is a comparison hint, never evidence of access. Derive a new
+// fingerprint on each poll from *current* membership, both block directions,
+// the newest visible message and the signed-in user's page boundary.
+// Do not send raw block state or the database sequence to a client.
 export async function history(request, db, { uid }) {
   const c = request.headers.get('X-Hub-Chat'),
-    before = request.headers.get('X-Hub-Before')
+    before = request.headers.get('X-Hub-Before'),
+    manage = request.headers.get('X-Hub-Manage'),
+    snapshot = request.headers.get('X-Hub-Snapshot')
   check(valid(c) && (before === null || uuid(before)))
-  // Keep messages on the ordered (channel,seq) index. Joining the whole
-  // access view here forces a temporary sort of all prior messages.
-  const queries = [
-    sql(db, `SELECT title,admin FROM chat_access a WHERE ${filter}`, uid, c),
-    sql(
-      db,
-      `SELECT m.id,m.body,m.sent,u.name,m.author=? AS mine,
- m.author<>? AND m.seq>(SELECT seen FROM chat_roster WHERE uid=? AND channel=?) AS unread
- FROM chat_messages m JOIN users u ON u.id=m.author
- WHERE m.channel=? AND m.seq>(SELECT floor FROM chat_access a WHERE ${filter})
- AND ${notHidden('?')} ${before ? 'AND m.seq<(SELECT seq FROM chat_messages WHERE id=? AND channel=?)' : ''}
- ORDER BY m.seq DESC LIMIT 21`,
-      uid,
-      uid,
-      uid,
-      c,
-      c,
-      uid,
-      c,
-      uid,
-      uid,
-      ...(before ? [before, c] : []),
-    ),
-  ]
-  if (c.startsWith('g.')) {
-    queries.push(
+  if (manage !== null) {
+    check(manage === '1' && c.startsWith('g.') && before === null && snapshot === null)
+    const [meta, members, pending] = await db.batch([
+      sql(db, `SELECT title,admin FROM chat_access a WHERE ${filter}`, uid, c),
       sql(
         db,
         `SELECT u.name,r.uid=a.uid AS self,r.uid=g.owner AS owner FROM chat_access a
@@ -90,8 +80,6 @@ export async function history(request, db, { uid }) {
         uid,
         c,
       ),
-    )
-    queries.push(
       sql(
         db,
         `SELECT i.ticket,u.name FROM chat_invites i JOIN users u ON i.target=u.id
@@ -100,17 +88,89 @@ export async function history(request, db, { uid }) {
         c,
         uid,
       ),
-    )
+    ])
+    check(meta.results.length === 1, 403, denied)
+    return {
+      ...meta.results[0],
+      clock: Date.now(),
+      members: members.results,
+      pending: pending.results,
+    }
   }
-  const [meta, items, members, pending] = await db.batch(queries)
-  check(meta.results.length === 1, 403, denied)
+  const bound = before ? 'AND m.seq<(SELECT seq FROM chat_messages WHERE id=? AND channel=?)' : ''
+  const args = before ? [before, c] : []
+  const where = `m.channel=? AND m.seq>(SELECT floor FROM chat_access a WHERE ${filter})
+ AND ${notHidden('?')} ${bound} ORDER BY m.seq DESC`
+  const scope = [c, uid, c, uid, uid, ...args]
+  const meta = `SELECT title,admin,floor,
+  (SELECT group_concat(stamp) FROM social_links WHERE a=a1.uid AND (block_a=1 OR block_b=1)) AS lhs,
+  (SELECT group_concat(stamp) FROM social_links WHERE b=a1.uid AND (block_a=1 OR block_b=1)) AS rhs,
+  ${c.startsWith('g.') ? '(SELECT count(*) FROM chat_roster WHERE channel=a1.channel)' : '0'} AS size`
+  const access = ' FROM chat_access a1 WHERE a1.uid=? AND a1.channel=?'
+  const token = async (row, latest, until) =>
+    until +
+    '.' +
+    (await digest(
+      JSON.stringify([
+        uid,
+        c,
+        before,
+        row.title,
+        row.admin,
+        row.floor,
+        row.lhs,
+        row.rhs,
+        row.size,
+        latest,
+        until,
+      ]),
+    ))
+  if (snapshot !== null) {
+    check(/^\d{10}\.[\w-]{43}$/.test(snapshot))
+    const until = Number(snapshot.slice(0, 10))
+    if (until > now()) {
+      const row = await sql(
+        db,
+        meta +
+          `, (SELECT m.id FROM chat_messages m WHERE m.channel=a1.channel AND m.seq>a1.floor
+      AND ${notHidden('a1.uid')} ${bound} ORDER BY m.seq DESC LIMIT 1) AS latest` +
+          access,
+        ...args,
+        uid,
+        c,
+      ).first()
+      check(row, 403, denied)
+      if (snapshot === (await token(row, row.latest, until)))
+        return { same: true, clock: Date.now() }
+    }
+  }
+  // Re-read authorization and content in the same transaction, even after a
+  // mismatched fingerprint. Only this branch ever returns message text.
+  const [info, items] = await db.batch([
+    sql(db, meta + access, uid, c),
+    sql(
+      db,
+      `SELECT m.id,m.body,m.sent,u.name,m.author=? AS mine,
+ m.author<>? AND m.seq>(SELECT seen FROM chat_roster WHERE uid=? AND channel=?) AS unread
+ FROM chat_messages m JOIN users u ON u.id=m.author WHERE ${where} LIMIT 21`,
+      uid,
+      uid,
+      uid,
+      c,
+      ...scope,
+    ),
+  ])
+  const row = info.results[0]
+  check(row, 403, denied)
+  const until = Math.min(now(), ...items.results.map((x) => x.sent)) + 604800
   return {
-    ...meta.results[0],
+    title: row.title,
+    admin: row.admin,
+    size: row.size,
     clock: Date.now(),
+    snapshot: await token(row, items.results[0]?.id ?? null, until),
     items: items.results.slice(0, 20).reverse(),
     more: items.results.length > 20,
-    members: members?.results ?? [],
-    pending: pending?.results ?? [],
   }
 }
 
@@ -119,10 +179,10 @@ export async function chat(db, { uid, hash }, b, op) {
   const keys = (...more) => fields(b, ['time', 'action', ...more])
   const session = 'EXISTS(SELECT 1 FROM sessions WHERE hash=? AND uid=? AND expires>unixepoch())'
   const auth = [hash, uid]
-  // Put authorization in the mutation. D1 batch runs both statements in one
+  // Put authorization in the mutation. D1 batch runs all statements in one
   // transaction. A duplicate receipt rolls the mutation back, including triggers.
   async function commit(query, args, reason = denied, code = 403) {
-    const [write, receipt] = await db.batch([
+    const statements = [
       sql(db, query + ' AND ' + session, ...args, ...auth),
       sql(
         db,
@@ -131,7 +191,15 @@ export async function chat(db, { uid, hash }, b, op) {
         op.id,
         op.signature,
       ),
-    ])
+    ]
+    if (action === 'send') {
+      // changes() gates the insert on the immediately preceding quota update.
+      // A replay is a no-op but still consumes the general write budget.
+      statements.unshift(await limitStatement(db, 'write', uid, 120, 60))
+    }
+    const results = await db.batch(statements)
+    if (action === 'send') check(results.shift().results.length, 429, '请求频繁，请稍后再试。')
+    const [write, receipt] = results
     if (
       !write.meta.changes &&
       action === 'send' &&
@@ -159,13 +227,14 @@ export async function chat(db, { uid, hash }, b, op) {
     const text = clean(b.text, 400)
     // Counts and authorization are part of the same conditional insert.
     // The covering index bounds each probe, even for a busy channel.
-    const quota = `coalesce((SELECT total FROM chat_days WHERE day=unixepoch()/86400),0)<600
+    const quota = `changes()=1 AND NOT EXISTS (SELECT 1 FROM social_ops WHERE uid=? AND request=?)
+    AND coalesce((SELECT total FROM chat_days WHERE day=unixepoch()/86400),0)<600
     AND NOT EXISTS (SELECT 1 FROM chat_messages WHERE author=? AND sent>unixepoch()-60 LIMIT 1 OFFSET 19)
-    AND NOT EXISTS (SELECT 1 FROM chat_messages WHERE author=? AND sent>=unixepoch()/86400*86400 LIMIT 1 OFFSET 239)`
+    AND coalesce((SELECT total FROM chat_sender_day WHERE author=? AND day=unixepoch()/86400),0)<240`
     return commit(
       `INSERT INTO chat_messages(id,channel,author,body,sent)
-    SELECT ?,channel,uid,?,unixepoch() FROM chat_access a WHERE ${filter} AND ${quota}`,
-      [crypto.randomUUID(), text, uid, c, uid, uid],
+    SELECT ?,?,?,?,unixepoch() WHERE ${quota} AND EXISTS(SELECT 1 FROM chat_access a WHERE ${filter})`,
+      [crypto.randomUUID(), c, uid, text, uid, op.id, uid, uid, uid, c],
     )
   }
   if (action === 'read' || action === 'report') {

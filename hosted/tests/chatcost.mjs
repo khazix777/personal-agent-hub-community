@@ -23,6 +23,10 @@ try {
       .prepare(q)
       .bind(...args)
       .run()
+  // Seeding backdates the fixtures by two minutes, so do not span
+  // a daily reset. Never adjust a system clock to make a run pass.
+  const utc = Math.floor(Date.now() / 1000) % 86400
+  assert(utc > 120 && utc < 86340, 'Run outside 23:59–00:02 UTC')
   const users = []
   for (let i = 0; i < 3; i++) {
     const tag = random(),
@@ -30,14 +34,7 @@ try {
       code = random(),
       uid = id()
     await run('INSERT INTO invitations VALUES(?,unixepoch()+600)', code)
-    await run(
-      'INSERT INTO users VALUES(?,?,?,?,0,?)',
-      uid,
-      '测试员' + i,
-      random(),
-      random(),
-      code,
-    )
+    await run('INSERT INTO users VALUES(?,?,?,?,0,?)', uid, '测试员' + i, random(), random(), code)
     await run('INSERT INTO sessions VALUES(?,?,?,unixepoch()+3600)', await digest(key), uid, tag)
     users.push({
       uid,
@@ -125,9 +122,10 @@ try {
     },
   }
   const results = {}
-  async function call(label, i, channel, body, sample = false) {
+  async function call(label, i, channel, body, sample = false, more = {}) {
     const headers = {
       ...users[i].headers,
+      ...more,
       ...(channel ? { 'X-Hub-Chat': channel } : {}),
       ...(body ? { 'Content-Type': 'application/json', 'Idempotency-Key': id() } : {}),
     }
@@ -144,25 +142,92 @@ try {
       : await fetch(url, init)
     const value = await res.json()
     const elapsed = (cpu() - begin) / 1e6
-    assert.equal(res.status, 200, value.detail)
+    assert.equal(res.status, label === 'capped' ? 429 : 200, value.detail)
     if (sample) console.log(label, 'D1 read/write', ...rows)
     else (results[label] ??= []).push(elapsed)
     return value
   }
-  for (let n = 0; n < 48; n++) {
-    const i = n % 3
-    await call('send', i, null, { action: 'send', channel: group, text: '今日练习' })
-    const p = await call('group', (i + 1) % 3, group)
+  const snapshots = []
+  async function measure(n, sample = false) {
+    const i = n % 3,
+      viewer = (i + 1) % 3
+    await call('send', i, null, { action: 'send', channel: group, text: '今日练习' }, sample)
+    const p = await call(
+      'group',
+      viewer,
+      group,
+      null,
+      sample,
+      snapshots[viewer] ? { 'X-Hub-Snapshot': snapshots[viewer] } : {},
+    )
+    snapshots[viewer] = p.snapshot
     assert.equal(p.items.length, 20)
-    await call('ack', (i + 1) % 3, null, {
-      action: 'read',
-      channel: group,
-      message: p.items.at(-1).id,
-    })
-    await call('index', i)
-    await call('table', i, 't.' + room)
-    await call('private', i % 2, direct)
+    await call(
+      'ack',
+      viewer,
+      null,
+      {
+        action: 'read',
+        channel: group,
+        message: p.items.at(-1).id,
+      },
+      sample,
+    )
+    const idle = await call(
+      'idle',
+      viewer,
+      group,
+      null,
+      sample,
+      p.snapshot ? { 'X-Hub-Snapshot': p.snapshot } : {},
+    )
+    if (p.snapshot) assert.equal(idle.same, true)
+    await call('index', i, null, null, sample)
+    await call('table', i, 't.' + room, null, sample)
+    await call('private', i % 2, direct, null, sample)
+    assert.equal(
+      (await call('older', viewer, group, null, sample, { 'X-Hub-Before': p.items[0].id })).items
+        .length,
+      20,
+    )
+    const info = await call('manage', i, group, null, sample, { 'X-Hub-Manage': '1' })
+    assert.equal(info.members.length, 3)
   }
+  for (let n = 0; n < 48; n++) await measure(n)
+  await measure(0, true)
+  // Fill the UTC counter through real inserts. Use yesterday's aged rows as
+  // cleanup work only after seeding. Always use just three synthetic authors.
+  const total = async () =>
+    (await db.prepare('SELECT total FROM chat_days WHERE day=unixepoch()/86400').first()).total
+  for (let left = 599 - (await total()); left > 0; left -= 30)
+    await db.batch(
+      Array.from({ length: Math.min(left, 30) }, (_, k) =>
+        db
+          .prepare(
+            'INSERT INTO chat_messages(id,channel,author,body,sent) VALUES(?,?,?,?,unixepoch()-120)',
+          )
+          .bind(id(), group, users[k % 3].uid, '接近限额'),
+      ),
+    )
+  assert.equal(await total(), 599)
+  await run('UPDATE chat_messages SET sent=unixepoch()-604801 WHERE seq<=12')
+  const send = { action: 'send', channel: group, text: '最后一条' }
+  await call('cleanup600', 1, null, send, true)
+  assert.equal(await total(), 600)
+  assert.equal(
+    (
+      await db
+        .prepare('SELECT count(*) n FROM chat_messages WHERE sent<=unixepoch()-604800')
+        .first()
+    ).n,
+    4,
+  )
+  await call('capped', 2, null, send, true)
+  assert.equal(await total(), 600)
+  await call('index', 0, null, null, true)
+  const full = await call('group', 0, group, null, true)
+  await call('idle', 0, group, null, true, full.snapshot ? { 'X-Hub-Snapshot': full.snapshot } : {})
+  if (process.argv.includes('--samples')) console.log('samples', JSON.stringify(results))
   for (const [name, values] of Object.entries(results)) {
     values.sort((a, b) => a - b)
     console.log(
@@ -172,12 +237,6 @@ try {
       ...[0.5, 0.95, 1].map((q) => values[Math.ceil(q * values.length) - 1].toFixed(3)),
     )
   }
-  await call('send', 0, null, { action: 'send', channel: group, text: '练习' }, true)
-  const p = await call('group', 1, group, null, true)
-  await call('ack', 1, null, { action: 'read', channel: group, message: p.items.at(-1).id }, true)
-  await call('private', 0, direct, null, true)
-  await call('table', 0, 't.' + room, null, true)
-  await call('index', 0, null, null, true)
 } finally {
   await stop()
   rmSync(dir, { recursive: true, force: true })

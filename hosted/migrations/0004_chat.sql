@@ -5,7 +5,7 @@ CREATE TABLE chat_messages(
  author TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
  body TEXT NOT NULL CHECK(length(body) BETWEEN 1 AND 400), sent INTEGER NOT NULL
 );
-CREATE INDEX chat_history ON chat_messages(channel,seq);
+CREATE INDEX chat_history ON chat_messages(channel,seq,author,sent,id);
 CREATE INDEX chat_frequency ON chat_messages(author,sent);
 CREATE INDEX chat_expiry ON chat_messages(sent);
 CREATE TABLE chat_groups(
@@ -30,6 +30,13 @@ CREATE TABLE chat_reports(
  reporter TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, reported INTEGER NOT NULL,
  PRIMARY KEY(message,reporter)
 );
+CREATE INDEX chat_block_left ON social_links(a,stamp) WHERE block_a=1 OR block_b=1;
+CREATE INDEX chat_block_right ON social_links(b,stamp) WHERE block_a=1 OR block_b=1;
+-- One counter per sender, overwritten on the next UTC day. No message copies.
+CREATE TABLE chat_sender_day(
+ author TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+ day INTEGER NOT NULL,total INTEGER NOT NULL
+) WITHOUT ROWID;
 CREATE TABLE chat_days(day INTEGER PRIMARY KEY, total INTEGER NOT NULL);
 
 -- Only new tables are backfilled. The original links and seats remain authoritative.
@@ -70,8 +77,13 @@ CREATE TRIGGER chat_joined AFTER INSERT ON chat_roster WHEN substr(NEW.channel,1
  DELETE FROM chat_invites WHERE channel=NEW.channel AND target=NEW.uid;
 END;
 CREATE TRIGGER chat_usage AFTER INSERT ON chat_messages BEGIN
+ DELETE FROM social_ops WHERE rowid IN
+  (SELECT rowid FROM social_ops WHERE expires<unixepoch() LIMIT 8);
  DELETE FROM chat_messages WHERE seq IN
   (SELECT seq FROM chat_messages WHERE sent<=unixepoch()-604800 ORDER BY sent LIMIT 8);
+ INSERT INTO chat_sender_day VALUES(NEW.author,NEW.sent/86400,1)
+ ON CONFLICT(author) DO UPDATE SET day=excluded.day,
+ total=CASE WHEN day=excluded.day THEN total+1 ELSE 1 END;
  DELETE FROM chat_days WHERE day<NEW.sent/86400-1;
  INSERT INTO chat_days VALUES(NEW.sent/86400,1) ON CONFLICT(day) DO UPDATE SET total=total+1;
 END;

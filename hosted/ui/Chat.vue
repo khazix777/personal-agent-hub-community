@@ -4,6 +4,8 @@ import { chats, inbox, unread, friends, useSocial, failure, tableTurn } from './
 
 type Item = { id: string; name: string; body: string; mine: number; sent: number; unread: number }
 type Page = {
+  snapshot?: string
+  size?: number
   items: Item[]
   more: boolean
   title: string
@@ -97,12 +99,46 @@ async function load(jump = false) {
   const wasBottom =
     !feed.value || feed.value.scrollHeight - feed.value.scrollTop - feed.value.clientHeight < 45
   try {
-    const result = await send<Page>('chat', undefined, undefined, {
-      channel: c,
-      before: before.value,
-    })
+    const managing = mode.value === 'manage'
+    const previous = page.value
+    const response = await send<(Partial<Page> & Pick<Page, 'title' | 'admin'>) | { same: true }>(
+      'chat',
+      undefined,
+      undefined,
+      {
+        channel: c,
+        manage: managing,
+        before: managing ? undefined : before.value,
+        snapshot: !jump && !managing ? previous?.snapshot : undefined,
+      },
+    )
     if (n !== serial || !active()) return
-    const changed = result.items.at(-1)?.id !== page.value?.items.at(-1)?.id
+    if (managing) {
+      if ('same' in response) throw Error()
+      if (!response.members || !response.pending) throw Error()
+      page.value = {
+        ...response,
+        items: [],
+        more: false,
+        members: response.members,
+        pending: response.pending,
+      }
+      failures = 0
+      error.value = ''
+      return
+    }
+    const result =
+      'same' in response
+        ? previous
+        : {
+            ...response,
+            items: response.items ?? [],
+            more: !!response.more,
+            members: [],
+            pending: [],
+          }
+    if (!result || (!('same' in response) && !response.items)) throw Error()
+    const changed = result.items.at(-1)?.id !== previous?.items.at(-1)?.id
     if (selected.value && !result.items.some((x) => x.id === selected.value)) {
       selected.value = ''
       confirm.value = undefined
@@ -120,6 +156,9 @@ async function load(jump = false) {
       .find((m) => !!m.unread)
     if (!before.value && last && (wasBottom || jump)) {
       await send('chat', { action: 'read', channel: c, message: last.id })
+      if (n === serial) {
+        page.value = { ...result, items: result.items.map((x) => ({ ...x, unread: 0 })) }
+      }
       if (n === serial && inbox.value) {
         const entry = chats.value.find((x) => x.channel === c)
         if (entry && (entry.recent ?? 0) <= last.sent)
@@ -133,6 +172,12 @@ async function load(jump = false) {
     }
   } catch (e) {
     if (n !== serial) return
+    if (e instanceof Error && 'status' in e && e.status === 403) {
+      clear()
+      error.value = failure(e)
+      void refreshIndex()
+      return
+    }
     error.value = failure(e)
     failures++
     page.value = undefined
@@ -158,6 +203,7 @@ function createGroup() {
   mode.value = 'new'
 }
 function backToMessages() {
+  page.value = undefined
   mode.value = 'thread'
   void load(true)
 }
@@ -175,9 +221,14 @@ function open(e?: Event) {
 function wake() {
   if (!dialog.value?.open) return
   clearTimeout(timer)
+  if (document.hidden) {
+    page.value = undefined
+    selected.value = ''
+    confirm.value = undefined
+  }
   if (busy.value) return
   serial++
-  if (!document.hidden) void load()
+  if (!document.hidden) void load(true)
 }
 onMounted(() => {
   window.addEventListener('chat-open', open)
@@ -197,10 +248,11 @@ function paginate(cursor = '') {
 function manage() {
   name.value = page.value?.title ?? ''
   mode.value = 'manage'
+  page.value = undefined
   notice.value = ''
   confirm.value = undefined
   selected.value = ''
-  plan()
+  void load(true)
 }
 function ask(text: string, fn: () => void) {
   confirm.value = { text, fn }
@@ -215,9 +267,7 @@ async function act(action: string, extra: object = {}) {
   confirm.value = undefined
   try {
     const c = channel.value
-    const target = ['invite', 'rename', 'kick', 'leave', 'close', 'send', 'report'].includes(
-      action,
-    )
+    const target = ['invite', 'rename', 'kick', 'leave', 'close', 'send', 'report'].includes(action)
       ? { channel: c }
       : {}
     const data = await send<{ channel?: string }>(action === 'block' ? 'friends' : 'chat', {
@@ -227,6 +277,7 @@ async function act(action: string, extra: object = {}) {
     })
     if (n !== serial) return
     selected.value = ''
+    if (action === 'block') page.value = undefined
     if (action === 'send') {
       draft.value = ''
       before.value = ''
@@ -261,6 +312,9 @@ async function act(action: string, extra: object = {}) {
     }
   } catch (e) {
     if (n === serial) {
+      page.value = undefined
+      selected.value = ''
+      confirm.value = undefined
       error.value = failure(e)
       failures++
     }
@@ -499,7 +553,7 @@ async function copy(item: Item) {
               <h3>{{ page.title }}</h3>
               <small
                 >{{ kinds[channel[0]]
-                }}{{ page.members.length ? ' · ' + page.members.length + ' 人' : '' }} · 保留 7
+                }}{{ page.size ? ' · ' + page.size + ' 人' : '' }} · 保留 7
                 天</small
               >
             </div>

@@ -25,9 +25,7 @@ type Directory = {
 }
 export const path = '/apps/poker/friends'
 export const inbox = shallowRef<Directory>()
-export const friends = computed(
-  () => inbox.value?.links.filter((l) => l.status === 'friend') ?? [],
-)
+export const friends = computed(() => inbox.value?.links.filter((l) => l.status === 'friend') ?? [])
 export const notifications = computed(
   () =>
     (inbox.value?.links.filter((l) => l.status === 'received').length ?? 0) +
@@ -61,7 +59,7 @@ export function useSocial() {
     endpoint: string,
     data?: object,
     cursor?: string,
-    chat?: { channel: string; before?: string },
+    chat?: { channel: string; before?: string; manage?: boolean; snapshot?: string },
   ) {
     const out = await api('/api/' + endpoint, {
       ...(data
@@ -76,6 +74,8 @@ export function useSocial() {
           ? {
               headers: {
                 'X-Hub-Chat': chat.channel,
+                ...(chat.manage ? { 'X-Hub-Manage': '1' } : {}),
+                ...(chat.snapshot ? { 'X-Hub-Snapshot': chat.snapshot } : {}),
                 ...(chat.before ? { 'X-Hub-Before': chat.before } : {}),
               },
             }
@@ -86,7 +86,8 @@ export function useSocial() {
     })
     const body = await out.json()
     if (session.value?.sessionTag !== tag) throw Error('登录已变更')
-    if (!out.ok) throw Error(body.detail || '同步失败，请重试')
+    if (!out.ok)
+      throw Object.assign(Error(body.detail || '同步失败，请重试'), { status: out.status })
     if (body.clock) offset = body.clock - Date.now()
     return body as T
   }
