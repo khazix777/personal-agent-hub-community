@@ -17,6 +17,7 @@ const applications = [
   ],
   ['bridge', '合约桥牌', '选择座位，与电脑搭档完成叫牌、打牌和逐墩复盘。', '/apps/bridge', '可玩'],
   ['japanese', '日语学习馆', '练习日常和技术日语，翻卡、测验和复习错题。', '/apps/japanese', '可学习'],
+  ['kart', '逐风卡丁车', '在海风环线挑战四名电脑车手，或到训练场练习漂移、连喷与氮气加速。', '/apps/kart', '可玩'],
 ].map(([id, name, description, route, status]) => ({ id, name, description, route, status }))
 const profile = (username, sessionTag, expiresAt) => ({
   expiresAt,

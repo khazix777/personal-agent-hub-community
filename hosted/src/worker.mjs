@@ -61,7 +61,7 @@ async function handle(request, env) {
   check(post || request.method === 'GET', 405, '请求方法无效')
   if (!pathname.startsWith('/api/')) {
     const page =
-      /^\/(apps(\/(japanese|bridge|poker(\/friends|\/rooms(\/(pine|lake|hill))?)?))?|settings\/ai)?$/.test(
+      /^\/(apps(\/(japanese|bridge|kart|poker(\/friends|\/rooms(\/(pine|lake|hill))?)?))?|settings\/ai)?$/.test(
         pathname,
       )
     check(!post && (page || /^\/assets\/[\w.-]+\.(css|js)$/.test(pathname)), 404, '无此页面')

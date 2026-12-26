@@ -56,9 +56,9 @@ def test_catalog_and_unlisted_routes_fail_closed(service):
     player = register(app, "普通用户")
     player.headers.update({"X-Hub-Role": "admin", "X-User-Id": ADMIN})
     profile = player.get("/api/auth/session?role=admin").json()
-    assert profile["role"] == "user" and profile["permissions"] == ["poker", "bridge", "japanese"]
+    assert profile["role"] == "user" and profile["permissions"] == ["poker", "bridge", "japanese", "kart"]
     apps = player.get("/api/apps?username=" + ADMIN).json()
-    assert apps == profile["applications"] and [app["id"] for app in apps] == ["poker", "bridge", "japanese"]
+    assert apps == profile["applications"] and [app["id"] for app in apps] == ["poker", "bridge", "japanese", "kart"]
     for path in ("/api/poker/new",
                  "/api/bridge/new", "/api/bridge/history/private",
                  "/api/future", "/api/updates/session", "/api/admin", "/docs"):
@@ -67,8 +67,8 @@ def test_catalog_and_unlisted_routes_fail_closed(service):
     admin = credentials(ADMIN)
     assert accounts.initialize_admin(admin["password"])
     profile = client.post("/api/auth/login", json=admin).json()
-    assert profile["role"] == "admin" and profile["permissions"] == ["poker", "updates", "bridge", "japanese"]
-    assert [a["id"] for a in client.get("/api/apps").json()] == ["poker", "bridge", "japanese"]
+    assert profile["role"] == "admin" and profile["permissions"] == ["poker", "updates", "bridge", "japanese", "kart"]
+    assert [a["id"] for a in client.get("/api/apps").json()] == ["poker", "bridge", "japanese", "kart"]
     assert client.get("/api/bridge/new").status_code == 403
     client.headers["x-hub-session"] = profile["sessionTag"]
     for path in ("/api/future", "/api/poker/new", "/api/bridge/new", "/api/bridge/history/private"):

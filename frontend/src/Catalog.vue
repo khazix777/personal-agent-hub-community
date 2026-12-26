@@ -4,7 +4,7 @@ import HubIcon from './HubIcon.vue'
 import { applications } from './session'
 
 const actions: Record<string, string> = {
-  bridge: '进入桥牌', poker: '进入牌桌', japanese: '进入学习馆'
+  kart: '进入赛场', bridge: '进入桥牌', poker: '进入牌桌', japanese: '进入学习馆'
 }
 </script>
 <template>
@@ -34,6 +34,7 @@ const actions: Record<string, string> = {
 .shelf { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1.4rem; }
 article { --tone:#185da7; --ink:#acdfff; display:flex; flex-direction:column; min-width:0; background:var(--hub-panel);
   border:1px solid var(--hub-border); box-shadow:var(--hub-shadow); border-radius:20px; overflow:hidden; padding:0; }
+article[data-app=kart] { --tone:#b63f16; --ink:#ffd291; --tint:#693750; }
 article[data-app=bridge] { --tone:#096762; --ink:#8ce5d9; --tint:#19535a; }
 article[data-app=japanese] { --tone:#6146a6; --ink:#d0c4ff; --tint:#494177; }
 article:focus-within { border-color:var(--tone); }
@@ -46,6 +47,10 @@ p { font-size:.94rem; line-height:1.85; color:var(--hub-muted); flex:1; margin:1
 .launch a { min-height:44px; display:inline-flex; align-items:center; gap:.55rem; color:var(--tone); font-weight:600; text-decoration:none; }
 .launch .legacy-link { font-size:.9rem; color:var(--hub-secondary); font-weight:400; }
 .launch a:hover { text-decoration:underline; }
+@media(min-width:1120px) {
+  .shelf:has(> article[data-app=kart]) { grid-template-columns:repeat(4,minmax(0,1fr)); gap:1.1rem; }
+  .shelf:has(> article[data-app=kart]) .summary { padding:1.1rem; }
+}
 @media(max-width:960px) {
   .shelf { gap:1rem; grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr)); }
 }

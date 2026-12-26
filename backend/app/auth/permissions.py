@@ -9,6 +9,8 @@ APPLICATIONS = (
          status="可玩", route="/apps/bridge"),
     dict(id="japanese", name="日语学习馆", description="从通勤闲聊到技术评审，翻卡学表达，用假名和中文小测巩固记忆。",
          status="可学习", route="/apps/japanese"),
+    dict(id="kart", name="逐风卡丁车", description="在海风环线挑战四名电脑车手，或到训练场练习漂移、连喷与氮气加速。",
+         status="可玩", route="/apps/kart"),
 )
 
 
@@ -21,12 +23,12 @@ class User:
     def can(self, capability: str) -> bool:
         if capability == "updates":
             return self.role == "admin" and self.username == ADMIN
-        return self.role in ("user", "admin") and capability in ("poker", "bridge", "japanese")
+        return self.role in ("user", "admin") and capability in ("poker", "bridge", "japanese", "kart")
 
     def applications(self):
         return [app for app in APPLICATIONS if self.can(app["id"])]
 
     def profile(self, tag: str):
         return dict(username=self.username, role=self.role, applications=self.applications(),
-                    permissions=[p for p in ("poker", "updates", "bridge", "japanese") if self.can(p)],
+                    permissions=[p for p in ("poker", "updates", "bridge", "japanese", "kart") if self.can(p)],
                     sessionTag=tag)

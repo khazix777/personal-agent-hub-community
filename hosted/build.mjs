@@ -53,6 +53,22 @@ const files = [
   'modules/japanese/Japanese.vue',
   'modules/learning/useCourse.ts',
   ...[
+    'Kart.vue',
+    'RaceHud.vue',
+    'kart.css',
+    'notices.md',
+    'game.ts',
+    'clock.ts',
+    'physics.ts',
+    'track.ts',
+    'race.ts',
+    'ai.ts',
+    'render.ts',
+    'geometry.ts',
+    'scenery.ts',
+    'vehicle.ts',
+  ].map((f) => 'modules/kart/' + f),
+  ...[
     'Poker.vue',
     'Rooms.vue',
     'CardFace.vue',
@@ -107,9 +123,15 @@ for (const file of files) {
   put('src/' + file, code)
 }
 const cfg = JSON.parse(read('../frontend/tsconfig.json'))
+const roundedBox = 'three/addons/geometries/RoundedBoxGeometry.js'
+const threeTypes = dirname(req.resolve('@types/three/package.json'))
+// The staged UI lives outside frontend. Include Vite's ?raw declarations for the license.
+cfg.include.push(resolve(dirname(req.resolve('vite/package.json')), 'client.d.ts'))
 cfg.compilerOptions.paths = {
   vue: [req.resolve('vue/package.json').replace('package.json', '')],
   'vue-router': [req.resolve('vue-router/package.json').replace('package.json', '')],
+  three: [resolve(threeTypes, 'index.d.ts')],
+  [roundedBox]: [resolve(threeTypes, 'examples/jsm/geometries/RoundedBoxGeometry.d.ts')],
 }
 cfg.compilerOptions.typeRoots = [resolve('../frontend/node_modules/@types')]
 cfg.compilerOptions.types = ['node']
@@ -127,6 +149,9 @@ await build({
     alias: {
       vue: req.resolve('vue/dist/vue.runtime.esm-bundler.js'),
       'vue-router': req.resolve('vue-router/dist/vue-router.mjs'),
+      // Match the addon before the package prefix and use the tree-shakeable ESM build.
+      [roundedBox]: req.resolve(roundedBox),
+      three: resolve(dirname(req.resolve('three')), 'three.module.js'),
     },
   },
   build: { outDir: resolve('dist'), emptyOutDir: true, sourcemap: false },

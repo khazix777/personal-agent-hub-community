@@ -1,0 +1,117 @@
+:global(body:has(.kart)) { overflow:hidden }
+:global(body:has(.kart) .hub-header), :global(body:has(.kart) .update-bar) { display:none }
+.kart {
+  --gold:#ffdc40; --night:#081e38; --ice:#abdcff; --pad:clamp(18px,4vw,68px);
+  position:fixed; inset:0; overflow:hidden; isolation:isolate; user-select:none;
+  background:#133c63; color:#fff; font:500 16px/1.45 var(--hub-type); color-scheme:dark;
+}
+canvas,.shade,.scrim { position:absolute; inset:0; width:100%; height:100% }
+canvas { display:block; touch-action:none }
+.shade { background:linear-gradient(90deg,#041831f7 0,#052041e6 22%,#0c305ba0 36%,transparent 64%),
+  linear-gradient(0deg,#061e3aa3,transparent 24%) }
+button,.glass { color:inherit; border:none; background:none; font:inherit; min-height:44px;
+  padding:.6em 1.25em; border-radius:12px; touch-action:manipulation; cursor:pointer }
+button:hover,.glass:hover { filter:brightness(1.1) }
+button:active { transform:translateY(2px) }
+:focus-visible { outline:3px solid var(--gold); outline-offset:3px }
+.glass,.routes { background:#0a2547cc; border:1px solid #c3e6ff50; font-weight:650; font-size:14px }
+.bar,.tools,.routes,.level,.hints,.bar a,.launch,.wordmark span { display:flex; align-items:center }
+.bar { position:absolute; top:clamp(16px,4vh,40px); left:var(--pad); right:var(--pad); justify-content:space-between }
+.bar a,.panel a { text-decoration:none; gap:.6rem }
+.bar a span { font-size:20px; line-height:1 }
+.tools { gap:12px }
+select.glass { padding-inline:.9em .5em; font-family:var(--hub-type) }
+.lobby { position:absolute; top:52%; transform:translateY(-50%); left:clamp(32px,7vw,150px);
+  width:clamp(330px,31vw,434px); max-width:calc(100% - 2 * var(--pad)) }
+.wordmark { margin:0 0 clamp(26px,5vh,52px); transform:skew(-10deg); width:fit-content }
+.wordmark span { font:bold 14px/1.3 Arial,sans-serif; letter-spacing:.22em; gap:8px; margin:0 0 8px 6px }
+.wordmark i { width:35px; height:14px; background:repeating-linear-gradient(90deg,var(--gold) 0 8px,transparent 8px 12px); transform:skew(-22deg) }
+.wordmark b,em { color:var(--gold); font-style:normal }
+h1 { font-size:clamp(54px,5.35vw,75px); font-weight:1000; line-height:1.18; letter-spacing:.02em;
+  color:var(--gold); text-shadow:0 4px 0 #0c2b50,0 6px 28px #02102473; margin:0 }
+h1 em { color:white }
+.routes { border-radius:14px; padding:4px }
+.routes button { flex:1; font-weight:700; font-size:16px; color:#cae5ff; border-radius:10px }
+.routes [aria-pressed=true] { color:var(--night); background:#f1f9ff }
+.course { margin:clamp(19px,3.5vh,35px) 0 15px }
+.course h2 { font-size:27px; margin:0 0 4px; letter-spacing:.04em }
+.course p,.tip,.level,.result p { margin:0; color:#d1e8ff; font-size:15px }
+.course i { margin:0 .7em; color:#78caff }
+.level { gap:6px }
+.level span { margin-right:auto }
+.level button { min-height:40px; padding:.4em 1em; border:1px solid #a3d0fc55; background:#0d2b50a8; border-radius:10px }
+.level [aria-pressed=true] { color:var(--gold); border-color:var(--gold); background:#443f31 }
+.tip { min-height:40px; display:flex; align-items:center }
+.launch { margin-top:clamp(18px,3.4vh,35px); justify-content:space-between; width:100%; padding:.8em 1.2em;
+  font-size:21px; line-height:1.3; font-weight:800; color:#092241; background:linear-gradient(110deg,#ffeb68,#ffcb29);
+  box-shadow:0 4px 0 #bc7917,0 8px 30px #091b352e; letter-spacing:.06em }
+.launch span { font:bold italic 32px/.78 Arial,sans-serif; letter-spacing:-2px }
+.hints { position:absolute; left:var(--pad); bottom:4vh; gap:9px; font-size:14px; text-shadow:0 1px 3px #001439 }
+kbd { display:inline-block; font:600 14px/1.4 var(--hub-type); border-radius:6px; background:#082241b8; border:1px solid #bee6ff80;
+  padding:3px 8px; min-width:30px; text-align:center }
+.hints kbd:not(:first-child) { margin-left:12px }
+.scrim { display:flex; align-items:safe center; justify-content:center; overflow:auto; padding:22px; background:#06152799; backdrop-filter:blur(5px) }
+.panel { width:min(100%,390px); background:linear-gradient(135deg,#183d64fa,#061c38); border:1px solid #a4d6ff61; border-radius:24px;
+  box-shadow:0 25px 65px #01193070; padding:clamp(20px,3vw,38px); text-align:center }
+.panel .glass { display:block; width:100%; margin-top:15px }
+.panel .launch { font-size:18px }
+.panel h2 { margin:8px 0 16px; font-size:27px }
+.panel small { color:var(--ice); letter-spacing:.07em; font-weight:600 }
+.manual { width:min(100%,560px); text-align:left; font-size:15px }
+.manual h3 { font-size:16px; margin:20px 0 8px; color:var(--gold) }
+.manual p { margin:7px 0 }
+dl { display:grid; grid-template-columns:auto 1fr; gap:10px 16px }
+dt { font-weight:700 }
+dd { margin:0; color:#d1e8ff; line-height:1.65 }
+summary { cursor:pointer; font-size:13px; color:var(--ice) }
+pre { white-space:pre-wrap; font-size:12px; overflow-wrap:anywhere }
+.result { width:min(100%,460px); font-variant-numeric:tabular-nums }
+ol { margin:18px 0; padding:0 }
+li { display:flex; align-items:center; gap:10px; padding:8px 12px; border-bottom:1px solid #ffffff20 }
+li i { width:10px; height:10px; border-radius:50% }
+li b { margin-left:auto }
+.mine { background:#ffdf461a; color:var(--gold) }
+@media(max-height:690px) and (orientation:landscape) {
+  .wordmark { margin-bottom:18px }
+  h1 { font-size:46px }
+  .course { margin:14px 0 }
+  .hints { display:none }
+}
+@media(max-height:540px) and (orientation:landscape) {
+  .bar { left:auto; flex-direction:column; align-items:end; gap:6px; z-index:1 }
+  .tools { gap:6px }
+  .glass { min-height:36px; font-size:12px; padding:.45em .85em }
+  .lobby { width:min(42vw,315px); top:49%; left:4vw }
+  .wordmark { margin-bottom:10px }
+  .wordmark span { display:none }
+  h1 { font-size:clamp(27px,6vw,42px) }
+  .routes button,.level button { min-height:32px; font-size:14px; padding:4px 10px }
+  .course { margin:10px 0 }
+  .course h2 { font-size:19px; display:inline; margin-right:8px }
+  .course p { display:inline; font-size:12px }
+  .level,.tip { font-size:13px }
+  .launch { font-size:16px; margin-top:10px; padding:.6em 1.1em }
+}
+@media(orientation:portrait) {
+  .shade { background:linear-gradient(0deg,#031b34 5%,#052241e8 26%,transparent 58%) }
+  .lobby { top:auto; bottom:max(4vh,env(safe-area-inset-bottom)); left:0; right:0; margin-inline:auto; transform:none; width:min(410px,90vw) }
+  .wordmark { position:fixed; top:76px; left:50%; transform:translateX(-50%) skew(-10deg); white-space:nowrap }
+  .wordmark span,.hints { display:none }
+  h1 { font-size:clamp(34px,10vw,54px) }
+  .course { margin:14px 0 }
+  .course h2 { font-size:22px }
+  .bar { top:16px }
+  .tools { gap:6px }
+  .glass { padding:6px 10px; min-height:40px; font-size:13px }
+  .level button { padding:.4em .85em }
+  .launch { margin-top:18px; font-size:18px }
+  .routes button { font-size:15px }
+}
+@media(orientation:portrait) and (max-height:690px) {
+  .lobby { bottom:14px }
+  .wordmark { display:none }
+  .course h2 { font-size:19px }
+  .course { margin:8px 0 }
+  .launch { margin-top:12px }
+  .level button,.routes button { min-height:36px }
+}

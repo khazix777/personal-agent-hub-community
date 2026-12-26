@@ -7,6 +7,7 @@ import { denied } from './session'
 import './style.css'
 
 const Poker = () => import('./modules/poker/Poker.vue')
+const Kart = defineAsyncComponent(() => import('./modules/kart/Kart.vue'))
 const Bridge = defineAsyncComponent(() => import('./modules/bridge/Bridge.vue'))
 const Japanese = defineAsyncComponent(() => import('./modules/japanese/Japanese.vue'))
 const router = createRouter({
@@ -15,6 +16,7 @@ const router = createRouter({
     { path: '/', component: Home, meta: { shared: true } },
     { path: '/settings/ai', component: () => import('./modules/ai/Settings.vue'), meta: { shared: true } },
     { path: '/apps', component: Catalog, meta: { shared: true } },
+    { path: '/apps/kart', component: { render: () => h(Kart) }, meta: { permission: 'kart' } },
     { path: '/apps/japanese', component: { render: () => h(Japanese) }, meta: { permission: 'japanese' } },
     { path: '/apps/bridge', component: { render: () => h(Bridge) }, meta: { permission: 'bridge' } },
     { path: '/apps/poker/rooms', component: () => import('./modules/poker/Rooms.vue'), meta: { permission: 'poker' } },

@@ -39,7 +39,7 @@ async function play(page) {
   await expect(page.locator('main a[href^="/apps/"]')).toHaveCount(0)
   await width(page)
   await link(page, '进入应用中心')
-  await expect(page.getByRole('article')).toHaveCount(3)
+  await expect(page.getByRole('article')).toHaveCount(4)
   await width(page)
   await link(page, '进入学习馆')
   await click(page, /学习新词/)
@@ -312,7 +312,7 @@ test('workerd + D1 + Chromium', { timeout: 230000 }, async (t) => {
     await click(a, '发送问题')
     await expect(a.getByRole('alert')).toContainText('请求过于频繁')
     await link(a, '应用中心')
-    await expect(a.getByRole('article')).toHaveCount(3)
+    await expect(a.getByRole('article')).toHaveCount(4)
     await expect(a.getByRole('alert')).toHaveCount(0)
     assert.equal((await A('ai/personal', {})).status, 503) // No forwarding in manual HTTP preview
     assert.equal((await A('ai/ask', { question: 'again' })).status, 429)

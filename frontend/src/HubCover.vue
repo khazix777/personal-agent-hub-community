@@ -22,6 +22,20 @@ defineProps<{ app: string }>()
       </g>
       <path d="m75 107-7 5 7 5 7-5ZM261 53l5 7 5-7-5-7Z" opacity=".72"/>
     </g>
+    <g v-else-if="app==='kart'" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">
+      <circle cx="183" cy="83" r="64" fill="#ff8d58" fill-opacity=".08" stroke-dasharray="3 7"/>
+      <path d="M50 127h226M72 84h33M44 98h70M62 111h24M227 63h45" opacity=".65"/>
+      <path d="M111 107 118 67h-14l-3-9h39l-1 9h-12l9 23h55l26-11 34 18 7 17H109Z" fill="#bb492c"/>
+      <path d="m150 89 7-29 23 6 4 17 13-6 2 6-14 9Z" fill="#fd855a"/>
+      <path d="M151 62a24 24 0 1 1 46-12l-9 16h-30z" fill="#fe8956"/>
+      <path d="M167 42h31l-5 13h-18q-9-3-8-13Z" fill="#272849"/>
+      <path d="m177 90 26 6 12-10 23 11M146 106h56" stroke-width="3"/>
+      <g v-for="cx in [128,221]" :key="cx">
+        <circle :cx="cx" cy="108" r="19" fill="#282740"/>
+        <circle :cx="cx" cy="108" r="9" fill="#b55335"/>
+        <circle :cx="cx" cy="108" r="3" fill="currentColor"/>
+      </g>
+    </g>
     <g v-else-if="app==='bridge'" stroke="currentColor">
       <circle cx="203" cy="78" r="53" fill="currentColor" fill-opacity=".08" opacity=".56"/>
       <path d="M0 120 43 92l15 9 20-14 15 13 44-19 26 18 66-16 41 13 28-19 42 20v30H0Z" fill="#175353" opacity=".6"/>

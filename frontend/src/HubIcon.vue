@@ -16,6 +16,7 @@ defineProps<{ name?: string }>()
     <path v-else-if="name==='arrow'" d="M4 12h16m-6-6 6 6-6 6"/>
     <path v-else-if="name==='logout'" d="M11 4H4v16h7m-1-8h11m-4-4 4 4-4 4"/>
     <path v-else-if="name==='poker'" d="M12 2C9 6 3 9 3 14a4 4 0 0 0 7 2l-1 5h6l-1-5a4 4 0 0 0 7-2C21 9 15 6 12 2Z"/>
+    <path v-else-if="name==='kart'" d="M4 21V4q4-3 8-1t8 0v11q-4 2-8 0t-8 1m0-6q4-3 8-1t8 0M9 2v11m6-9v11"/>
     <path v-else-if="name==='bridge'" d="M2 17h20M6 20V5m12 15V5M2 12l4-5q6 10 12 0l4 5M10 12v5m4-5v5"/>
     <path v-else-if="name==='japanese'" d="M3 5q4-2 9 1 5-3 9-1v14q-4-2-9 1-5-3-9-1zM12 6v14"/>
     <path v-else d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/>
