@@ -1,3 +1,4 @@
+import { nextPoll } from '../ui/cadence.ts'
 import { deal, act } from '../src/poker.mjs'
 import assert from 'node:assert/strict'
 import { rmSync } from 'node:fs'
@@ -14,6 +15,11 @@ import {
   expect,
 } from './runtime.mjs'
 
+const conditional = (api, snapshot, extra = {}) =>
+  api('table', null, undefined, {
+    'X-Hub-Table': snapshot.room + '.' + snapshot.version,
+    ...extra,
+  })
 const durations = { read: [], write: [] }
 async function client(p) {
   const user = await (await p.request.get(origin + '/api/auth/session')).json()
@@ -58,10 +64,38 @@ function privateView(s) {
   assert.equal(s.seats.reduce((n, p) => n + p.stack, 0) + (s.hand?.pot ?? 0), s.seats.length * 500)
 }
 export async function friendTables(t) {
+  await t.test('human, idle, AI and overdue polling schedules stay bounded', () => {
+    const seats = Array.from({ length: 4 }, () => ({
+      ai: 0,
+      state: 'player',
+      folded: false,
+      dealt: true,
+      stack: 500,
+    }))
+    const t = { due: 45000, host: true, me: 0, hand: { actor: 1 }, seats }
+    const interval = (n) => nextPoll(t, 0, n, false)
+    assert.deepEqual([0, 1, 2, 3, 20].map(interval), [2500, 4000, 4000, 5000, 5000])
+    t.me = 2
+    assert.deepEqual([0, 2, 5].map(interval), [2300, 3000, 3500])
+    t.me = 1
+    assert.equal(interval(0), 16000)
+    t.me = 0
+    seats[1].ai = 1
+    t.due = 1500
+    assert.equal(interval(0), 1530)
+    t.host = false
+    assert(interval(0) > 1530)
+    assert(nextPoll(t, 2000, 1, true) < 700)
+    t.due = null
+    t.host = true
+    assert.equal(interval(5), 18000)
+  })
   stage()
   const root = makeDir()
   let runtime = await start(root, 'legacy')
-  const browser = await chromium.launch({ executablePath: process.env.HUB_CHROMIUM || undefined })
+  const browser = await chromium.launch({
+    executablePath: process.env.HUB_CHROMIUM || undefined,
+  })
   t.after(async () => {
     await browser.close()
     await runtime.stop()
@@ -191,7 +225,22 @@ export async function friendTables(t) {
       assert.equal((await A('table', cmd(v, 'invite', { seat: 1, name: Cname }))).status, 409)
       assert.equal((await A('table', cmd(v, 'bot', { seat: 8, style: 2 }))).status, 422)
       const old = v
+      const same = ok(await conditional(A, v))
+      assert.deepEqual(Object.keys(same).sort(), [
+        'claim',
+        'clock',
+        'room',
+        'seen',
+        'status',
+        'unchanged',
+        'version',
+      ])
+      assert.equal(same.unchanged, true)
+      assert.equal(ok(await conditional(B, v)).room, null)
+      assert.equal((await conditional(A, v, { 'X-Hub-Session': 'other' })).status, 401)
+      assert.equal((await conditional(A, v, { 'X-Hub-Table': 'bad' })).status, 422)
       v = ok(await A('table', cmd(v, 'bot', { seat: 2, style: 2 })))
+      assert.equal(ok(await conditional(A, old)).seats[2].ai, 2)
       assert.equal((await A('table', cmd(old, 'start'))).status, 409)
       v = ok(await A('table', cmd(v, 'bot', { seat: 2, style: 4 })))
       assert.equal(v.seats[2].ai, 4)
@@ -208,6 +257,7 @@ export async function friendTables(t) {
       await run('UPDATE table_invites SET expires=0 WHERE ticket=?', pending.ticket)
       assert.equal((await B('table', { action: 'accept', ticket: pending.ticket })).status, 403)
       assert.equal(ok(await A()).seats[6].state, 'empty')
+      assert.equal(ok(await conditional(A, v)).seats[6].state, 'empty')
     },
   )
   await t.test(
@@ -375,7 +425,11 @@ export async function friendTables(t) {
       }
       assert(completed)
       await run('UPDATE friend_tables SET seen=0 WHERE id=?', v.room)
-      const claims = await Promise.all([A('table', cmd(v, 'claim')), A('table', cmd(v, 'claim'))])
+      assert.equal(ok(await conditional(A, v)).claim, true)
+      const claims = await Promise.all([
+        A('table', cmd(v, 'claim')),
+        A('table', cmd(v, 'claim')),
+      ])
       assert.equal(claims.filter((x) => x.status === 200).length, 1)
       const host = ok(await A())
       assert(host.host && !ok(await B()).host)
@@ -480,6 +534,19 @@ export async function friendTables(t) {
       assert.deepEqual(first.hand.actions, {})
       assert.equal((await P('table', cmd(first, 'call'))).status, 403)
       assert.equal((await Q('table', cmd(second, 'raise', { amount: 999999 }))).status, 422)
+      const writes = [0, 0]
+      const reads = [0, 0]
+      for (const [index, page] of [p, q].entries())
+        page.on('request', (req) => {
+          if (!req.url().endsWith('/api/table')) return
+          if (req.method() === 'POST' && req.postDataJSON().action === 'tick') writes[index]++
+          if (req.method() === 'GET' && req.headers()['x-hub-table']) reads[index]++
+        })
+      const visibility = (page, hidden) =>
+        page.evaluate((flag) => {
+          Object.defineProperty(document, 'hidden', { configurable: true, value: flag })
+          document.dispatchEvent(new Event('visibilitychange'))
+        }, hidden)
       await snap(q, 'table')
       await click(q, /跟注/)
       await expect(btn(q, /跟注/)).toHaveCount(0)
@@ -499,6 +566,24 @@ export async function friendTables(t) {
         { timeout: 5500 },
       )
       assert(Date.now() - start > 1100)
+      assert.deepEqual(writes, [1, 0])
+      // Simulate the host becoming hidden. The guest must observe the overdue
+      // turn before posting a fallback. Neither page may spin on a stale view.
+      await visibility(p, true)
+      const beforeHide = reads[0]
+      await expect.poll(() => writes[1], { timeout: 8500 }).toBe(1)
+      await expect(q.locator('.together')).toHaveAttribute(
+        'data-version',
+        String(first.version + 4),
+      )
+      assert.equal(reads[0], beforeHide)
+      assert(reads[1] > 0)
+      assert.deepEqual(writes, [1, 1])
+      await visibility(p, false)
+      await expect(p.locator('.together')).toHaveAttribute(
+        'data-version',
+        String(first.version + 4),
+      )
       await click(p, '离席')
       await click(p, '确认离席')
       await expect(btn(p, /创建房间/)).toBeVisible()

@@ -23,7 +23,7 @@ function put(file, data) {
   writeFileSync(dest, data)
 }
 const original = (name) => read('../frontend/src/' + name)
-for (const file of ['Friends.vue', 'Launch.vue', 'Table.vue', 'social.ts']) {
+for (const file of ['Friends.vue', 'Launch.vue', 'Table.vue', 'social.ts', 'cadence.ts']) {
   put('src/' + file, read('ui/' + file))
 }
 put('src/Login.vue', read('ui/Login.vue'))

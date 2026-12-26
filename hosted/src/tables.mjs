@@ -14,12 +14,25 @@ const lease = 90
 const styles = ['', '松跟', '稳健', '谨慎', '进取']
 const lock = (t) => Boolean(t.game.hand && !t.game.hand.done)
 
-async function load(db, uid, ticket) {
+async function load(db, uid, ticket, known) {
+  // A cursor is only a transfer hint. Always authorize via the caller's current
+  // membership. Invitations can expire or be revoked without a room version bump.
+  const projection = known
+    ? `t.id,t.host,t.version,t.seen,t.seats,
+       CASE WHEN ?=t.id||'.'||t.version AND instr(t.seats,'"ticket":')=0
+       THEN NULL ELSE t.game END AS game`
+    : 't.*'
   const query = ticket
     ? `SELECT t.* FROM table_invites i JOIN friend_tables t ON i.room=t.id WHERE i.target=? AND i.ticket=? AND i.expires>unixepoch() AND ${alive}`
-    : `SELECT t.* FROM table_members m JOIN friend_tables t ON m.room=t.id WHERE m.uid=? AND ${alive}`
-  const t = await sql(db, query, uid, ...(ticket ? [ticket] : [])).first()
-  if (!t) return null
+    : `SELECT ${projection} FROM table_members m JOIN friend_tables t ON m.room=t.id WHERE m.uid=? AND ${alive}`
+  const t = await sql(
+    db,
+    query,
+    ...(known ? [known] : []),
+    uid,
+    ...(ticket ? [ticket] : []),
+  ).first()
+  if (!t || t.game === null) return t
   t.game = JSON.parse(t.game)
   t.seats = JSON.parse(t.seats)
   // Deleted links, blocks and expired tickets free the seat even without an open browser.
@@ -37,6 +50,14 @@ async function load(db, uid, ticket) {
 function view(t, uid) {
   const clock = Date.now()
   if (!t) return { clock, room: null }
+  const status = {
+    clock,
+    room: t.id,
+    version: t.version,
+    claim: uid !== t.host && t.seen + lease <= now(),
+    seen: uid === t.host ? t.seen : null,
+  }
+  if (t.game === null) return { ...status, unchanged: true }
   const me = t.seats.findIndex((s) => s?.uid === uid),
     host = t.host === uid
   check(me !== -1, 403, denied)
@@ -87,13 +108,9 @@ function view(t, uid) {
     }
   })
   return {
-    clock,
-    room: t.id,
-    version: t.version,
+    ...status,
     me,
     host,
-    claim: !host && t.seen + lease <= now(),
-    seen: host ? t.seen : null,
     seats,
     due,
     phase: active ? 'play' : h ? 'done' : 'lobby',
@@ -198,9 +215,15 @@ function depart(t, i) {
   }
 }
 
-export async function table(db, user, b, op) {
+export async function table(db, user, b, op, known) {
   const { uid, hash, name } = user
-  if (!b) return view(await load(db, uid), uid)
+  if (!b) {
+    if (known !== null && known !== undefined)
+      check(
+        known.length <= 53 && uuid(known.slice(0, 36)) && /^\.[1-9]\d*$/.test(known.slice(36)),
+      )
+    return view(await load(db, uid, null, known), uid)
+  }
   const { action, seat, version, room, ticket } = b
   const receipt = [uid, op.id, op.signature]
   const joining = action === 'accept' || action === 'decline'
@@ -289,7 +312,7 @@ export async function table(db, user, b, op) {
       ).run()
       return
     }
-    if (action === 'tick' && version !== t.version) return
+    if (action === 'tick' && version !== t.version) return view(t, uid)
     check(version === t.version, 409, conflict)
     if (['invite', 'clear', 'bot'].includes(action)) {
       allowed('seat', ...(action === 'invite' ? ['name'] : action === 'bot' ? ['style'] : []))
@@ -365,7 +388,7 @@ export async function table(db, user, b, op) {
     `UPDATE friend_tables SET version=version+1,host=?,
  seen=CASE WHEN host<>? OR host=? THEN unixepoch() ELSE seen END,
  expires=?,seats=?,game=?,writer=?,request=?,signature=?
- WHERE id=? AND version=? AND host=? AND expires>unixepoch() AND ${session}${guard}`,
+ WHERE id=? AND version=? AND host=? AND expires>unixepoch() AND ${session}${guard} RETURNING version,seen`,
     t.host,
     t.host,
     uid,
@@ -379,6 +402,16 @@ export async function table(db, user, b, op) {
     hash,
     uid,
     ...args,
-  ).run()
-  check(result.meta.changes, 409, joining ? '邀请已变化或已有牌桌，请刷新后核对。' : conflict)
+  ).first()
+  check(result, 409, joining ? '邀请已变化或已有牌桌，请刷新后核对。' : conflict)
+  // Return only the committing viewer's projection, never a shared response cache.
+  // Membership and pending invitation changes still need a fresh membership read.
+  if (
+    ['tick', 'check', 'call', 'fold', 'raise', 'start'].includes(action) &&
+    !t.seats.some((s) => s?.ticket)
+  ) {
+    t.version = result.version
+    t.seen = result.seen
+    return view(t, uid)
+  }
 }

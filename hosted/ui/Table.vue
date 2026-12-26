@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import CardFace from './modules/poker/CardFace.vue'
 import SeatAvatar from './modules/poker/SeatAvatar.vue'
+import { nextPoll } from './cadence'
 import Launch from './Launch.vue'
 import { failure, friends, serverTime, useSocial } from './social'
 
@@ -113,10 +114,16 @@ let timer = 0,
   clock = 0,
   disposed = false,
   polling = false,
+  repeats = 0,
+  failures = 0,
+  backup = false,
   serial = 0
 function apply(t: Table) {
   if (disposed) return
   const prev = room.value
+  backup = false
+  failures = 0
+  repeats = prev?.room === t.room && prev?.version === t.version ? repeats + 1 : 0
   if (!t.room) {
     room.value = undefined
     modal.value?.close()
@@ -140,23 +147,21 @@ function apply(t: Table) {
   }
   loading.value = false
   countdown()
-  window.dispatchEvent(new CustomEvent('hub-hand', { detail: t.phase === 'play' }))
+  if (prev?.phase !== t.phase)
+    window.dispatchEvent(new CustomEvent('hub-hand', { detail: t.phase === 'play' }))
 }
 function countdown() {
   time.value = Math.max(0, Math.ceil(((room.value?.due ?? 0) - serverTime()) / 1000))
 }
 function schedule() {
   clearTimeout(timer)
-  if (disposed || document.hidden || busy.value) return
+  if (disposed || document.hidden || busy.value || polling) return
   const t = room.value
   if (!t && !error.value) return
-  const delay = error.value
-    ? 9000
-    : !t?.due
-      ? 4500
-      : automated.value
-        ? Math.max(150, t.due - serverTime() + 30 + (t.host ? 0 : 450 + t.me * 90))
-        : Math.min(t.me === t.hand?.actor ? 7000 : 2800, Math.max(100, t.due - serverTime() + 40))
+  const delay =
+    !t || error.value
+      ? Math.min(60000, 9000 * 2 ** Math.min(3, Math.max(0, failures - 1)))
+      : nextPoll(t, serverTime(), repeats, backup)
   timer = window.setTimeout(() => void refresh(), delay)
 }
 async function refresh(readOnly = false) {
@@ -166,25 +171,50 @@ async function refresh(readOnly = false) {
     t = room.value
   try {
     const task =
-      !readOnly && t?.due && serverTime() >= t.due
+      !readOnly && t?.due && (t.host || backup) && serverTime() >= t.due
         ? 'tick'
         : t?.host && t.seen && serverTime() - t.seen * 1000 > 40000
           ? 'pulse'
           : ''
-    const data = await send<Table>(
+    // Never reuse a snapshot after navigation, a manual sync, or a failed request.
+    const cursor =
+      t && !task && !readOnly && !error.value ? t.room + '.' + t.version : undefined
+    const data = await send<Table & { unchanged?: boolean }>(
       'table',
       task ? { action: task, room: t?.room, version: t?.version } : undefined,
+      cursor,
     )
     if (latest === serial) {
-      apply(data)
+      if (data.unchanged) {
+        if (!cursor || !t || data.room !== t.room || data.version !== t.version)
+          throw Error('请重新同步牌桌')
+        repeats++
+        failures = 0
+        if (t.seen !== data.seen || t.claim !== data.claim)
+          room.value = { ...t, seen: data.seen, claim: data.claim }
+        countdown()
+      } else apply(data)
+      // A visible guest takes over only after confirming the same overdue turn.
+      backup = !!(
+        t &&
+        !t.host &&
+        t.due &&
+        t.due <= serverTime() &&
+        t.room === data.room &&
+        t.version === data.version
+      )
       error.value = ''
     }
   } catch (e) {
-    if (latest === serial) error.value = failure(e)
+    if (latest === serial) {
+      failures++
+      backup = false
+      error.value = failure(e)
+    }
   } finally {
     loading.value = false
     polling = false
-    if (latest === serial) schedule()
+    schedule()
   }
 }
 function wake() {
@@ -214,7 +244,12 @@ async function command(action: string, extra: object = {}) {
   error.value = ''
   clearTimeout(timer)
   try {
-    const next = await send<Table>('table', { room: t.room, version: t.version, action, ...extra })
+    const next = await send<Table>('table', {
+      room: t.room,
+      version: t.version,
+      action,
+      ...extra,
+    })
     apply(next)
     modal.value?.close()
     leave.value?.close()

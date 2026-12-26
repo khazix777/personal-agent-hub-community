@@ -25,19 +25,21 @@ const received = by('received'),
   blocked = by('blocked')
 const confirm = ref<{ person: Contact; action: string }>()
 let timer: number,
-  disposed = false
+  disposed = false,
+  updating = false
 async function update() {
   window.clearTimeout(timer)
-  if (disposed) return
-  if (!document.hidden) {
-    try {
-      await sync()
-      error.value = ''
-    } catch (e) {
-      error.value = failure(e)
-    }
+  if (disposed || document.hidden || updating) return
+  updating = true
+  try {
+    await sync()
+    error.value = ''
+  } catch (e) {
+    error.value = failure(e)
+  } finally {
+    updating = false
   }
-  if (!disposed)
+  if (!disposed && !document.hidden)
     timer = window.setTimeout(update, error.value ? 90000 : modal.value?.open ? 15000 : 45000)
 }
 function open() {

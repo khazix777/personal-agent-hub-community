@@ -166,7 +166,11 @@ export async function social(request, db, user, path, body) {
   if (!body) {
     check(path !== 'friends/search', 405)
     throttle(uid)
-    return Response.json(path === 'friends' ? await inbox(db, uid) : await table(db, user))
+    return Response.json(
+      path === 'friends'
+        ? await inbox(db, uid)
+        : await table(db, user, null, null, request.headers.get('X-Hub-Table')),
+    )
   }
   if (path === 'friends/search') {
     await limit(db, 'exact-name', uid, 15, 600)
@@ -180,31 +184,31 @@ export async function social(request, db, user, path, body) {
     '请求已过期，请刷新后重试。',
   )
   const signature = await digest(JSON.stringify([path, body]))
-  const replay = async () => {
-    const row = await sql(
-      db,
-      'SELECT signature FROM social_ops WHERE uid=? AND request=?',
-      uid,
-      id,
-    ).first()
+  const receipt = sql(db, 'SELECT signature FROM social_ops WHERE uid=? AND request=?', uid, id)
+  const replay = (row) => {
     if (!row) return false
     check(row.signature === signature, 409, '操作编号已使用。')
     return true
   }
-  const reply = async () => Response.json(path === 'friends' ? { ok: true } : await table(db, user))
-  if (await replay()) return reply()
-  if (path === 'friends') await limit(db, 'contacts', uid, 30, 600)
-  // Bounded cleanup leaves more than twice the accepted request lifetime for retries.
-  await sql(
+  const reply = async () =>
+    Response.json(path === 'friends' ? { ok: true } : await table(db, user))
+  // One D1 round trip. Cleanup cannot remove an entry in the accepted retry window.
+  const cleanup = sql(
     db,
     'DELETE FROM social_ops WHERE rowid IN (SELECT rowid FROM social_ops WHERE expires<unixepoch() LIMIT 8)',
-  ).run()
+  )
+  const [prior] = await db.batch([receipt, cleanup])
+  if (replay(prior.results[0])) return reply()
+  if (path === 'friends') await limit(db, 'contacts', uid, 30, 600)
   try {
     const op = { id, signature }
     if (path === 'friends') await friend(db, user, body, op)
-    else await table(db, user, body, op)
+    else {
+      const committed = await table(db, user, body, op)
+      if (committed) return Response.json(committed)
+    }
   } catch (error) {
-    if (!(await replay())) throw error
+    if (!replay(await receipt.first())) throw error
   }
   return reply()
 }

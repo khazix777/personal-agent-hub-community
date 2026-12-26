@@ -32,7 +32,7 @@ watch(
 export function useSocial() {
   const api = useApi(),
     tag = session.value?.sessionTag
-  async function send<T>(endpoint: string, data?: object) {
+  async function send<T>(endpoint: string, data?: object, cursor?: string) {
     const out = await api('/api/' + endpoint, {
       ...(data
         ? {
@@ -42,7 +42,9 @@ export function useSocial() {
               endpoint === 'friends/search' ? data : { ...data, time: serverTime() },
             ),
           }
-        : {}),
+        : cursor
+          ? { headers: { 'X-Hub-Table': cursor } }
+          : {}),
       signal: AbortSignal.timeout(10000),
     })
     const body = await out.json()
