@@ -37,13 +37,27 @@ export default {
    return worker.fetch(request,env)
  }
 }`
+// Only the local test wrapper simulates TLS between Chromium and the Worker.
+// Geography comes from Miniflare's trusted cf configuration, never the browser.
+const mockTransport = `
+import worker from './worker.mjs'
+export default {
+ fetch(request, env) {
+   if (!new URL(request.url).pathname.startsWith('/api/ai/')) return worker.fetch(request, env)
+   const secure = env.ORIGIN.replace('http:', 'https:')
+   const headers = new Headers(request.headers)
+   if (headers.get('origin')===env.ORIGIN) headers.set('origin', secure)
+   const forwarded = new Request(request.url.replace(env.ORIGIN,secure),request)
+   return worker.fetch(new Request(forwarded,{headers,cf:request.cf}),{...env,ORIGIN:secure})
+ }
+}`
 export async function start(dir, fresh = true, options = {}) {
   const cfg = JSON.parse(readFileSync('wrangler.json'))
   const mf = new Miniflare(
     convertV4MiniflareOptions({
       host: '127.0.0.1',
       port: 8793,
-      cf: false,
+      cf: options.outbound ? { country: options.country ?? null } : false,
       verbose: false,
       outboundService: options.outbound ?? (() => new Response(null, { status: 403 })),
       compatibilityDate: cfg.compatibility_date,
@@ -52,7 +66,7 @@ export async function start(dir, fresh = true, options = {}) {
         {
           type: 'ESModule',
           path: 'test.mjs',
-          contents: options.noBinding ? "export { default } from './worker.mjs'" : testWorker,
+          contents: options.outbound ? mockTransport : testWorker,
         },
         {
           type: 'ESModule',
@@ -67,7 +81,7 @@ export async function start(dir, fresh = true, options = {}) {
         routerConfig: { has_user_worker: true },
         assetConfig: { html_handling: 'none' },
       },
-      bindings: { ...cfg.vars, MOCK_EGRESS: !!options.outbound },
+      bindings: cfg.vars,
       d1Databases: ['DB'],
       resourcePersistencePath: dir,
       logRequests: false,

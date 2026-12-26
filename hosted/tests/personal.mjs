@@ -19,7 +19,12 @@ const mockKey = (prefix) => prefix + randomUUID().replaceAll('-', '')
 const button = (p, name) => p.getByRole('button', { name, exact: true })
 const field = (p) => p.locator('#personal-key')
 const question = (p) => p.locator('#personal-question')
-const consent = (p) => p.locator('.personal input[type=checkbox]')
+const consent = (p) => p.locator('.personal input[type=checkbox]').last()
+const qualify = (p) => p.locator('.personal input[type=checkbox]').first()
+async function confirm(p) {
+  await qualify(p).check()
+  await consent(p).check()
+}
 const provider = (p) => p.getByRole('combobox', { name: '供应商', exact: true })
 const tag = async (p) =>
   (await (await p.request.get(origin + '/api/auth/session')).json()).sessionTag
@@ -27,6 +32,7 @@ async function open(p) {
   await p.getByRole('link', { name: 'AI 模型设置' }).click()
   await button(p, '个人 API').click()
   await field(p).waitFor()
+  await provider(p).selectOption({ index: 1 })
   assert(!(await field(p).inputValue()))
 }
 
@@ -36,7 +42,7 @@ export async function personalApi(t) {
     { provider: 'ds', model: 'deepseek-v4-pro', key: mockKey('sk-') },
     { provider: 'google', model: 'gemini-3.5-flash-lite', key: mockKey('AQ.') },
   ]
-  const alternate = ['gpt-6-luna', 'deepseek-flash', 'gemini-3.6-flash']
+  const alternate = ['gpt-6-luna', 'deepseek-flash']
   const urls = [
     'https://api.openai.com/v1/chat/completions',
     'https://api.deepseek.com/chat/completions',
@@ -88,6 +94,7 @@ export async function personalApi(t) {
       hdr.get('x-goog-api-key') === (google ? cfg.key : null) &&
       !hdr.has('Cookie') &&
       !hdr.has('X-Hub-Session') &&
+      !hdr.has('X-Hub-Provider') &&
       !hdr.has('Idempotency-Key') &&
       !hdr.has('Referer')
     item.testing = max === 64
@@ -119,7 +126,7 @@ export async function personalApi(t) {
   stage()
   const dir = makeDir()
   t.after(() => rmSync(dir, { force: true, recursive: true }))
-  const { db, stop } = await start(dir, true, { noBinding: true, outbound })
+  const { db, stop } = await start(dir, true, { country: 'JP', outbound })
   t.after(stop)
   const browser = await chromium.launch({ executablePath: process.env.HUB_CHROMIUM || undefined })
   t.after(() => browser.close())
@@ -143,13 +150,20 @@ export async function personalApi(t) {
   }
   const post = async (p, session, changes = {}, id = randomUUID(), headers = {}, suffix = '') => {
     const res = await p.request.post(origin + endpoint + suffix, {
-      headers: { Origin: origin, 'X-Hub-Session': session, 'Idempotency-Key': id, ...headers },
+      headers: {
+        Origin: origin,
+        'X-Hub-Provider': changes.provider === 'ds' ? 'ds' : 'gpt',
+        'X-Hub-Session': session,
+        'Idempotency-Key': id,
+        ...headers,
+      },
       data: {
         ...configs[0],
         mode: 'ask',
         question: query,
         sentAt: clock(),
         consent: true,
+        qualified: true,
         ...changes,
       },
     })
@@ -183,6 +197,9 @@ export async function personalApi(t) {
       { key: configs[0].key + '\r\n' },
       { consent: false },
       { consent: 1 },
+      { qualified: false },
+      { qualified: 1 },
+      { country: 'US' },
       { stream: true },
       { mode: 'test' },
       { mode: 'retry' },
@@ -206,16 +223,16 @@ export async function personalApi(t) {
       await field(a).fill(configs[0].key)
       await question(a).fill(query)
       await expect(button(a, '发送问题')).toBeDisabled()
-      await consent(a).check()
+      await confirm(a)
       await question(a).fill('词'.repeat(301))
       await expect(consent(a)).not.toBeChecked()
       await question(a).fill(query)
-      await consent(a).check()
-      await provider(b).selectOption({ index: 1 })
+      await confirm(a)
+      await provider(b).selectOption({ index: 0 })
       await b.getByRole('combobox', { name: '模型', exact: true }).selectOption({ index: 1 })
       await field(b).fill(configs[1].key)
       await question(b).fill(query)
-      await consent(b).check()
+      await confirm(b)
       assert.equal(calls.length, 0)
       await button(a, '发送问题').click()
       await expect(a.locator('.personal article')).toHaveText(answer)
@@ -228,14 +245,11 @@ export async function personalApi(t) {
         { i: 1, valid: true, testing: true },
       ])
       await reset()
-      await provider(b).selectOption({ index: 2 })
+      await expect(provider(b).locator('option').nth(2)).toBeDisabled()
+      assert.equal(await send(configs[2], randomUUID(), { 'X-Hub-Provider': 'google' }), 403)
+      await provider(b).selectOption({ index: 1 })
       assert(!(await field(b).inputValue()) && !(await question(b).inputValue()))
-      await field(b).fill(configs[2].key)
-      await question(b).fill(query)
-      await consent(b).check()
-      await button(b, '发送问题').click()
-      await expect(b.locator('.personal article')).toHaveText(answer)
-      assert.deepEqual(calls.at(-1), { i: 2, valid: true, testing: false })
+      await field(b).fill(configs[0].key)
       for (const p of [a, b]) {
         const state = await p.evaluate(async () =>
           JSON.stringify([
@@ -255,8 +269,9 @@ export async function personalApi(t) {
       await a.locator('#question').fill(query)
       await button(a, '发送问题').click()
       await expect(a.locator('main [role=alert]')).toContainText('免费 AI 暂不可用')
-      assert.equal(calls.length, 3)
+      assert.equal(calls.length, 2)
       await button(a, '个人 API').click()
+      await provider(a).selectOption({ index: 1 })
       assert(!(await field(a).inputValue()))
     },
   )
@@ -324,7 +339,7 @@ export async function personalApi(t) {
     })
     await field(a).fill(configs[0].key)
     await question(a).fill(query)
-    await consent(a).check()
+    await confirm(a)
     await button(a, '发送问题').click()
     await expect(a.locator('.personal [role=alert]')).toContainText('不会自动重试')
     await a.unroute('**' + endpoint)
@@ -339,7 +354,7 @@ export async function personalApi(t) {
     const waiting = new Promise((r) => {
       entered = r
     })
-    await consent(a).check()
+    await confirm(a)
     await button(a, '发送问题').click()
     await waiting
     try {
@@ -382,7 +397,7 @@ export async function personalApi(t) {
     await open(a)
     await field(a).fill(configs[0].key)
     await question(a).fill(query)
-    await consent(a).check()
+    await confirm(a)
     const count = calls.length
     await db
       .prepare('UPDATE sessions SET expires=0 WHERE tag=?')
@@ -391,7 +406,7 @@ export async function personalApi(t) {
     await button(a, '发送问题').click()
     await expect(field(a)).toHaveCount(0)
     assert.equal(calls.length, count)
-    await field(b).fill(configs[2].key)
+    await field(b).fill(configs[0].key)
     await b.clock.install()
     await b.clock.fastForward(8 * 86400 * 1000)
     await b.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
