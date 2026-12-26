@@ -3,6 +3,7 @@ import { identify, auth, limit } from './auth.mjs'
 import { games } from './games.mjs'
 import { ask } from './ai.mjs'
 import { personal } from './personal.mjs'
+import { eligibility } from './eligibility.mjs'
 
 const security = {
   'Content-Security-Policy':
@@ -76,17 +77,31 @@ async function handle(request, env) {
     await identify(request, env.DB, false)
     return Response.json({ status: 'ok' })
   }
-  const body = post
-    ? await read(request, path === 'auth/finish' ? 16384 : path === 'ai/personal' ? 4096 : 2048)
-    : null
+  if (path === 'ai/eligibility' || path === 'ai/personal') {
+    check(!search && post === (path === 'ai/personal'), 404, '无此接口')
+    // Same-origin GET fetches normally omit Origin. Require browser provenance in that case.
+    check(site === 'same-origin' || request.headers.get('Origin') === origin, 403, '仅允许同源访问')
+    const user = await identify(request, env.DB)
+    check(protocol === 'https:', 503, '个人 API 仅限 HTTPS 站点使用。')
+    const policy = eligibility(request)
+    if (!post) return Response.json(policy)
+
+    // This header selects a service, never a location. Check before reading any key
+    // or charging a quota. A forged selector must also match the strict JSON body.
+    const provider = request.headers.get('X-Hub-Provider')
+    check(
+      (provider === 'ds' && policy.ds) || (provider === 'gpt' && policy.gpt),
+      403,
+      '当前无法使用该供应商，请重新核对使用资格。',
+    )
+    const input = await read(request, 4096)
+    check(input.provider === provider, 422, '供应商与请求不符。')
+    return personal(request, env.DB, user, input)
+  }
+  const body = post ? await read(request, path === 'auth/finish' ? 16384 : 2048) : null
   if (path.startsWith('auth/') && !search) return auth(request, env, path.slice(5), body)
   const user = await identify(request, env.DB)
   if (post) await limit(env.DB, 'write', user.uid, 120, 60)
-  if (path === 'ai/personal' && post && !search) {
-    // Manual localhost preview never forwards credentials. Only the test harness intercepts egress.
-    check(protocol === 'https:' || env.MOCK_EGRESS === true, 503, '个人 API 仅限 HTTPS 站点使用。')
-    return personal(request, env.DB, user, body)
-  }
   if (path === 'ai/ask' && post && !search) return ask(env, user, body)
   return games(request, env.DB, user, path, body, search)
 }

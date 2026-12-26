@@ -10,6 +10,7 @@ const limited = '个人 API 请求重复、过于频繁或已达到上限。请�
 // base64url digests and never contain a colon. n is the signed UTC start time:
 // positive while in flight, negative when done. No key, key hash, question or reply.
 async function reserve(db, { uid, hash }, id) {
+  await limit(db, 'write', uid, 120, 60)
   await limit(db, 'personal-attempt', uid, 6, 60)
   await limit(db, 'personal-attempt-site', 'all', 600, 86400)
   const prefix = 'p:' + uid + ':'
@@ -113,7 +114,7 @@ async function readReply(response, provider) {
 
 const resemblesKey = /(?:sk-[\w-]{16,}|AIza[\w-]{20,}|AQ\.[\w.-]{20,})/i
 export async function personal(request, db, user, body) {
-  fields(body, ['provider', 'model', 'key', 'question', 'mode', 'consent', 'sentAt'])
+  fields(body, ['provider', 'model', 'key', 'question', 'mode', 'consent', 'qualified', 'sentAt'])
   const { provider, model, key, question, mode, consent, sentAt } = body
   const id = request.headers.get('Idempotency-Key')
   check(
@@ -121,6 +122,7 @@ export async function personal(request, db, user, body) {
     422,
     '请求已过期或无效，请核对设备时间。',
   )
+  check(body.qualified === true, 422, '请确认所在地和账号符合供应商条款。')
   check(consent === true && catalog.find((p) => p.id === provider)?.models.includes(model))
   check(
     typeof key === 'string' &&
