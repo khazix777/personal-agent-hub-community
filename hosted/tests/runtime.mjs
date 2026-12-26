@@ -93,6 +93,7 @@ export async function start(dir, fresh = true, options = {}) {
     if (fresh) {
       await migrate(db, '0001_online')
       if (fresh !== 'legacy') await migrate(db, '0002_shared_invites')
+      if (fresh === true) await migrate(db,'0003_friends')
     }
     return { db, stop: () => mf.dispose() }
   } catch (e) {

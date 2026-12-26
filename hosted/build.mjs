@@ -23,6 +23,9 @@ function put(file, data) {
   writeFileSync(dest, data)
 }
 const original = (name) => read('../frontend/src/' + name)
+for (const file of ['Friends.vue', 'Launch.vue', 'Table.vue', 'social.ts', 'cadence.ts']) {
+  put('src/' + file, read('ui/' + file))
+}
 put('src/Login.vue', read('ui/Login.vue'))
 put('src/session.ts', read('ui/session.ts'))
 put('src/modules/ai/Settings.vue', read('ui/Settings.vue'))
@@ -66,13 +69,26 @@ for (const file of files) {
     .replaceAll('本机', '云端')
     .replaceAll('本地', '单机')
     .replaceAll('离线单机', '单机')
+  if (file === 'main.ts') {
+    assert(code.includes('routes: ['))
+    code = code.replace('routes: [', "routes: [{ path:'/apps/poker/friends', component:()=>import('./Table.vue'), meta:{permission:'poker'} },")
+  }
+  if (file === 'modules/poker/Rooms.vue') {
+    assert(code.includes('<section class="room-list">'))
+    code = code.replace('<script setup lang="ts">', '<script setup lang="ts">\nimport Launch from "../../Launch.vue"')
+      .replace('<section class="room-list">', '<section class="room-list">\n    <Launch />')
+  }
   if (file === 'App.vue') {
     code = code
       .replace(', defineAsyncComponent', '')
       .replace(/^const LocalUpdate.*$/m, '')
       .replace(/^ +<LocalUpdate.*$/m, '')
       .replace(/<span>\{\{ session.role .*?<\/span>/, '<span>云端账号</span>')
-    assert(!code.includes('LocalUpdate'))
+      .replace('import Login from', "import Friends from './Friends.vue'\nimport Login from")
+      .replace('<div class="destinations">','<div class="destinations"><Friends :key="session.sessionTag" />')
+      .replace('@media (max-width:780px)', '@media (max-width:900px)')
+      .replace('@media (max-width:370px)', '@media (max-width:435px)')
+    assert(!code.includes('LocalUpdate') && code.includes('<Friends '))
   }
   if (file === 'modules/poker/Poker.vue') {
     const target = 'const r = await requestApi(readUrl, {cache:'

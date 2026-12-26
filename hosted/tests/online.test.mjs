@@ -1,3 +1,4 @@
+import { friendTables } from './friends.mjs'
 import { regions } from './eligibility.mjs'
 import { personalApi } from './personal.mjs'
 import { sharedInvites } from './shared.mjs'
@@ -372,3 +373,5 @@ test('limited shared invites', { timeout: 90000 }, sharedInvites)
 test('personal API', { timeout: 120000 }, personalApi)
 
 test('provider eligibility', { timeout: 120000 }, regions)
+
+test('friends and shared poker tables', { timeout: 150000 }, friendTables)
