@@ -267,3 +267,6 @@ export function practice(state, { action, amount }) {
   }
   return turns
 }
+
+// Shared tables use the same seat policy as practice.
+export { decide as chooseOpponent }

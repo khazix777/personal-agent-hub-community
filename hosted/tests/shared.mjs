@@ -59,6 +59,7 @@ export async function sharedInvites(t) {
         )
         .run()
       await migrate(db, '0002_shared_invites')
+      await migrate(db, '0003_friends')
       assert.deepEqual(
         await db.prepare('SELECT counter,version,state FROM users JOIN saves ON id=uid').first(),
         { counter: 3, version: 4, state: '{"chips":4321}' },

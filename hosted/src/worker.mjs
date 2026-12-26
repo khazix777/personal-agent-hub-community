@@ -1,5 +1,6 @@
 import { check, Fault } from './common.mjs'
 import { identify, auth, limit } from './auth.mjs'
+import { social } from './social.mjs'
 import { games } from './games.mjs'
 import { ask } from './ai.mjs'
 import { personal } from './personal.mjs'
@@ -60,7 +61,7 @@ async function handle(request, env) {
   check(post || request.method === 'GET', 405, '请求方法无效')
   if (!pathname.startsWith('/api/')) {
     const page =
-      /^\/(apps(\/(japanese|bridge|poker(\/rooms(\/(pine|lake|hill))?)?))?|settings\/ai)?$/.test(
+      /^\/(apps(\/(japanese|bridge|poker(\/friends|\/rooms(\/(pine|lake|hill))?)?))?|settings\/ai)?$/.test(
         pathname,
       )
     check(!post && (page || /^\/assets\/[\w.-]+\.(css|js)$/.test(pathname)), 404, '无此页面')
@@ -102,6 +103,10 @@ async function handle(request, env) {
   if (path.startsWith('auth/') && !search) return auth(request, env, path.slice(5), body)
   const user = await identify(request, env.DB)
   if (post) await limit(env.DB, 'write', user.uid, 120, 60)
+  if (!search && ['friends','friends/search','table'].includes(path)) {
+    check(site === 'same-origin' || request.headers.get('Origin') === origin,403,'仅允许同源访问')
+    return social(request, env.DB, user, path, body)
+  }
   if (path === 'ai/ask' && post && !search) return ask(env, user, body)
   return games(request, env.DB, user, path, body, search)
 }
