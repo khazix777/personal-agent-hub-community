@@ -374,6 +374,7 @@ async function playGarden(page) {
   await enter(page, 'dew')
   await shot(page, 'dew-menu')
   await action(page, '出战准备').click()
+  await expect(page.locator('.dew .opponents')).toContainText('末波 6 只')
   await action(page, '岩鳞果').click()
   await change(page, 'dew', '开始守望')
   const field = page.getByTestId('dew-canvas')
@@ -405,7 +406,7 @@ async function playGarden(page) {
   assert.equal(gameCalls(entered, 'dew').length, 0)
   await tick(page, 170)
   await expect(page.getByRole('dialog')).toContainText('守望成功')
-  await expect(field).toHaveAttribute('data-kills', '7')
+  await expect(field).toHaveAttribute('data-kills', '9')
   return { from }
 }
 
@@ -419,7 +420,7 @@ async function garden(t, page) {
       ['PUT', 200],
       ['PUT', 200],
     ])
-  t.diagnostic('dew first clear: 7 kills, 1 load, 1 deck change, 0 combat saves, 1 settlement')
+  t.diagnostic('dew first clear: 9 kills, 1 load, 1 deck change, 0 combat saves, 1 settlement')
   await shot(page, 'dew-victory')
   await action(page, '下一关').click()
   await expect(action(page, '霜鬓菊')).toBeVisible()

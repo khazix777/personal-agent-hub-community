@@ -1,3 +1,4 @@
+import { pilot } from './dew-pilot.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { ArcadeClock, STEP } from '../../src/modules/arcade/clock.ts'
@@ -33,6 +34,28 @@ test('露庭 · 章节、首领、首通解锁与推荐种子匹配', () => {
         previous = w.at + delay
       }
     }
+  }
+})
+
+test('露庭 · 保留教学窗口，后续分路增援且末波集中', () => {
+  const first = createBattle(0,levels[0].recommended)
+  assert.deepEqual(first.schedule.slice(0,3).map(s => [s.id,s.row,s.at]),[[0,2,6],[0,1,19],[0,3,20.65]])
+  assert.deepEqual(levels[0].waves.map(w=>w.spawns.length),[1,2,6])
+  for (const [i,l] of levels.entries()) {
+    const {schedule} = createBattle(i,l.recommended)
+    // No simultaneous copies in the same lane, including two adjacent waves.
+    assert.equal(new Set(schedule.map(s=>s.row + ':' + Math.round(s.at/STEP))).size,schedule.length)
+    if (i<4) continue
+    const last = l.waves.at(-1).spawns
+    const gap = l.waves[1].at-l.waves[0].at
+    assert.equal(new Set(last.map(s=>s.row)).size,5)
+    assert.ok(last.length >= [16,16,17,20,20][l.chapter])
+    assert.ok(last.at(-1).delay < gap*.65)
+    for (const w of l.waves.slice(1,-1)) {
+      assert.ok(w.spawns.at(-1).delay >= gap/2)
+      assert.ok(new Set(w.spawns.map(s=>s.row)).size>=3)
+    }
+    assert.ok(schedule.filter(s=>beasts[s.id].boss).length === (i===challenge ? 2 : l.boss===null ? 0 : 1))
   }
 })
 
@@ -159,86 +182,13 @@ test('露庭 · 首领撞击、隐身增援、寒甲再生与突破即败', () =
   assert.equal(breach.hearts,0)
 })
 
-// A reproducible, player-legal build order: line up a producer column and
-// match early lanes to their first wave, then reinforce water and boss lanes.
-function buildOrder(index) {
-  const l = levels[index], has = id => l.recommended.includes(id)
-  const rows = Array.from(new Set(l.waves.flatMap(w => w.spawns.map(s => s.row))))
-  const order = []
-  function put(id,row,col) { if(has(id)) order.push([id,row,col]) }
-  if (index === 0) {
-    for (const row of rows) put(1,row,1)
-    return order
-  }
-  const bossRows = l.waves.flatMap(w => w.spawns.filter(s => beasts[s.id].boss).map(s => s.row))
-  const priority = Array.from(new Set([...bossRows,...l.water,...rows]))
-  if (has(15)) {
-    put(0,2,0)
-    put(15,2,1)
-    put(7,1,2)
-    put(7,3,2)
-    put(0,1,0)
-    put(0,3,0)
-    put(15,1,1)
-    put(0,0,0)
-    put(0,4,0)
-    put(15,3,1)
-    put(15,0,1)
-    for (const row of bossRows) put(8,row,3)
-    put(15,4,1)
-    for (const row of bossRows) put(8,row,4)
-    for (const row of priority) put(13,row,5)
-    return order
-  }
-  const producerRows = [2,1]
-  for (const [n,row] of rows.entries()) {
-    if (n < 2) put(0,producerRows[n],0)
-    put(1,row,1)
-  }
-  put(0,3,0)
-  if (l.chapter >= 3) for (const row of [1,3]) put(7,row,2)
-  if (index >= 2) {
-    put(0,0,0)
-    put(0,4,0)
-  }
-  if (l.chapter < 3 && l.foes.includes(3)) for (const row of [1,3]) put(7,row,2)
-  for (const row of [1,3]) put(5,row,3)
-  put(14,2,2)
-  const attack = [11,13,12,8,10,4,5,3,1].find(has)
-  for (const r of priority) {
-    if (bossRows.includes(r)) {
-      if (has(9)) put(9,r,6)
-      else if (has(2)) put(2,r,6)
-      put(has(12) ? 12 : attack,r,5)
-    }
-    put(attack,r,4)
-  }
-  for (const r of priority) {
-    if (bossRows.includes(r)) continue
-    if (has(9)) put(9,r,6)
-    else if (has(2)) put(2,r,6)
-    else put(attack,r,5)
-  }
-  return order
-}
-function pilot(b) {
-  const order = buildOrder(b.level)
-  let n = 0, tick = 0
-  return dt => {
-    if (tick % 120 === 0 && order[n] && plant(b,...order[n])) n++
-    if (tick % 360 === 0) for (const d of [...b.drops]) collect(b,d.x,d.y)
-    step(b,dt)
-    tick++
-  }
-}
-
-test('露庭 · 30/60/120/144 Hz 运行 40 秒的固定步长回放完全一致', () => {
+test('露庭 · 30/60/120/144 Hz 挑战末波固定步长回放完全一致', () => {
   function replay(hz) {
     const b = createBattle(challenge,levels[challenge].recommended,5,117)
     const clock = new ArcadeClock()
-    const move = pilot(b)
-    for (let frame=0; frame<=40*hz; frame++) clock.advance(frame*1000/hz,move,() => b.status === 'playing')
-    assert.ok(Math.abs(b.time-40) < 1e-8 && b.kills > 0)
+    const move = pilot(b, levels[b.level], { plant, collect, step })
+    for (let frame=0; frame<=131*hz; frame++) clock.advance(frame*1000/hz,move,() => b.status === 'playing')
+    assert.ok(Math.abs(b.time-131) < 1e-8 && b.wave===12 && b.kills > 180)
     return b
   }
   const expected = replay(120)
@@ -259,11 +209,14 @@ for (const [i,l] of levels.entries()) {
       const b = createBattle(i,l.recommended,rank,seed)
       assert.equal(b.time,0)
       assert.equal(b.units.length,0)
-      const move = pilot(b)
-      let peak = 0, payload = 0, boss = false
+      const move = pilot(b, levels[b.level], { plant, collect, step })
+      let peak = 0, payload = 0, boss = false, allLanes = 0
       while (b.status === 'playing' && b.time < 220) {
         move(STEP)
         boss ||= b.enemies.some(e => beasts[e.id].boss)
+        let mask = 0
+        for (const e of b.enemies) mask |= 1 << e.row
+        if (mask === 31) allLanes++
         peak = Math.max(peak,b.enemies.length)
         payload = Math.max(payload,b.enemies.length+b.shots.length+b.drops.length+b.units.length+b.effects.length)
       }
@@ -272,8 +225,10 @@ for (const [i,l] of levels.entries()) {
       assert.equal(b.wave,l.waves.length)
       assert.equal(b.cursor,b.schedule.length)
       if (i === 0) assert.deepEqual(b.units.map(u => u.id),[1,1,1])
+      if (i>=10) assert.ok(allLanes*STEP >= 2)
+      if (i===24) assert.ok(peak>=10 && b.kills>=100 && allLanes*STEP>=15)
       if (i === challenge) {
-        assert.ok(b.kills >= 160 && peak >= 12)
+        assert.ok(b.kills >= 270 && peak >= 16 && allLanes*STEP>=45)
         t.diagnostic(JSON.stringify({seed,peak,payload,kills:b.kills,seconds:+b.time.toFixed(2)}))
       }
     }

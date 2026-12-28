@@ -199,7 +199,7 @@ function back(won:boolean) {
       <Panel v-if="sheet==='deck'" :title="code(index)+'　'+level.name" closable class="choose" @close="sheet=null">
         <div class="opponents">
           <div>
-            <strong>{{ level.waves.length }} 波　·　初始露水 {{ level.energy+boost*profile.rank }}</strong>
+            <strong>{{ level.waves.length }} 波 · 末波 {{ level.waves.at(-1)!.spawns.length }} 只 · 初始露水 {{ level.energy+boost*profile.rank }}</strong>
             <p>{{ level.desc }}</p>
           </div>
           <div class="row">

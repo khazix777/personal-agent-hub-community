@@ -75,7 +75,7 @@ async function player(browser, mobile) {
   await home(page)
   assert.deepEqual(seen, new Set(assets))
   assert.equal(await page.evaluate(() => localStorage.length), 0)
-  const user = { page, device, hit: target => mobile ? target.tap() : target.click() }
+  const user = { page, device, hit: (target, options) => mobile ? target.tap(options) : target.click(options) }
   await shot(user, 'home')
   return user
 }
@@ -104,14 +104,39 @@ async function saveAndPlay(user, id, changes) {
 
   stage = device + ' ' + id + ' battle'
   await hit(button(page, start))
-  if (id === 'dew') await hit(button(page, '开始守望'))
+  if (id === 'dew') {
+    await expect(page.locator('.dew .opponents')).toContainText('末波 6 只')
+    await hit(button(page, '开始守望'))
+  }
   const field = page.getByTestId(id + '-canvas')
   await expect(field).toBeVisible()
   const clock = id === 'dew' ? 'data-time' : 'data-elapsed'
   await expect.poll(async () => Number(await field.getAttribute(clock))).toBeGreaterThan(.5)
+  if (id === 'dew') {
+    stage = device + ' dew opening warning and single planting'
+    await expect(page.locator('.dew .wave')).toContainText(/来袭 [1-5]s/)
+    await expect(field).toHaveAttribute('data-enemies', '0')
+    const seed = page.getByTestId('dew-seed-1')
+    const { width, height } = await field.boundingBox()
+    const plant = row => hit(field, { position: { x: width * .248, y: height * (90 + 100 * row) / 580 } })
+    await hit(seed)
+    await expect(seed).toHaveAttribute('aria-pressed', 'true')
+    await plant(2)
+    await expect(field).toHaveAttribute('data-units', '1')
+    await expect(seed).toHaveAttribute('aria-pressed', 'false')
+    // Once off cooldown the second tile is affordable, valid and still needs a new choice.
+    await expect(seed.locator('b')).toHaveCount(0)
+    await plant(1)
+    await expect(page.locator('.dew .tip')).toContainText('请先选择种子')
+    await expect(field).toHaveAttribute('data-units', '1')
+  }
   await shot(user, id)
   stage = device + ' ' + id + ' pause'
   await hit(button(page, '暂停'))
+  if (id === 'dew') {
+    await expect(page.getByRole('dialog')).toContainText('各路未来 5 秒的来袭数，红色表示首领')
+    console.log('PASS ' + device + ' dew final wave 6, warning and single planting after cooldown')
+  }
   stage = device + ' ' + id + ' to menu'
   await hit(button(page, back))
   await expect(field).toHaveCount(0)

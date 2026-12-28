@@ -139,7 +139,7 @@ test('露庭 · 应用中心、单次种植与采集、失败重试、通关解�
   const [victory]=await Promise.all([saved(p),run(p,21000)])
   expect(victory.status()).toBe(200)
   await expect(p.getByRole('dialog')).toContainText('解锁 霜鬓菊')
-  await expect(field(p)).toHaveAttribute('data-kills','7')
+  await expect(field(p)).toHaveAttribute('data-kills','9')
   await button(p,'下一关').click()
   await expect(button(p,'霜鬓菊')).toBeVisible()
   await p.reload()
@@ -264,4 +264,62 @@ test.describe('露庭 · 触屏',()=>{
     await p.reload()
     await expect(button(p,'升级温室')).toContainText('80')
   })
+})
+
+test('露庭 · 从旧进度进入 5-5、守住多路末波、读回挑战解锁', async ({garden:p,baseURL},info)=>{
+  test.setTimeout(120000)
+  const headers=await register(p,'晚霜守望',newPassword())
+  const profile={ ...fresh(), cleared:24, stars:[...Array(24).fill(3),0,0] }
+  const setup=await p.request.put(api,{headers:{...headers,Origin:baseURL!},data:{revision:0,profile}})
+  expect(setup.status()).toBe(200)
+  await launch(p)
+  await expect(button(p,'出战准备')).toContainText('5-5')
+  await button(p,'出战准备').click()
+  await expect(p.locator('.opponents')).toContainText('末波 25 只')
+  await button(p,'开始守望').click()
+  await expect(p.locator('.tip')).toContainText('未来 5 秒')
+  await button(p,'切换速度').click()
+  // Use the real buttons, cooldowns, resources and canvas. No injected world state.
+  const order=[
+    [0,2,0],[15,2,1],[7,1,2],[7,3,2],[0,1,0],[0,3,0],[15,1,1],[0,0,0],[0,4,0],
+    [15,3,1],[15,0,1],[8,2,3],[15,4,1],[8,2,4],[13,2,5],[13,1,5],[13,3,5],[13,0,5],[13,4,5],
+  ]
+  const result=p.waitForResponse(r=>r.url().endsWith(api) && r.request().method()==='PUT',{timeout:110000})
+  let peak=0, final=false
+  for (let second=0; second<150 && !(await p.getByRole('dialog').count()); second++) {
+    await p.keyboard.press('e')
+    if (order.length) {
+      const [id,row,col]=order[0]
+      const card=p.getByTestId('dew-seed-'+id)
+      if (!await card.locator('b').count() && !await card.evaluate(e=>e.classList.contains('dim'))) {
+        if (await card.getAttribute('aria-pressed')!=='true') await card.click()
+        await cell(p,row,col)
+        // A moving enemy can occupy the target for several ticks. Keep the
+        // chosen seed in that case and retry the same tile on the next beat.
+        if ((await p.locator('.tip').innerText()).includes('变异兽占据了这里')) {
+          await expect(card).toHaveAttribute('aria-pressed','true')
+        } else {
+          await expect(card).toHaveAttribute('aria-pressed','false')
+          await expect(card.locator('b')).toBeVisible()
+          order.shift()
+        }
+      }
+    }
+    await run(p,500)
+    const alive=Number(await field(p).getAttribute('data-enemies'))
+    peak=Math.max(peak,alive)
+    if (!final && await field(p).getAttribute('data-wave')==='6' && alive>=8) {
+      await p.screenshot({path:info.outputPath('final-rush.png')})
+      final=true
+    }
+  }
+  expect(final).toBe(true)
+  await expect(p.getByRole('dialog')).toContainText('守望成功')
+  const stored=await result
+  expect(stored.status()).toBe(200)
+  expect(stored.request().postDataJSON().profile).toMatchObject({cleared:25,amber:60})
+  console.log('5-5', {peak,kills:await field(p).getAttribute('data-kills'),seconds:await field(p).getAttribute('data-time')})
+  await p.reload()
+  await button(p,'极限挑战').click()
+  await expect(button(p,'出战准备')).toBeEnabled()
 })

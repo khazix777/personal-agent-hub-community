@@ -30,7 +30,7 @@ let lastHud=-1
 function snapshot() {
   const boss = world.enemies.find(e=>beasts[e.id].boss)
   return {
-    wave:world.wave, energy:world.energy, hearts:world.hearts, kills:world.kills,
+    wave:world.wave, enemies:world.enemies.length, energy:world.energy, hearts:world.hearts, kills:world.kills,
     cd:world.cd.map(Math.ceil), drops:world.drops.length, units:world.units.length,
     time:Math.floor(world.time), next:Math.ceil(world.nextIn),
     boss:boss ? beasts[boss.id].name+' · '+Math.ceil(100*boss.hp/boss.maxHp)+'%' : '',
@@ -57,6 +57,7 @@ const hint = computed(() => {
     if (h.cd[1]) return '种子冷却中，倒计时结束后继续种下一行。'
     return '点发光的田格种下绯羽草，守住三条花径。'
   }
+  if (props.index!==0 && !h.wave && selected.value===-1) return '右侧数字是各路未来 5 秒的来袭数，红色表示首领。'
   if (h.drops) return '点击露滴或按 E 收集，每滴多得 5 点。5 秒后自动收取。'
   if (selected.value>=0) return plants[selected.value].name+' · '+plants[selected.value].desc
   return props.index===0 ? '在左边种蜜铃兰收露水，前排放岩鳞果抵挡变异兽。' : level.desc
@@ -204,6 +205,7 @@ onUnmounted(() => window.removeEventListener('keydown',key))
         </div>
         <div class="wave">
           <strong v-if="hud.boss">{{ hud.boss }}</strong>
+          <strong v-else-if="hud.wave===level.waves.length">末波·在场 {{ hud.enemies }}</strong>
           <strong v-else>{{ hud.wave?'第 '+hud.wave+' / '+level.waves.length+' 波':'来袭 '+hud.next+'s' }}</strong>
           <div><i :style="{width:(hud.wave/level.waves.length*100)+'%'}"/></div>
         </div>
@@ -231,7 +233,7 @@ onUnmounted(() => window.removeEventListener('keydown',key))
           </button>
         </div>
         <canvas ref="canvas" class="garden" tabindex="0" data-testid="dew-canvas" aria-label="花园防线"
-          :data-kills="hud.kills" :data-units="hud.units" :data-time="hud.time" :data-wave="hud.wave"
+          :data-kills="hud.kills" :data-units="hud.units" :data-time="hud.time" :data-wave="hud.wave" :data-enemies="hud.enemies"
           @pointerdown="pointer" @pointermove="move" @pointerleave="hover=undefined"
           @contextmenu.prevent="choose(-1)"/>
       </div>
@@ -245,6 +247,7 @@ onUnmounted(() => window.removeEventListener('keydown',key))
       <p v-else-if="saving && state!=='paused'" role="status">正在保存…</p>
       <template v-else>
         <template v-if="state==='paused'">
+          <p>右侧数字预告各路未来 5 秒的来袭数，红色表示首领。不含临时召唤和分裂。</p>
           <p>变异兽进入左侧温室会扣一颗心。首领闯入会直接失守。点露滴提前收集可多得 5 点。</p>
           <p>数字 1–6 选种，方向键或 WASD 移动，回车或 F 种植。Q 移除，E 采集，Esc 取消，空格暂停。</p>
           <button @click="sound=!sound"><Icon :name="sound?'sound':'mute'"/>音效{{ sound?'开':'关' }}</button>
