@@ -20,15 +20,22 @@ const applications = [
   [
     'spark',
     '霆芽荒野',
-    '带着小雷兽穿越末日荒野，连杀爆发、锻造装备，迎击四地首领。',
+    '带着小雷兽穿越末日荒野，连杀爆发、锻造装备，迎击八地首领。',
     '/apps/spark',
     '可玩',
   ],
   [
     'aero',
     '星隼航线',
-    '驾驶星隼冲破弹幕，搭配主炮、僚机与导弹，在三条航线迎战旗舰。',
+    '驾驶星隼冲破弹幕，搭配主炮、僚机与导弹，在七条航线迎战旗舰。',
     '/apps/aero',
+    '可玩',
+  ],
+  [
+    'dew',
+    '露庭守望',
+    '培育花草伙伴，收集露滴。在五座花园布置防线，迎战变异兽与五位首领。',
+    '/apps/dew',
     '可玩',
   ],
 ].map(([id, name, description, route, status]) => ({ id, name, description, route, status }))
@@ -55,12 +62,12 @@ async function key(request, name) {
 
 export async function identify(request, db, tagRequired = true, game = null) {
   const hash = await key(request, 'hub')
-  // The two single-player routes can load a snapshot with the session. Neither
+  // The single-player routes can load a snapshot with the session. Neither
   // the account nor the save key comes from a request body or query string.
   const lookup = game
     ? sql(
         db,
-        `SELECT s.uid,name,tag,expires,a.version,a.state
+        `SELECT s.uid,name,tag,expires,a.version,a.state,a.request,a.digest,a.result
          FROM sessions s JOIN users ON s.uid=users.id
          LEFT JOIN saves a ON a.uid=s.uid AND a.app=?
          WHERE s.hash=? AND expires>unixepoch()`,

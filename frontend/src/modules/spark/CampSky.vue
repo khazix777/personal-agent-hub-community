@@ -1,12 +1,28 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+
+const props = defineProps<{ region: number }>()
+const sky = computed(() => [
+  ['#43658b', '#f98c76', '#ffda96', '#ffd779'],
+  ['#1d234a', '#206d79', '#87e9b8', '#56e4c5'],
+  ['#292953', '#537ac3', '#b4eafa', '#9fd5ff'],
+  ['#501638', '#de3c4e', '#ffae65', '#ff7b35'],
+  ['#071938', '#3465b1', '#87cdf8', '#6ed6ff'],
+  ['#111740', '#39539a', '#91ffe4', '#83f7f7'],
+  ['#291350', '#9856a9', '#ffd191', '#ffbb49'],
+  ['#0a0c26', '#631849', '#fa605e', '#ff6284'],
+][props.region])
+</script>
+
 <template>
   <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <defs>
       <linearGradient id="spark-sky" x2="0" y2="1">
-        <stop stop-color="#43658b" /><stop offset=".35" stop-color="#f98c76" />
-        <stop offset=".58" stop-color="#ffda96" /><stop offset="1" stop-color="#9f5d71" />
+        <stop :stop-color="sky[0]" /><stop offset=".35" :stop-color="sky[1]" />
+        <stop offset=".58" :stop-color="sky[2]" /><stop offset="1" stop-color="#9f5d71" />
       </linearGradient>
       <linearGradient id="spark-glow" x2="0" y2="1">
-        <stop stop-color="#fffde2"/><stop offset="1" stop-color="#ffd779" />
+        <stop stop-color="#fffde2"/><stop offset="1" :stop-color="sky[3]" />
       </linearGradient>
       <g id="spark-fir">
         <path d="M-8 0L-6-38 -51-30 -21-70 -41-62 -16-108 -33-97 0-170 29-99 16-105 41-60 20-70 49-29 5-37 8 0Z"/>
@@ -17,10 +33,27 @@
       </g>
     </defs>
     <path d="M0 0H1600V900H0Z" fill="url(#spark-sky)"/>
-    <circle cx="531" cy="399" r="244" fill="#ffcd8950"/>
-    <circle cx="531" cy="399" r="195" fill="#fff9bc57"/>
+    <circle cx="531" cy="399" r="244" :fill="sky[3]" opacity=".31"/>
+    <circle cx="531" cy="399" r="195" :fill="sky[2]" opacity=".34"/>
     <circle cx="531" cy="399" r="170" fill="url(#spark-glow)"/>
-    <path fill="#ffdcad99" d="M-50 305L253 290 227 280 350 281 328 277 512 274 280 255 220 268 120 247 63 266 2 258Z M448 347L937 299 949 325 1317 312 1548 391 1152 377 848 357 862 341Z M104 408L634 371 470 371 431 358 406 362 357 351 267 360 239 374Z"/>
+    <g v-if="region === 4" transform="translate(531 399)" fill="#295290">
+      <path v-for="i in 20" :key="i" :transform="`rotate(${18 * i})`" d="M-18 -213H18L26 -178H-26Z"/>
+      <circle r="170" stroke="#295290" stroke-width="32" fill="none"/>
+    </g>
+    <g v-if="region === 5" opacity=".65">
+      <path d="M0 0Q262 278 659 113T1600 12V0H1494Q1039 -84 654 79T0 -117Z" fill="#66ffc6"/>
+      <path d="M0 118C479 398 665 -111 1098 50Q848 -31 532 167T0 118" fill="#78e8fc"/>
+    </g>
+    <g v-if="region === 6" transform="translate(531 399)" fill="#7b4176">
+      <path v-for="i in 12" :key="i" :transform="`rotate(${30 * i})`" d="M0 -177L13 -150L0 -110L-13 -150Z"/>
+      <path d="M-9 0L-69 -66L1 -16L58 -120L13 6Z"/>
+    </g>
+    <g v-if="region === 7">
+      <circle cx="531" cy="399" r="159" fill="#231232"/>
+      <path d="M61 465L526 388L1074 283L529 407Z" fill="#ff9cbe"/>
+      <path d="M645 115L880 0L716 107L761 101L620 240L695 114Z" fill="#d84c89"/>
+    </g>
+    <path :fill="sky[2]" opacity=".6" d="M-50 305L253 290 227 280 350 281 328 277 512 274 280 255 220 268 120 247 63 266 2 258Z M448 347L937 299 949 325 1317 312 1548 391 1152 377 848 357 862 341Z M104 408L634 371 470 371 431 358 406 362 357 351 267 360 239 374Z"/>
     <path fill="#ae6572" opacity=".65" d="M0 347L178 435 329 411 449 483 597 429 720 482 806 450 980 411 1271 451 1600 260 V900H0Z"/>
     <path fill="#895971" d="M0 385L86 333 150 467 291 444 415 504 551 518 605 495 681 505 879 380 1043 466 1351 396 1600 456 V900H0Z"/>
     <g fill="#70536c">

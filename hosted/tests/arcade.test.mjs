@@ -6,33 +6,8 @@ import worker from '../src/worker.mjs'
 import { identify } from '../src/auth.mjs'
 import { arcade } from '../src/arcade.mjs'
 import { migrate, origin } from './runtime.mjs'
+import { spark, aero, dew, campaigns } from './arcadeprofiles.mjs'
 
-const spark = {
-  coins: 303,
-  cleared: 2,
-  skin: 3,
-  starter: 1,
-  mode: 2,
-  strategy: 1,
-  forge: [1, 4, 0, 5, 0],
-  best: [2341, 3102, 0, 0],
-  auto: true,
-  sound: true,
-  high: false,
-}
-const aero = {
-  credits: 1741,
-  best: [9000, 200, 0],
-  frame: 1,
-  cannon: 0,
-  hull: 1,
-  gun: 2,
-  wing: 4,
-  rocket: 5,
-  hard: false,
-  sound: false,
-  high: true,
-}
 const initial = { revision: 0, profile: null }
 let runtime, db
 before(async () => {
@@ -94,15 +69,15 @@ async function call(user, path, body, extra = {}, method = body ? 'PUT' : 'GET')
   return { status: response.status, data: await response.json() }
 }
 
-test('session advertises both playable routes after the existing applications', async () => {
+test('session advertises three playable routes after the existing applications', async () => {
   const { data } = await call(await account(), 'auth/session')
-  const ids = ['poker', 'bridge', 'japanese', 'spark', 'aero']
+  const ids = ['poker', 'bridge', 'japanese', 'spark', 'aero', 'dew']
   assert.deepEqual(data.permissions, ids)
   assert.deepEqual(
     data.applications.map((a) => a.id),
     ids,
   )
-  for (const app of data.applications.slice(-2)) {
+  for (const app of data.applications.slice(-3)) {
     assert.equal(app.status, '可玩')
     assert.equal(app.route, '/apps/' + app.id)
     const response = await worker.fetch(new Request(origin + app.route), {
@@ -113,12 +88,12 @@ test('session advertises both playable routes after the existing applications', 
   }
 })
 
-test('both games require live session, matching tag, allowed methods and same-origin access', async () => {
+test('all three games require live session, matching tag, allowed methods and same-origin access', async () => {
   const a = await account(),
     b = await account()
-  for (const game of ['spark', 'aero']) {
+  for (const game of Object.keys(campaigns)) {
     const path = 'arcade/' + game
-    const save = { revision: 0, profile: game === 'spark' ? spark : aero }
+    const save = { revision: 0, profile: campaigns[game] }
     for (const body of [undefined, save]) {
       assert.equal((await call({}, path, body, { Origin: origin })).status, 401)
       assert.equal((await call(a, path, body, { 'X-Hub-Session': b.tag })).status, 401)
@@ -151,7 +126,10 @@ test('initial reads create no rows, and saves stay scoped to account and game', 
     ).run()
   }
   const legacy = () =>
-    sql("SELECT * FROM saves WHERE uid=? AND app NOT IN ('spark','aero') ORDER BY app", a.uid).all()
+    sql(
+      "SELECT * FROM saves WHERE uid=? AND app NOT IN ('spark','aero','dew') ORDER BY app",
+      a.uid,
+    ).all()
   const before = (await legacy()).results
   assert.deepEqual((await call(a, 'arcade/spark')).data, initial)
   assert.deepEqual((await call(a, 'arcade/aero')).data, initial)
@@ -162,6 +140,7 @@ test('initial reads create no rows, and saves stay scoped to account and game', 
   for (const [user, game, profile] of [
     [a, 'spark', spark],
     [a, 'aero', aero],
+    [a, 'dew', dew],
     [b, 'spark', { ...spark, coins: 10 }],
   ]) {
     assert.deepEqual((await call(user, 'arcade/' + game, { revision: 0, profile })).data, {
@@ -170,6 +149,8 @@ test('initial reads create no rows, and saves stay scoped to account and game', 
   }
   assert.deepEqual((await call(a, 'arcade/spark')).data, { revision: 1, profile: spark })
   assert.deepEqual((await call(a, 'arcade/aero')).data, { revision: 1, profile: aero })
+  assert.deepEqual((await call(a, 'arcade/dew')).data, { revision: 1, profile: dew })
+  assert.deepEqual((await call(b, 'arcade/dew')).data, initial)
   assert.equal((await call(b, 'arcade/spark')).data.profile.coins, 10)
   assert.deepEqual((await call(b, 'arcade/aero')).data, initial)
   assert.deepEqual((await legacy()).results, before)
@@ -225,6 +206,21 @@ test('invalid, transient, oversized and cross-game payloads cannot mutate progre
         { gun: 6 },
         { rocket: 1.5 },
         { wing: undefined },
+      ],
+    ],
+    [
+      'dew',
+      dew,
+      [
+        spark,
+        { amber: 1_000_000 },
+        { rank: 6 },
+        { cleared: 26 },
+        { stars: [1, 2] },
+        { stars: Array(26).fill(4) },
+        { deck: [16] },
+        { deck: [false] },
+        { deck: Array(7).fill(1) },
       ],
     ],
   ]) {
@@ -305,4 +301,219 @@ test('the shared write limit blocks arcade saves and leaves existing data intact
   const update = { revision: 1, profile: { ...aero, credits: 0 } }
   assert.equal((await call(a, 'arcade/aero', update)).status, 429)
   assert.deepEqual((await call(a, 'arcade/aero')).data, { revision: 1, profile: aero })
+})
+
+async function secondDevice(uid) {
+  const session = random()
+  const tag = random()
+  await sql(
+    'INSERT INTO sessions VALUES(?,?,?,unixepoch()+600)',
+    await digest(session),
+    uid,
+    tag,
+  ).run()
+  return {
+    uid,
+    tag,
+    headers: { Cookie: '__Host-hub=' + session, 'X-Hub-Session': tag, Origin: origin },
+  }
+}
+
+function row(uid, game) {
+  return sql('SELECT * FROM saves WHERE uid=? AND app=?', uid, game).first()
+}
+
+test('legacy and extended profiles round-trip without rewriting the old schema or losing new scores', async () => {
+  const a = await account()
+  const b = await secondDevice(a.uid)
+  for (const [game, original] of Object.entries({ spark, aero })) {
+    const path = 'arcade/' + game
+    const profile = campaigns[game]
+    const count = original.best.length
+    assert.equal((await call(a, path, { revision: 0, profile: original })).status, 200)
+    const before = await row(a.uid, game)
+    assert.equal(before.result, null)
+    assert.deepEqual((await call(b, path)).data, { revision: 1, profile: original })
+    assert.deepEqual(await row(a.uid, game), before)
+
+    assert.equal((await call(b, path, { revision: 1, profile })).status, 200)
+    const saved = await row(a.uid, game)
+    const short = { ...profile, best: profile.best.slice(0, count) }
+    const extra = { version: 1, game, best: profile.best.slice(count) }
+    if (game === 'spark') short.cleared = extra.cleared = 4
+    assert.deepEqual(JSON.parse(saved.state), short)
+    assert.deepEqual(JSON.parse(saved.result), extra)
+    assert.equal(saved.request, null)
+    assert.equal(saved.digest, null)
+    assert.deepEqual((await call(a, path)).data, { revision: 2, profile })
+    const improved = {
+      ...original,
+      best: [15000, ...original.best.slice(1)],
+      sound: !original.sound,
+    }
+    if (game === 'spark') delete improved.strategy
+    assert.equal((await call(a, path, { revision: 2, profile: improved })).status, 200)
+    assert.equal((await row(a.uid, game)).result, saved.result)
+    assert.deepEqual((await call(b, path)).data, {
+      revision: 3,
+      profile: { ...profile, sound: improved.sound, best: [15000, ...profile.best.slice(1)] },
+    })
+  }
+  assert.equal(await sql('SELECT 1 FROM receipts WHERE uid=?', a.uid).first(), null)
+})
+
+test('saved first attempts, full campaigns and gardens at either boundary round-trip exactly', async () => {
+  const a = await account()
+  for (const [game, values] of Object.entries({
+    spark: [
+      { ...campaigns.spark, cleared: 0, best: [7, 0, 0, 0, 0, 0, 0, 0] },
+      { ...campaigns.spark, cleared: 4, best: [1, 2, 3, 4, 50, 0, 0, 0] },
+      campaigns.spark,
+    ],
+    aero: [{ ...campaigns.aero, best: Array(7).fill(0) }, campaigns.aero],
+    dew: [
+      { ...dew, deck: [], cleared: 0, stars: Array(26).fill(0) },
+      {
+        amber: 999999,
+        rank: 5,
+        cleared: 25,
+        stars: Array(26).fill(3),
+        deck: [0, 1, 2, 3, 4, 15],
+        sound: true,
+      },
+    ],
+  })) {
+    for (const [revision, profile] of values.entries()) {
+      const path = 'arcade/' + game
+      assert.equal((await call(a, path, { revision, profile })).status, 200)
+      assert.deepEqual((await call(a, path)).data, { revision: revision + 1, profile })
+    }
+  }
+})
+
+test('partial expansions and out-of-range scores cannot replace an extended save', async () => {
+  const a = await account()
+  for (const [game, lengths, bad] of [
+    ['spark', [3, 5, 6, 7, 9], 10_000_000],
+    ['aero', [2, 4, 5, 6, 8], 100_000_000],
+  ]) {
+    const path = 'arcade/' + game
+    const profile = campaigns[game]
+    assert.equal((await call(a, path, { revision: 0, profile })).status, 200)
+    const original = await row(a.uid, game)
+    const invalid = lengths.map((n) => ({ ...profile, best: Array(n).fill(0) }))
+    if (game === 'spark') invalid.push({ ...profile, cleared: 9 }, { ...spark, cleared: 5 })
+    for (const score of [bad, false, -1, 2.5, '9'])
+      invalid.push({ ...profile, best: [...profile.best.slice(0, -1), score] })
+    for (const other of Object.keys(campaigns)) if (other !== game) invalid.push(campaigns[other])
+    for (const value of invalid)
+      assert.equal((await call(a, path, { revision: 1, profile: value })).status, 422)
+    assert.deepEqual(await row(a.uid, game), original)
+  }
+})
+
+test('malformed, unknown or mismatched stored campaigns are never overwritten', async () => {
+  const a = await account()
+  for (const [game, profile] of Object.entries(campaigns)) {
+    const path = 'arcade/' + game
+    assert.equal((await call(a, path, { revision: 0, profile })).status, 200)
+    const saved = await row(a.uid, game)
+    const extra = JSON.parse(saved.result)
+    const invalid = ['broken', 'null', '{}', '{"game":"future"}']
+    if (extra) {
+      for (const patch of [
+        { future: true },
+        { version: 2 },
+        { game: 'dew' },
+        { best: [1, 2, 3] },
+        { best: [0, 0, 0, false] },
+        { cleared: 5 },
+      ]) {
+        invalid.push(JSON.stringify({ ...extra, ...patch }))
+      }
+    }
+    for (const result of invalid) {
+      await sql('UPDATE saves SET result=? WHERE uid=? AND app=?', result, a.uid, game).run()
+      assert.equal((await call(a, path)).status, 409)
+      assert.equal((await call(a, path, { revision: 1, profile })).status, 409)
+      assert.deepEqual(await row(a.uid, game), { ...saved, result })
+    }
+    if (extra) {
+      // A long state in the legacy column is not a recognised storage format.
+      await sql(
+        'UPDATE saves SET result=NULL,state=? WHERE uid=? AND app=?',
+        JSON.stringify(profile),
+        a.uid,
+        game,
+      ).run()
+      assert.equal((await call(a, path)).status, 409)
+      assert.equal((await call(a, path, { revision: 1, profile })).status, 409)
+    }
+  }
+})
+
+test('two sessions racing on one account never mix a base and another device’s extension', async () => {
+  const a = await account()
+  const b = await secondDevice(a.uid)
+  const other = await account()
+  for (const [game, profile] of Object.entries(campaigns)) {
+    const path = 'arcade/' + game
+    for (const revision of [0, 1]) {
+      const choices = [0, 1].map((i) =>
+        game === 'dew'
+          ? { ...profile, amber: 20 * revision + i, rank: i }
+          : { ...profile, sound: !!i, best: profile.best.map((n) => n + 20 * revision + i) },
+      )
+      const results = await Promise.all(
+        [a, b].map((client, i) => call(client, path, { revision, profile: choices[i] })),
+      )
+      assert.deepEqual(results.map((r) => r.status).sort(), [200, 409])
+      const saved = {
+        revision: revision + 1,
+        profile: choices[results.findIndex((r) => r.status === 200)],
+      }
+      for (const client of [a, b]) assert.deepEqual((await call(client, path)).data, saved)
+      assert.deepEqual((await call(other, path)).data, initial)
+    }
+  }
+  assert.equal((await sql('SELECT COUNT(*) n FROM saves WHERE uid=?', a.uid).first()).n, 3)
+})
+
+test('a changed extension without a version bump is not overwritten by a pending save', async () => {
+  const a = await account()
+  const game = 'spark'
+  const path = 'arcade/' + game
+  const req = new Request(origin + '/api/' + path, { headers: a.headers })
+  const profile = campaigns.spark
+  assert.equal((await call(a, path, { revision: 0, profile })).status, 200)
+  const snapshot = await identify(req, db, true, game)
+  await sql("UPDATE saves SET result='broken' WHERE uid=? AND app=?", a.uid, game).run()
+  await assert.rejects(arcade(db, snapshot, game, { revision: 1, profile }), { status: 409 })
+  const stored = await row(a.uid, game)
+  assert.equal(stored.result, 'broken')
+  assert.equal(stored.state, snapshot.state)
+  assert.equal(stored.version, 1)
+})
+
+test('an interrupted D1 batch rolls back the limit, base and extension together', async () => {
+  const a = await account()
+  const path = 'arcade/spark'
+  const profile = campaigns.spark
+  assert.equal((await call(a, path, { revision: 0, profile })).status, 200)
+  const before = await row(a.uid, 'spark')
+  const attempts = async () => (await sql('SELECT * FROM attempts ORDER BY bucket').all()).results
+  const budget = await attempts()
+  await db
+    .prepare(
+      "CREATE TRIGGER stop_save BEFORE UPDATE ON saves BEGIN SELECT RAISE(ABORT,'test interruption'); END",
+    )
+    .run()
+  try {
+    const next = { ...profile, coins: 11, best: Array(8).fill(0) }
+    assert.equal((await call(a, path, { revision: 1, profile: next })).status, 503)
+    assert.deepEqual(await row(a.uid, 'spark'), before)
+    assert.deepEqual(await attempts(), budget)
+  } finally {
+    await db.prepare('DROP TRIGGER stop_save').run()
+  }
 })

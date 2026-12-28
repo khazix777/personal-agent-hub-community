@@ -44,13 +44,17 @@ const files = [
   'Catalog.vue',
   'registry.ts',
   'style.css',
-  ...['Cover.vue', 'clock.ts', 'runtime.ts', 'sound.ts'].map((f) => 'modules/arcade/' + f),
+  ...['Cover.vue', 'SaveNotice.vue', 'clock.ts', 'runtime.ts', 'sound.ts'].map((f) => 'modules/arcade/' + f),
   ...[
     'Spark.vue', 'CampSky.vue', 'StrategyPicker.vue', 'spark.css',
-    'art.ts', 'camp.ts', 'paint.ts', 'world.ts',
+    'art.ts', 'camp.ts', 'encounters.ts', 'paint.ts', 'riftFloor.ts', 'world.ts',
   ].map((f) => 'modules/spark/' + f),
   ...['Aero.vue', 'aero.css', 'flight.ts', 'hangar.ts', 'illustration.ts', 'renderer.ts']
     .map((f) => 'modules/aero/' + f),
+  ...[
+    'Cover.vue', 'Dew.vue', 'Garden.vue', 'Icon.vue', 'Panel.vue', 'Portrait.vue',
+    'battle.ts', 'catalog.ts', 'dew.css', 'landscape.ts', 'progress.ts', 'render.ts', 'sprites.ts',
+  ].map((f) => 'modules/dew/' + f),
   'modules/japanese/Fuji.vue',
   'modules/japanese/deck.ts',
   'modules/learning/DailyGoal.vue',

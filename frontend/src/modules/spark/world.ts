@@ -1,8 +1,10 @@
-import { powers, regions, type Profile } from './camp.ts'
+import { drainLimit, drainRate, packChance, packHeal, powers, regions, type Profile } from './camp.ts'
+import { bossAttack, terrain, terrainDelay, threatens, type Hazard } from './encounters.ts'
 
 export const width = 800, height = 700
 export const comboGoal = 60
 const population = 360
+const natives = ['drone', 'skate', 'scarab', 'wisp'] as const
 const manual = 3
 // Scores are indexed by power. Only the three randomly drawn cards compete.
 const preference = [
@@ -13,8 +15,9 @@ const preference = [
 export type Point = { x: number, y: number }
 export type Cue = 'shot' | 'hit' | 'loot' | 'hurt' | 'boom' | 'power'
 export type Enemy = Point & {
-  kind: 'bug' | 'bat' | 'shooter' | 'tank' | 'elite' | 'boss'
+  kind: 'bug' | 'bat' | 'shooter' | 'tank' | 'elite' | 'boss' | typeof natives[number]
   r: number, speed: number, hp: number, max: number, hit: number, ice: number
+  blink?: Point
   phase: number, delay: number, rush: number, dx: number, dy: number
 }
 type Shot = Point & {
@@ -22,8 +25,7 @@ type Shot = Point & {
   hit: Enemy[], target?: Enemy
 }
 type Drop = Point & { kind: 'xp' | 'coin' | 'chest' | 'heart', value: number, moving: boolean }
-type Fx = Point & { kind: 'spark' | 'ring' | 'arc' | 'burst' | 'surge', x2: number, y2: number, ttl: number }
-type Hazard = Point & { r: number, wait: number }
+type Fx = Point & { kind: 'spark' | 'ring' | 'arc' | 'burst' | 'surge' | 'tempest' | 'heal' | 'siphon', x2: number, y2: number, ttl: number }
 const sq = (v: number) => v * v
 const dist2 = (a: Point, b: Point) => sq(a.x - b.x) + sq(a.y - b.y)
 const clamp = (x: number, min: number, max: number) => Math.max(min, Math.min(x, max))
@@ -66,6 +68,16 @@ export class Wilds {
   drops: Drop[] = []
   fx: Fx[] = []
   warnings: Hazard[] = []
+  strikes: Hazard[] = []
+  bossPhase = 1
+  bossMove = ''
+  packs = 0
+  drained = 0
+  private drainSpent = 0
+  private drainFlash = 0
+  private drainShown = 0
+  private bossTurn = 0
+  private terrainTurn = 0
   boss?: Enemy
   message = ''
   messageTime = 0
@@ -105,7 +117,7 @@ export class Wilds {
   get nextXP() { return 7 + this.level * 6 + Math.floor(this.level ** 2 * .28) }
   get maxed() { return this.ranks.every(n => n === 5) }
   get countdown() { return Math.max(0, Math.ceil(regions[this.region].seconds - this.elapsed)) }
-  get charged() { return Boolean(this.boss && this.boss.hp < this.boss.max * .5) }
+  get charged() { return this.bossPhase > 1 }
 
   private flash(text: string) {
     this.message = text
@@ -115,9 +127,10 @@ export class Wilds {
   private effect(kind: Fx['kind'], at: Point, end: Point = at) {
     // A large chain can create dozens of deaths in one tick. Reserve visible
     // slots for area effects and the surge that triggered the chain.
-    if (kind === 'surge' && this.fx.length === 120) this.fx.pop()
+    if ((kind === 'surge' || kind === 'tempest' || kind === 'heal') && this.fx.length === 120) this.fx.pop()
     if (this.fx.length < (kind === 'spark' ? 92 : 120)) {
-      this.fx.push({ kind, x: at.x, y: at.y, x2: end.x, y2: end.y, ttl: .25 })
+      const ttl = kind === 'heal' ? .7 : kind === 'siphon' ? .45 : kind === 'tempest' ? .6 : .25
+      this.fx.push({ kind, x: at.x, y: at.y, x2: end.x, y2: end.y, ttl })
     }
   }
 
@@ -130,8 +143,23 @@ export class Wilds {
   }
 
   private damage(e: Enemy, amount: number) {
-    if (e.hp <= 0 || this.result) return
-    e.hp -= amount
+    if (amount <= 0 || e.hp <= 0 || this.result) return
+    // Only damage actually taken counts. Blocked hits, overkill, and surplus
+    // healing at full health never accumulate credit. A four-second reserve
+    // bounds mass kills without penalising slower, heavier weapons.
+    const dealt = Math.min(e.hp, amount)
+    const rank = this.ranks[6]
+    if (rank && this.hp < this.max) {
+      const recover = Math.min(this.max - this.hp, drainLimit(rank) * 4 - this.drainSpent,
+        dealt * drainRate(rank) * (e.kind === 'boss' ? .25 : 1))
+      if (recover > 0) {
+        this.hp += recover
+        this.drained += recover
+        this.drainSpent += recover
+        this.drainShown += recover
+      }
+    }
+    e.hp -= dealt
     e.hit = .1
     if (e.hp > 0) return
     this.kills++
@@ -150,7 +178,14 @@ export class Wilds {
     this.drop(e, 'xp', elite ? 9 : 2)
     if (elite || this.kills === 5 || this.kills === 18 || this.kills === 42) this.drop(e, 'chest', 1)
     if (this.kills % 20 === 0) this.drop(e, 'coin', this.mode + 1)
-    if (this.kills % [110, 180, 370][this.mode] === 0) this.drop(e, 'heart', 15)
+    if (e.kind === 'scarab') {
+      const aim = Math.atan2(this.hero.y - e.y, this.hero.x - e.x)
+      this.fan(e, aim, 2, .68, 115)
+    }
+    if (this.rand() < packChance[this.mode]) {
+      this.packs++
+      this.drop(e, 'heart', packHeal)
+    }
   }
 
   private drop(e: Enemy, kind: Drop['kind'], value: number) {
@@ -195,7 +230,11 @@ export class Wilds {
       this.cue('loot')
       if (item.kind === 'xp') this.xp += item.value
       if (item.kind === 'coin') this.coins += item.value
-      if (item.kind === 'heart') this.hp = Math.min(this.max, this.hp + item.value)
+      if (item.kind === 'heart') {
+        const heal = Math.min(this.max - this.hp, item.value)
+        this.hp += heal
+        this.effect('heal', this.hero, { x: heal, y: 0 })
+      }
       if (item.kind === 'chest') this.chest()
     }
     this.upgrades()
@@ -258,11 +297,8 @@ export class Wilds {
     this.cards = []
     this.pickDelay = .4
     this.ranks[card]++
-    if (card === 6) {
-      this.max += 20
-      this.hp = Math.min(this.max, this.hp + 65)
-    }
-    this.remember('升级 · ' + powers[card][0] + ' Lv.' + this.ranks[card])
+    const rank = this.ranks[card]
+    this.remember('升级 · ' + powers[card][0] + (card === 6 ? ' ' + (rank + 4) + '%' : ' Lv.' + rank))
   }
 
   private summon(kind: Enemy['kind'], angle = this.rand() * tau) {
@@ -271,7 +307,8 @@ export class Wilds {
     const edge = Math.min(width / 2 / Math.abs(dx), height / 2 / Math.abs(dy))
     const [r, hp, speed] = {
       bug: [14, 24, 67], bat: [12, 14, 121], tank: [20, 72, 43], shooter: [15, 35, 64],
-      elite: [25, 260, 78], boss: [44, 22500 + 4500 * this.region, 66],
+      drone: [17, 38, 92], skate: [16, 30, 93], scarab: [18, 58, 69], wisp: [16, 42, 85],
+      elite: [25, 260, 78], boss: [44, 25000 + 5600 * this.region, 66],
     }[kind]
     const progress = Math.min(1, this.elapsed / regions[this.region].seconds)
     const strength = (1 + progress * (kind === 'elite' ? 5 : 1.25)) * (1 + this.region * .12)
@@ -283,7 +320,10 @@ export class Wilds {
     }
     this.enemies.push(enemy)
     this.spawned++
-    if (kind === 'boss') this.boss = enemy
+    if (kind === 'boss') {
+      this.boss = enemy
+      enemy.delay = .65
+    }
   }
 
   private waves(dt: number) {
@@ -322,28 +362,36 @@ export class Wilds {
       this.spawnIn += 1 / rate
       if (this.enemies.length < population) {
         const roll = this.rand()
-        this.summon(roll < .035 && wave + this.region >= 3 ? 'shooter'
-          : roll < .16 && wave >= 2 ? 'tank' : roll < .36 ? 'bat' : 'bug')
+        // Each new biome replaces part of the surrounding swarm, without
+        // starving melee kills or letting ranged enemies monopolise the cap.
+        const native = natives[this.region - 4]
+        const fraction = [.038, .085, .06, .038][this.region - 4]
+        let kind: Enemy['kind'] = roll < .035 && wave + this.region >= 3 ? 'shooter'
+          : roll < .16 && wave >= 2 ? 'tank' : roll < .36 ? 'bat' : 'bug'
+        if (native && roll >= .36 && roll < .36 + fraction) kind = native
+        // Echo one more conquered biome in each successive wave of the finale.
+        if (this.region === 7 && roll >= .4 && roll < .4 + .02 * Math.min(3, wave)) {
+          kind = natives[Math.min(2, Math.floor((roll - .4) / .02))]
+        }
+        this.summon(kind)
       }
     }
     this.hazardIn -= dt
     if (this.region && this.hazardIn <= 0) {
-      this.hazardIn = [0, 4.2, 4.9, 2.2][this.region]
-      const { x, y } = this.hero
-      if (this.region === 2) {
-        for (let k = -3; k <= 3; k++) this.warnings.push({ x: x + k * 80, y, r: 48, wait: 1.5 })
-      } else {
-        this.warnings.push({ x, y, r: this.region === 1 ? 86 : 63, wait: 1.35 })
-        if (this.region === 3) this.warnings.push({ x: width - x, y: height - y, r: 72, wait: 1.65 })
-      }
+      this.hazardIn = terrainDelay[this.region]
+      this.warnings.push(...terrain(this.region, this.terrainTurn++, this.hero))
+    }
+    for (let i = this.strikes.length - 1; i >= 0; i--) {
+      if ((this.strikes[i].wait -= dt) <= 0) remove(this.strikes, i)
     }
     for (let i = this.warnings.length - 1; i >= 0; i--) {
       const w = this.warnings[i]
       w.wait -= dt
       if (w.wait <= 0) {
-        if (dist2(w, this.hero) < sq(w.r)) this.hurt(14)
+        if (threatens(w, this.hero)) this.hurt(this.boss ? 18 + 2 * this.bossPhase : 14)
         remove(this.warnings, i)
-        this.effect('burst', w, { x: w.r, y: 0 })
+        w.wait = w.duration = .25
+        this.strikes.push(w)
       }
     }
   }
@@ -360,7 +408,7 @@ export class Wilds {
       let score = -dist2(next, middle) / 20000 + (this.steer.x * dx + this.steer.y * dy) * 3
       if (outside(next, -35)) score -= 125
       for (const e of this.enemies) score -= 32000 / (sq(Math.max(0, Math.sqrt(dist2(next, e)) - e.r)) + 250)
-      for (const w of this.warnings) if (dist2(next, w) < sq(w.r + 20)) score -= 50
+      for (const w of this.warnings) if (threatens(w, next, 20)) score -= w.wait < .5 ? 95 : 42
       for (const s of this.shots) if (s.kind === 'orb') {
         score -= 20000 / (sq(next.x - s.x - s.dx * .35) + sq(next.y - s.y - s.dy * .35) + 240)
       }
@@ -378,7 +426,7 @@ export class Wilds {
   private fan(e: Enemy, angle: number, count: number, spread: number, speed: number) {
     for (let i = 0; i < count && this.shots.length < 230; i++) {
       const a = angle + (i - (count - 1) / 2) * spread
-      this.shots.push({ kind: 'orb', x: e.x, y: e.y, dx: Math.cos(a) * speed, dy: Math.sin(a) * speed, damage: 11, hit: [] })
+      this.shots.push({ kind: 'orb', x: e.x, y: e.y, dx: Math.cos(a) * speed, dy: Math.sin(a) * speed, damage: e.kind === 'boss' ? 11 + this.bossPhase * 2 : 11, hit: [] })
     }
   }
 
@@ -418,39 +466,68 @@ export class Wilds {
       e.ice -= dt
       e.delay -= dt
       e.rush -= dt
-      if ((boss || e.kind === 'shooter' || e.kind === 'elite') && e.delay <= 0) {
-        const angle = Math.atan2(y, x)
-        if (boss) {
-          const hot = this.charged
-          e.delay = hot ? 1.45 : 2.25
-          const count = [9, 5, 12, 16][this.region] + (hot ? 4 : 0)
-          this.fan(e, angle, count, this.region === 1 ? .24 : tau / count, hot ? 180 : 125)
-          if (this.region === 1 || this.region === 3) this.summon('bat')
-          if (hot || this.region === 0) {
-            // Hold a visible aim line, then rush along the original direction.
-            e.rush = .95
+      if (boss) {
+        const phase = e.hp <= e.max * .3 ? 3 : e.hp <= e.max * .65 ? 2 : 1
+        if (phase > this.bossPhase) {
+          this.bossPhase = phase
+          e.delay = 0
+          e.rush = 0
+          this.cue('boom')
+        }
+        if (e.delay <= 0) {
+          const move = bossAttack(this.region, phase, this.bossTurn++, e, this.hero)
+          this.bossMove = move.name
+          this.warnings.push(...move.warnings)
+          for (const volley of move.volleys) this.fan(e, ...volley)
+          if (move.minion) this.summon(move.minion)
+          if (move.rush) {
+            e.rush = .98
             e.dx = x / distance
             e.dy = y / distance
           }
-        } else {
-          this.fan(e, angle, e.kind === 'elite' ? 5 : 1, .32, 145)
-          e.delay = 2.6
+          e.delay = (3.05 - phase * .39) / (1 + .06 * this.mode)
+        }
+      } else if (e.delay <= 0) {
+        if (e.kind === 'shooter' || e.kind === 'elite' || e.kind === 'drone') {
+          this.fan(e, Math.atan2(y, x), e.kind === 'elite' ? 5 : e.kind === 'drone' ? 2 : 1, .32, 145)
+          e.delay = e.kind === 'drone' ? 3.5 : 2.6
+        } else if (e.kind === 'skate' && distance < 300) {
+          e.rush = 1.05
+          e.dx = x / distance
+          e.dy = y / distance
+          e.delay = 3.6
+        } else if (e.kind === 'wisp') {
+          // Mark the destination before materialising on the opposite side.
+          if (e.blink) {
+            e.x = e.blink.x
+            e.y = e.blink.y
+            e.blink = undefined
+            e.delay = 4.2
+          } else {
+            e.blink = {
+              x: clamp(this.hero.x + x / distance * 130, 30, width - 30),
+              y: clamp(this.hero.y + y / distance * 130, 30, height - 30),
+            }
+            e.delay = 1.1
+            this.warnings.push({ ...e.blink, wait: 1.1, duration: 1.1, r: 46 })
+          }
         }
       }
-      const speed = (e.ice > 0 ? .58 : 1) * e.speed
+      const speed = e.blink ? 0 : (e.ice > 0 ? .58 : 1) * e.speed
       if (e.rush > 0) {
         if (e.rush <= .45) {
           e.x = clamp(e.x + e.dx * dt * 405, e.r, width - e.r)
           e.y = clamp(e.y + e.dy * dt * 405, e.r, height - e.r)
         }
       } else {
+        const patrol = e.kind === 'drone' && distance < 195 && !outside(e, -15)
         const pace = e.kind === 'shooter' && distance < 235 && !outside(e, -20) ? 0 : speed * dt / distance
         const sway = e.kind === 'bat' ? Math.sin(e.phase + 6 * this.elapsed) * .72 : 0
-        e.x += (x - sway * y) * pace
-        e.y += (y + sway * x) * pace
+        e.x += (patrol ? -y : x - sway * y) * pace
+        e.y += (patrol ? x : y + sway * x) * pace
       }
       if (crowded && !boss && !outside(e, 0)) this.spread(e)
-      if (dist2(e, this.hero) < sq(e.r + 12)) this.hurt(boss ? 22 : 14)
+      if (dist2(e, this.hero) < sq(e.r + 12)) this.hurt(boss ? 22 + 2 * this.bossPhase : 14)
       this.cells[clamp(Math.floor(e.y / 64), 0, 10) * 13 + clamp(Math.floor(e.x / 64), 0, 12)].push(e)
     }
   }
@@ -549,6 +626,14 @@ export class Wilds {
 
   step(dt: number, input: Point, auto: boolean, pulse = false) {
     if (this.result) return
+    this.drainSpent = Math.max(0, this.drainSpent - drainLimit(this.ranks[6]) * dt)
+    this.drainFlash -= dt
+    if (this.drainShown >= 1 && this.drainFlash <= 0) {
+      const amount = Math.floor(this.drainShown)
+      this.effect('siphon', this.hero, { x: amount, y: 0 })
+      this.drainShown -= amount
+      this.drainFlash = .5
+    }
     this.pickDelay -= dt
     this.magnet -= dt
     if ((this.comboTime -= dt) <= 0) this.combo = 0
@@ -565,11 +650,13 @@ export class Wilds {
     if (pulse && this.cooldown <= 0) {
       this.invulnerable = 1.6
       this.cooldown = 9
-      this.blast(195, 95)
+      this.effect('tempest', this.hero, { x: 225, y: 0 })
+      this.blast(225, 125)
       this.shots = this.shots.filter(s => s.kind !== 'orb')
       this.cue('boom')
     }
     this.waves(dt)
+    if (this.result) return
     this.chase(dt)
     if (this.result) return
     this.fire(dt)

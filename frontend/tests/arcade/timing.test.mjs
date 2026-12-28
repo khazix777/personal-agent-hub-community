@@ -55,10 +55,10 @@ test('limit stalls, stop mid-frame and exclude suspended time on resume', () => 
   assert.equal(ticks, 16)
 })
 
-test('Spark · first chapter across 60 and 120 Hz keeps all spawns, damage and rewards', t => {
+for (const region of [0, 4]) test(`Spark · chapter ${region + 1} across 60 and 120 Hz keeps all spawns, damage and rewards`, t => {
   function replay(hz) {
     const clock = new ArcadeClock()
-    const game = new Wilds(camper(), 0, 913)
+    const game = new Wilds({ ...camper(), cleared: region }, region, 913)
     const playing = () => !game.result
     let steps = 0
     const waves = []
@@ -72,15 +72,15 @@ test('Spark · first chapter across 60 and 120 Hz keeps all spawns, damage and r
         assert.equal(game.kills + alive, game.spawned)
       }
     }
-    for (let frame = 0; playing() && frame <= 240 * hz; frame++) {
+    for (let frame = 0; playing() && frame <= 300 * hz; frame++) {
       clock.advance(1000 * frame / hz, tick, playing)
       if (playing()) assert.equal(steps, frame * 120 / hz)
     }
     assert.equal(game.result, 'won')
     assert.equal(waves.length, 4)
     assert.ok(Math.abs(game.elapsed - steps * STEP) < 1e-7)
-    const { kills, spawned, level, coins, ranks, hp, bestCombo, bursts, seed } = game
-    return { steps, waves, kills, spawned, level, coins, ranks, hp, bestCombo, bursts, seed }
+    const { kills, spawned, level, coins, ranks, hp, bestCombo, bursts, packs, drained, seed } = game
+    return { steps, waves, kills, spawned, level, coins, ranks, hp, bestCombo, bursts, packs, drained, seed }
   }
   const first = replay(60)
   assert.deepEqual(replay(120), first)
