@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import SaveNotice from '../arcade/SaveNotice.vue'
 import { useArcade, useProfile } from '../arcade/runtime'
-import { clamp, Flight, HEIGHT, limits, WIDTH, type Input } from './flight.ts'
-import { cannons, cost, frames, freshProfile, parseProfile, parts, routes, settle, unlocked, upgrade, type Part } from './hangar.ts'
+import { clamp, Flight, HEIGHT, icons, limits, MAX_RANK, systems, WIDTH, type Input, type System } from './flight.ts'
+import { cannons, cost, frames, freshProfile, parseProfile, parts, routes, settle, unlocked, upgrade, waves, type Part } from './hangar.ts'
 import { mural } from './illustration.ts'
 import { createRenderer } from './renderer.ts'
 
-const { profile, ready, notice } = useProfile('aero', freshProfile, parseProfile)
+const { profile, ready, saving, notice, check } = useProfile('aero', freshProfile, parseProfile)
 const stage = ref(0)
+const shortcuts = ['J','K','L']
+const lastStage = routes.length - 1
 const route = computed(() => routes[stage.value])
 const bay = ref<HTMLCanvasElement>()
 const field = ref<HTMLCanvasElement>()
@@ -21,12 +24,15 @@ let paint: (() => void) | undefined
 let lastHud = -1
 const hud = ref({
   x:240, y:610, kills:0, wave:1, phase:0, power:{ gun:1, wing:1, rocket:1 },
-  time:0, charge:0, score:0, credits:0,
+  time:0, charge:0, score:0, credits:0, bestCombo:0,
+  focus:undefined as System | undefined, hp:0, shield:0, elapsed:0, bossX:'',
 })
 
 function publish(g: Flight) {
   hud.value = {
     x:Math.round(g.player.x), y:Math.round(g.player.y), kills:g.kills, wave:g.wave, phase:g.phase,
+    bestCombo:g.bestCombo, focus:g.focus, hp:Math.ceil(g.hp), shield:Math.floor(g.shield),
+    elapsed:+g.time.toFixed(2), bossX:g.boss ? String(Math.round(g.boss.x)) : '',
     power:{ ...g.power }, time:Math.floor(g.time), charge:Math.ceil(g.charge), score:g.score, credits:g.credits,
   }
   lastHud = g.time
@@ -86,8 +92,14 @@ watch(bay, (canvas, old) => {
 }, { flush: 'post' })
 watch([stage, () => profile.value.frame, () => profile.value.cannon, () => profile.value.high], renderBay, { flush:'post' })
 watch(ready, flag => {
-  if (flag) stage.value = profile.value.best[1] > 0 ? 2 : profile.value.best[0] > 0 ? 1 : 0
-  else menu()
+  if (screen.value !== 'menu') {
+    if (!flag) pause()
+    return
+  }
+  if (flag) {
+    const next = profile.value.best.indexOf(0)
+    stage.value = next === -1 ? lastStage : next
+  } else menu()
 })
 
 async function start() {
@@ -113,6 +125,12 @@ function menu() {
 function pulse() {
   if (game && screen.value === 'playing' && game.pulse()) publish(game)
 }
+function prioritize(system: System) {
+  if (!game || screen.value !== 'playing') return
+  game.prioritize(system)
+  publish(game)
+  field.value?.focus({ preventScroll:true })
+}
 function toggleSound() {
   profile.value.sound = !profile.value.sound
   if (profile.value.sound) { unlock(); sfx('loot') }
@@ -126,6 +144,7 @@ function moveKeys() {
   input.dy = held('KeyS','ArrowDown') - held('KeyW','ArrowUp')
 }
 function keyboard(event: KeyboardEvent) {
+  if (!ready.value) return
   if (event.type === 'keydown' && (event.altKey || event.metaKey || event.ctrlKey)) return
   const { code } = event
   if (screen.value !== 'playing' && screen.value !== 'paused') return
@@ -135,6 +154,12 @@ function keyboard(event: KeyboardEvent) {
     return
   }
   if (screen.value !== 'playing') return
+  const choice = shortcuts.findIndex((key, i) => code === 'Key' + key || code === 'Digit' + (i + 1))
+  if (choice >= 0) {
+    event.preventDefault()
+    if (event.type === 'keydown' && !event.repeat) prioritize(systems[choice])
+    return
+  }
   if (code === 'Space' && !(event.target instanceof HTMLButtonElement)) {
     event.preventDefault()
     if (event.type === 'keydown' && !event.repeat) pulse()
@@ -178,7 +203,7 @@ onUnmounted(() => {
 
 <template>
   <section class="aero" :style="{ '--sky':route.color }" aria-label="星隼航线">
-    <p v-if="notice" role="status" class="notice">{{ notice }}</p>
+    <SaveNotice v-if="!ready && screen === 'menu'" :status="notice" @check="check" />
     <div v-if="ready && screen === 'menu'" class="bay">
       <canvas ref="bay" class="mural" aria-hidden="true" />
       <div class="shade"></div>
@@ -201,7 +226,7 @@ onUnmounted(() => {
         {{ cannons[profile.cannon] }}　/　双僚机　/　追踪导弹
       </div>
       <div v-if="!workshop" class="controls">
-        <div class="sub"><b>选择航线</b><span>最高分　{{ profile.best[stage] || '—' }}</span></div>
+        <div class="sub"><b>选择航线</b><span>{{ route.waveTime * waves }} 秒后迎战旗舰　最高分 {{ profile.best[stage] || '—' }}</span></div>
         <div class="row routes">
           <button v-for="(item,i) in routes" :key="item.name" :aria-label="item.name"
             :aria-pressed="stage === i" :disabled="!unlocked(profile,i)" @click="stage = i">
@@ -217,12 +242,12 @@ onUnmounted(() => {
             <button :aria-pressed="profile.hard" @click="profile.hard = true">突袭</button>
           </div>
         </div>
-        <p class="advice">{{ profile.hard ? '密集弹幕 · 靠近拾取 · 通关奖励翻倍' : stage < 2 ? '自动吸附补给 · 击败旗舰后解锁新航线' : '自动吸附补给 · 击败月蚀打通全航线' }}</p>
+        <p class="advice">{{ profile.hard ? '密集弹幕 · 靠近拾取 · 通关奖励翻倍' : stage < lastStage ? '自动吸附补给 · 击败旗舰解锁新航线' : '自动吸附补给 · 击败织夜者打通全航线' }}</p>
         <div class="actions">
           <button @click="workshop = true">机库整备</button>
           <button class="launch" @click="start">开始出击 <span aria-hidden="true">▶</span></button>
         </div>
-        <p class="help">拖动 / WASD / 方向键移动，自动开火<br>空格清弹补盾，Esc 暂停。保护机心黄点。</p>
+        <p class="help">拖动 / WASD / 方向键移动，黄点避弹，自动开火<br>拾取自动升级，J K L 可指定优先项，再按取消<br>空格脉冲清弹补盾，Esc 暂停</p>
       </div>
       <div v-else class="controls hangar">
         <h2>机库整备</h2>
@@ -237,7 +262,7 @@ onUnmounted(() => {
           <button v-for="(name,i) in cannons" :key="name" :aria-pressed="profile.cannon === i"
             @click="profile.cannon = i">{{ name }}</button>
         </div>
-        <p class="brief">{{ profile.cannon ? '穿透整列目标 · 拾取 P 解锁多束齐射' : '多向覆盖 · 拾取 P 增加火力与扇面' }}</p>
+        <p class="brief">{{ profile.cannon ? '穿透整列目标 · 拾取 P 解锁多束齐射' : '单线起步 · 拾取 P 展开扇面，满级七路齐射' }}</p>
         <div class="parts">
           <button v-for="part in parts" :key="part.id" :aria-label="'升级'+part.title"
             :disabled="profile.credits < cost(profile[part.id])" @click="buy(part.id)">
@@ -249,19 +274,28 @@ onUnmounted(() => {
         <button class="launch" @click="menu">返回基地</button>
       </div>
     </div>
-    <div v-else-if="ready" class="flight" :class="{ stopped:screen !== 'playing' }">
+    <div v-else-if="screen !== 'menu'" class="flight" :class="{ stopped:screen !== 'playing' }">
       <div class="play">
+        <div v-if="screen === 'playing'" class="priorities" role="group" aria-label="补给优先级">
+          <button v-for="(id,i) in systems" :key="id" :aria-label="'优先'+icons[id]" :aria-pressed="hud.focus === id"
+            :disabled="hud.power[id] >= MAX_RANK" @click="prioritize(id)">
+            <kbd>{{ shortcuts[i] }}</kbd>{{ icons[id] }}
+            <b>{{ hud.power[id] === MAX_RANK ? '满' : hud.power[id] }}</b>
+            <i :style="{ width: hud.power[id] / MAX_RANK * 100 + '%' }"></i>
+          </button>
+        </div>
         <canvas ref="field" data-testid="aero-canvas" :data-x="hud.x" :data-y="hud.y"
           :data-kills="hud.kills" :data-wave="hud.wave" :data-power="hud.power.gun"
-          :data-phase="hud.phase" :data-status="screen" aria-label="星隼航线战场" tabindex="-1"
+          :data-phase="hud.phase" :data-elapsed="hud.elapsed" :data-boss-x="hud.bossX"
+          :data-hp="hud.hp" :data-shield="hud.shield" :data-status="screen" aria-label="星隼航线战场" tabindex="-1"
           @pointerdown="beginDrag" @pointermove="moveDrag" @lostpointercapture="endDrag"
           @pointerup="endDrag" @pointercancel="endDrag" />
         <aside v-if="screen === 'playing'" class="telemetry" aria-label="作战简报">
           <small>STARFALCON　 /　 0{{ stage+1 }}</small>
           <strong>旗舰 · {{ route.boss }}</strong>
-          <p>{{ ['避开潮汐扇弹，绕过弹环。','光柱亮起后，迅速离开红色标线。','穿过星涡间隙，为密集弹幕保留脉冲。'][stage] }}</p>
+          <p>{{ route.hint }}</p>
           <div class="timeline">
-            <i v-for="n in 4" :key="n" :class="{ active:n <= hud.wave }"></i>
+            <i v-for="n in waves + 1" :key="n" :class="{ active:n <= hud.wave }"></i>
           </div>
           <b>击破 {{ hud.kills }}　 /　 {{ hud.time }} 秒</b>
           <dl>
@@ -269,13 +303,15 @@ onUnmounted(() => {
             <dt>W</dt><dd>僚机加速</dd>
             <dt>M</dt><dd>导弹增幅</dd>
             <dt>＋</dt><dd>机体修复</dd>
+            <dt>◆</dt><dd>晶片 +3</dd>
           </dl>
+          <p>每 15 连破缩短脉冲冷却 1.5 秒。清弹和连破越多，脉冲越强。</p>
         </aside>
         <div class="dashboard" v-if="screen === 'playing'">
           <div class="stats">
             <strong>0{{ stage+1 }}　{{ route.name }}</strong>
             <span>{{ fps || '—' }} FPS</span>
-            <b>主炮 {{ hud.power.gun }}　僚机 {{ hud.power.wing }}　导弹 {{ hud.power.rocket }}</b>
+            <b>{{ hud.focus ? '优先' + icons[hud.focus] + ' · 再按取消' : systems.every(id => hud.power[id] === MAX_RANK) ? '火力全满 · 补给转晶片' : '点选优先 · 默认自动升级' }}</b>
           </div>
           <button aria-label="脉冲" class="pulse" :disabled="hud.charge > 0" @click="pulse">脉冲 {{ hud.charge ? hud.charge+'s' : '⚡' }}</button>
           <button @click="pause">暂停</button>
@@ -286,15 +322,19 @@ onUnmounted(() => {
         <div class="panel" role="dialog" aria-labelledby="aero-title">
           <small>0{{ stage+1 }}　/　{{ route.name }}　/　{{ profile.hard ? '突袭' : '休闲' }}</small>
           <h2 id="aero-title">{{ screen === 'paused' ? '飞行暂停' : screen === 'victory' ? '航线打通' : '战机坠落' }}</h2>
-          <p>击破 {{ hud.kills }}　得分 {{ hud.score }}　{{ hud.time }} 秒</p>
+          <p>击破 {{ hud.kills }}　最高连破 {{ hud.bestCombo }}<br>得分 {{ hud.score }}　{{ hud.time }} 秒</p>
           <p v-if="screen === 'paused'">重新出击或返回基地将放弃本次奖励</p>
           <p v-else>获得 ◆ {{ hud.credits }} 晶片</p>
-          <p v-if="screen === 'victory'">{{ stage === 2 ? '全部航线已打通' : '已解锁 ' + routes[stage+1].name + (stage === 0 ? ' 和苍刃战机' : '') }}</p>
-          <p v-if="screen === 'lost'">避开橙红弹幕，使用脉冲清弹并补盾</p>
-          <button v-if="screen === 'paused'" class="launch" @click="resume">继续飞行</button>
-          <button v-if="screen === 'victory' && stage < 2" class="launch" @click="stage++; start()">下一航线</button>
-          <button @click="start">重新出击</button>
-          <button @click="menu">返回基地</button>
+          <SaveNotice v-if="!ready" :status="notice" @check="check" />
+          <p v-else-if="saving && screen !== 'paused'" role="status">正在保存…</p>
+          <template v-else>
+            <p v-if="screen === 'victory'">{{ stage === lastStage ? '全部航线已打通' : '已解锁 ' + routes[stage+1].name + (stage === 0 ? ' 和苍刃战机' : '') }}</p>
+            <p v-if="screen === 'lost'">{{ hud.phase ? route.hint : '保持移动，使用脉冲清弹补盾。试试优先升级僚机。' }}</p>
+            <button v-if="screen === 'paused'" class="launch" @click="resume">继续飞行</button>
+            <button v-if="screen === 'victory' && stage < lastStage" class="launch" @click="stage++; start()">下一航线</button>
+            <button @click="start">重新出击</button>
+            <button @click="menu">返回基地</button>
+          </template>
         </div>
       </div>
     </div>

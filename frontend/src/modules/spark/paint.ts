@@ -1,3 +1,4 @@
+import { riftFloor } from './riftFloor.ts'
 import { oval, shape, stamps } from './art.ts'
 import { height, width, type Enemy, type Point, type Wilds } from './world.ts'
 
@@ -9,6 +10,10 @@ function floor(region: number) {
   tile.width = width
   tile.height = height
   const c = tile.getContext('2d')!
+  if (region >= 4) {
+    riftFloor(c, region)
+    return tile
+  }
   const [light, dark, edge] = [
     ['#526177', '#313d53', '#ffce86'], ['#255957', '#182e42', '#74f4c7'],
     ['#427a96', '#253957', '#aff7ff'], ['#714154', '#2e233c', '#ff9454'],
@@ -145,7 +150,8 @@ function drops(c: Pen, w: Wilds, sprites: Sprites, high: boolean, surge: boolean
   let trails = high ? 44 : 12
   for (const item of w.drops) {
     const chest = item.kind === 'chest'
-    const r = chest ? 18 : item.kind === 'xp' ? 8 : 12
+    const pack = item.kind === 'heart'
+    const r = chest || pack ? 18 : item.kind === 'xp' ? 8 : 12
     const y = item.y + (high && !item.moving ? 3 * Math.sin(w.elapsed * 5 + item.x) : 0)
     if (item.moving && (chest || trails-- > 0)) {
       const length = surge ? 64 : 35
@@ -155,37 +161,175 @@ function drops(c: Pen, w: Wilds, sprites: Sprites, high: boolean, surge: boolean
       c.drawImage(sprites.trails[item.kind], -length, -r, length, 2 * r)
       c.restore()
     }
-    if (chest) ring(c, item, r + 3 * Math.sin(w.elapsed * 8), '#fff37eaa', 3)
+    if (chest || pack) ring(c, item, r + 3 * Math.sin(w.elapsed * 8), pack ? '#6fffb4' : '#fff37eaa', 3)
     c.drawImage(sprites[item.kind], item.x - r, y - r, r * 2, r * 2)
   }
 }
 
-function enemy(c: Pen, e: Enemy, sprites: Sprites, t: number, high: boolean, angry = false) {
+type Hazard = Wilds['warnings'][number]
+
+// Trace the exact shape used for damage. A zero-length beam is a disk.
+// Keep one contour for the safe inner edge, even as the countdown fills.
+function zone(c: Pen, h: Hazard, fraction: number) {
+  const inner = h.inner ?? 0
+  const r = inner + (h.r - inner) * fraction
+  c.beginPath()
+  if (h.x2 !== undefined && h.y2 !== undefined) {
+    const a = Math.atan2(h.y2 - h.y, h.x2 - h.x) - Math.PI / 2
+    c.arc(h.x2, h.y2, r, a, a + Math.PI)
+    c.arc(h.x, h.y, r, a + Math.PI, a + Math.PI * 2)
+  } else {
+    c.arc(h.x, h.y, r, 0, 2 * Math.PI)
+    if (inner > 0) {
+      c.moveTo(h.x + inner, h.y)
+      c.arc(h.x, h.y, inner, 0, 2 * Math.PI)
+    }
+  }
+  c.closePath()
+}
+
+function hazard(c: Pen, h: Hazard, strike: boolean) {
+  const remaining = Math.min(1, h.wait / h.duration)
+  zone(c, h, 1)
+  if (strike) {
+    c.globalAlpha = remaining
+    c.fillStyle = '#ffb25bab'
+    c.fill('evenodd')
+    c.strokeStyle = '#fffac8'
+    c.lineWidth = 7
+    c.stroke()
+    c.globalAlpha = 1
+    return
+  }
+  const urgent = h.wait < .4
+  c.fillStyle = urgent ? '#ff1c4f61' : '#ff1c4f35'
+  c.fill('evenodd')
+  c.strokeStyle = '#5d132cbb'
+  c.lineWidth = 6
+  c.stroke()
+  c.strokeStyle = urgent ? '#ffdd94' : '#ff6977'
+  c.lineWidth = 3
+  c.stroke()
+  zone(c, h, 1 - remaining)
+  c.fillStyle = '#ff21442e'
+  c.fill('evenodd')
+  c.strokeStyle = urgent ? '#fff7d3' : '#ffbf8b'
+  c.lineWidth = 2
+  c.setLineDash([8, 7])
+  c.stroke()
+  c.setLineDash([])
+}
+
+function tempest(c: Pen, f: Fx, sprites: Sprites, detailed: boolean) {
+  const left = f.ttl / .6
+  const r = f.x2 * (1 - left ** 4)
+  c.save()
+  c.globalAlpha = Math.min(1, left * 2)
+  ring(c, f, f.x2, '#99fffa', 3)
+  ring(c, f, r, '#16d2ef', 9)
+  ring(c, f, r, '#fffce3', 3)
+  c.translate(f.x, f.y)
+  c.rotate(1.8 * left)
+  c.drawImage(sprites.tempest, -r, -r, r * 2, r * 2)
+  if (detailed) {
+    for (let i = 0; i < 9; i++) {
+      c.rotate(2 * Math.PI / 9)
+      c.drawImage(sprites.glint, r - 20, -20, 40, 40)
+    }
+  }
+  c.restore()
+}
+
+function recovery(c: Pen, f: Fx, amount: number, sprites: Sprites, detailed: boolean) {
+  const pack = f.kind === 'heal'
+  const left = f.ttl / (pack ? .7 : .45)
+  const offset = (pack ? 68 : 40) + (pack ? 27 : 16) * (1 - left)
+  const y = f.y < 115 ? f.y + offset : f.y - offset
+  const x = Math.max(38, Math.min(width - 38, f.x + (pack ? -24 : 22)))
+  c.save()
+  c.globalAlpha = Math.min(1, left * 2.5)
+  if (pack) ring(c, f, 56 - 32 * left, '#70ffb7', 3)
+  if (detailed) {
+    for (let i = -1; i <= 1; i += 2) {
+      const size = pack ? 25 : 17
+      const d = pack ? 34 : 15 + 28 * left
+      c.drawImage(sprites.plus, f.x + i * d - size / 2, f.y + 39 * left - 38, size, size)
+    }
+  }
+  const text = amount ? '+' + Math.ceil(amount) : '满血'
+  c.font = pack ? '900 26px sans-serif' : '800 19px sans-serif'
+  c.textAlign = 'center'
+  c.textBaseline = 'middle'
+  c.lineWidth = 5
+  c.strokeStyle = '#103743'
+  c.fillStyle = pack ? '#8cffa6' : '#7effed'
+  c.strokeText(text, x, y)
+  c.fillText(text, x, y)
+  c.restore()
+}
+
+function aim(c: Pen, e: Enemy) {
+  const length = .45 * 405
+  c.save()
+  c.translate(e.x, e.y)
+  c.rotate(Math.atan2(e.dy, e.dx))
+  c.strokeStyle = '#dd1241ad'
+  c.lineWidth = e.kind === 'boss' ? 22 : 12
+  c.beginPath()
+  c.moveTo(0, 0)
+  c.lineTo(length, 0)
+  c.stroke()
+  c.strokeStyle = '#ffdd9e'
+  c.lineWidth = 3
+  c.beginPath()
+  for (let x = length; x > 26; x -= 37) {
+    c.moveTo(x - 8, -6)
+    c.lineTo(x, 0)
+    c.lineTo(x - 8, 6)
+  }
+  c.stroke()
+  c.restore()
+}
+
+function enemy(c: Pen, e: Enemy, sprites: Sprites, t: number, high: boolean, phase = 1) {
   const { x, y, r } = e
   const boss = e.kind === 'boss'
   const half = r * 1.45
   if (x < -half || y < -half || x > width + half || y > height + half) return
   const lift = high ? Math.sin(e.phase + t * (boss ? 5 : 10)) * (boss ? 5 : 2) : 0
   if (high) c.drawImage(sprites.shadow, x - r, y + r * .46, r * 2, r * .68)
-  if (e.rush > .45) {
-    c.strokeStyle = '#ff656bb8'
-    c.lineWidth = 10
-    c.beginPath()
-    c.moveTo(x, y)
-    c.lineTo(x + e.dx * 182, y + e.dy * 182)
-    c.stroke()
+  if (e.rush > .45) aim(c, e)
+  if (phase === 3) {
+    const heat = r * (1.83 + .08 * Math.sin(t * 10))
+    c.drawImage(sprites.fury, x - heat, y - heat + lift, heat * 2, heat * 2)
+  }
+  if (e.blink) {
+    c.globalAlpha = .46
+    c.drawImage(sprites.wisp.plain, e.blink.x - half, e.blink.y - half, half * 2, half * 2)
   }
   if (e.ice > 0) ring(c, e, r + 3, '#83f7ff', 2)
-  const sprite = sprites[angry ? 'angry' : e.kind]
+  const sprite = sprites[phase > 1 ? 'angry' : e.kind]
   const squash = e.hit > 0 && !boss ? r * e.hit * 1.5 : 0
   c.drawImage(e.hit > 0 ? sprite.hit : sprite.plain, x - half - squash, y - half + lift + squash,
     (half + squash) * 2, (half - squash) * 2)
+  if (e.blink) c.globalAlpha = 1
+  if (boss && e.hit > .04) {
+    const size = 36 + 52 * e.hit
+    const angle = Math.floor(t * 10) * 2.4
+    c.drawImage(sprites.glint, x + r * Math.cos(angle) - size / 2,
+      y + r * Math.sin(angle) - size / 2, size, size)
+  }
   if (boss || e.kind === 'elite') {
     const bar = Math.max(8, y - half)
     c.fillStyle = '#322136'
     c.fillRect(x - r - 2, bar, r * 2 + 4, 9)
     c.fillStyle = boss ? '#ff5368' : '#ffdb57'
     c.fillRect(x - r, bar + 2, r * 2 * e.hp / e.max, 5)
+    if (boss) {
+      c.fillStyle = '#fff0bb'
+      c.fillRect(x - r * .4, bar, 2, 9)
+      c.fillRect(x + r * .3, bar, 2, 9)
+    }
   }
 }
 
@@ -225,7 +369,7 @@ export function arena(canvas: HTMLCanvasElement, region: number, skin: number) {
   // never spends a pickup animation or injects an extra combat tick.
   let xp = 0, coins = 0, level = 1, bursts = 0
   let reward: string | undefined
-  let pickupAt = -1, upgradeAt = -1, surgeAt = -1
+  let pickupAt = -1, upgradeAt = -1, surgeAt = -1, hurtAt = -1, hp = 0
   return (w: Wilds, high: boolean, pointer?: Pointer) => {
     if (high !== quality) {
       quality = high
@@ -236,6 +380,8 @@ export function arena(canvas: HTMLCanvasElement, region: number, skin: number) {
       c.lineCap = c.lineJoin = 'round'
     }
     const t = w.elapsed, hero = w.hero
+    if (w.hp < hp) hurtAt = t
+    hp = w.hp
     if (w.xp > xp || w.coins > coins) pickupAt = t
     if (w.level > level || w.history[0] !== reward) upgradeAt = t
     if (w.bursts > bursts) surgeAt = t
@@ -252,6 +398,10 @@ export function arena(canvas: HTMLCanvasElement, region: number, skin: number) {
     // Spend less on decorative effects under load. Damage areas, threats and
     // the lightning jump endpoints are never budgeted away.
     let pops = detailed ? 56 : high ? 28 : 14
+    // Magnet pickups can collect several packs on one tick. Draw a single
+    // label for that burst and reserve a separate row for life drain.
+    let healing: Fx | undefined, siphon: Fx | undefined
+    let amount = 0
     for (const f of w.fx) {
       if (f.kind === 'spark') {
         if (pops-- > 0) {
@@ -259,7 +409,12 @@ export function arena(canvas: HTMLCanvasElement, region: number, skin: number) {
           c.drawImage(sprites.shards[frame], f.x - 38, f.y - 38, 76, 76)
         }
       } else if (f.kind === 'arc') chain(c, f, sprites)
-      else shock(c, f, detailed)
+      else if (f.kind === 'tempest') tempest(c, f, sprites, detailed)
+      else if (f.kind === 'siphon') siphon = f
+      else if (f.kind === 'heal') {
+        if (!healing || f.ttl > healing.ttl) healing = f
+        amount += f.x2
+      } else shock(c, f, detailed)
     }
     drops(c, w, sprites, detailed, surge < 1)
     if (pickup < 1) {
@@ -279,19 +434,24 @@ export function arena(canvas: HTMLCanvasElement, region: number, skin: number) {
       c.drawImage(sprites.chevron, hero.x - 15, y - 12, 30, 30)
       c.globalAlpha = 1
     }
-    for (const h of w.warnings) {
-      oval(c, h.x, h.y, h.r, h.r, '#ff335946')
-      ring(c, h, h.r, '#ff7272', 2)
-      ring(c, h, h.r * Math.min(1, h.wait / 1.6), '#ffba88', 3)
-    }
     for (const e of w.enemies) {
       if (e.hp > 0 && e !== w.boss) enemy(c, e, sprites, t, detailed)
     }
+    for (const h of w.strikes) hazard(c, h, true)
+    for (const h of w.warnings) hazard(c, h, false)
     shots(c, w, sprites)
-    if (w.boss && w.boss.hp > 0) enemy(c, w.boss, sprites, t, high, w.charged)
+    if (w.boss && w.boss.hp > 0) enemy(c, w.boss, sprites, t, high, w.bossPhase)
     if (w.invulnerable > 0) {
-      oval(c, hero.x, hero.y, 31, 31, '#9af8ff55')
-      ring(c, hero, 31, '#c1fff0', 3)
+      const hit = (t - hurtAt) / .2
+      const hurt = hit < 1
+      oval(c, hero.x, hero.y, 31, 31, hurt ? '#ff457677' : '#9af8ff55')
+      ring(c, hero, 31, hurt ? '#ffdb91' : '#c1fff0', 3)
+      if (hurt) {
+        c.globalAlpha = 1 - hit
+        const r = 41 + hit * 21
+        c.drawImage(sprites.shards[Math.floor(8 * hit)], hero.x - r, hero.y - r, r * 2, r * 2)
+        c.globalAlpha = 1
+      }
     }
     c.save()
     c.translate(hero.x, hero.y)
@@ -302,6 +462,8 @@ export function arena(canvas: HTMLCanvasElement, region: number, skin: number) {
     for (const s of w.shots) {
       if (s.kind === 'orb') c.drawImage(sprites.orb, s.x - 11, s.y - 11, 22, 22)
     }
+    if (healing) recovery(c, healing, amount, sprites, detailed)
+    if (siphon) recovery(c, siphon, siphon.x2, sprites, detailed)
     if (pointer?.touch) {
       const x = pointer.x - pointer.start.x, y = pointer.y - pointer.start.y
       const f = 42 / Math.max(42, Math.hypot(x, y))

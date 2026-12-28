@@ -1,0 +1,235 @@
+body:has(main > .dew) {
+  background:radial-gradient(ellipse at 64% 15%,#fffbe9,transparent 65%),linear-gradient(150deg,#e6f2d8,#ebeed6 70%,#cfebd7);
+}
+main:has(> .dew) { width:min(1110px,100% - 48px); padding:clamp(14px,2.4vh,32px) 0 32px }
+.dew {
+  --green:#255845; --dark:#193e37; --cream:#fffcef; --line:#b7c9aa; --ochre:#9b570c;
+  color:var(--dark); font:500 16px/1.5 var(--hub-type); user-select:none; color-scheme:light;
+}
+.dew :is(h1,h2,h3,p) { margin:0 }
+.dew h2 { font-size:22px }
+.dew h3 { font-size:18px }
+.dew small { font-size:13px; color:#536858; font-weight:600 }
+.dew .row, .dew .line, .dew button, .dew .actions, .dew h1, .dew .kicker, .dew .brief, .dew .tip {
+  display:flex; align-items:center; gap:10px;
+}
+.dew .line { justify-content:space-between }
+.dew button {
+  justify-content:center; background:var(--cream); min-height:43px; padding:6px 14px;
+  border-radius:14px; border:1.5px solid var(--line); font-weight:700;
+  box-shadow:0 2px 0 #abbe9e; line-height:1.25; touch-action:manipulation;
+  transition:background .14s, border-color .14s, transform .14s;
+}
+.dew button:disabled { cursor:default; filter:saturate(.35); color:#505c53 }
+.dew button:active:not(:disabled) { transform:translateY(2px); box-shadow:none }
+.dew button:focus-visible { outline:3px solid #df8310; outline-offset:2px }
+.dew svg { flex:none }
+.dew .round { border-radius:50%; width:44px; padding:0 }
+.dew .coin { color:#7c4512; gap:7px; padding:6px 10px; background:#fff6d1; border-color:#d7be7d; box-shadow:0 2px #c8ac69 }
+.dew :is(.coin,.tally,.upgrade) svg:not(.round svg) { fill:#ffc241; stroke:#a65e0e }
+.dew .coin b { border-radius:50%; width:22px; line-height:22px; background:#f3c862 }
+.dew .primary {
+  border:2px solid #795119; border-radius:16px; box-shadow:inset 0 2px #fff6b3,0 4px #865522,0 7px 10px #33210e36;
+  min-height:50px; padding:8px 24px; background:linear-gradient(#ffe177,#ffc64c); color:#4a3216; font-size:18px; font-weight:800;
+}
+.dew button.primary:disabled { background:#e7e4ce; box-shadow:0 3px #8a8564; border-color:#989171 }
+.dew .top { margin-bottom:17px }
+.dew .top h1 { letter-spacing:.02em; font-size:29px; font-weight:900 }
+.dew .top h1 svg { width:44px; height:44px; color:#e0f398; padding:7px; background:#316549; border-radius:15px 15px 15px 4px }
+.dew .journey {
+  border-radius:26px; overflow:hidden; box-shadow:0 4px 0 #224432,0 14px 24px #1f42361c;
+  border:2px solid #224432; background:var(--dark);
+}
+.dew .vista { position:relative; isolation:isolate; display:grid; align-items:center; min-height:clamp(268px,38vh,350px) }
+.dew .vista canvas { width:100%; height:100%; object-fit:cover; position:absolute; inset:0; z-index:-2 }
+.dew .vista::after {
+  content:""; position:absolute; inset:0; z-index:-1;
+  background:linear-gradient(90deg,#103b32f2,#113f35b0 25%,transparent 55%);
+}
+.dew .caption { padding:26px 5% 32px; color:var(--cream); text-shadow:0 2px 5px #132e27a6 }
+.dew .kicker { font-size:17px; font-weight:700; color:#fff09a; letter-spacing:.1em }
+.dew .caption h2 { margin:5px 0 10px; font-size:clamp(40px,4.5vw,64px); letter-spacing:.04em; line-height:1.23 }
+.dew .caption p { font-size:16px; max-width:24em; text-wrap:pretty; margin-bottom:23px; line-height:1.65 }
+.dew .caption span { opacity:.74 }
+.dew .tabs { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); padding:8px; gap:5px }
+.dew .tabs button { color:#deebda; background:transparent; border:none; box-shadow:none; border-radius:12px; padding:7px 2px }
+.dew .tabs button[aria-pressed=true] { background:#e0f1ab; color:#184337; box-shadow:inset 0 2px #faffd1 }
+.dew .tabs button:last-child:not([aria-pressed=true]) { color:#ffe29b }
+.dew .heading { margin:23px 1px 12px }
+.dew .heading span { font-size:15px; font-weight:650 }
+.dew .heading b, .dew .stars { color:#cf7c0d }
+.dew .levels { display:grid; grid-template-columns:repeat(5,1fr); gap:13px }
+.dew .levels button {
+  display:grid; grid-template-columns:1fr; gap:4px; text-align:left; padding:10px 14px 8px;
+  border:2px solid #becdae; border-radius:18px; min-width:0; box-shadow:0 3px #b8c7a5;
+}
+.dew .levels button.locked { background:#f9fae8a3; color:#415d4d }
+.dew .levels button[aria-pressed=true] { background:#fffae3; border-color:#24704e; box-shadow:0 3px #24704e }
+.dew .levels button[aria-pressed=true] b { background:var(--green); color:white }
+.dew .levels svg { width:17px; height:17px; color:#637964 }
+.dew .levels b { font-size:14px; width:44px; padding:3px; border-radius:8px; text-align:center; background:#d9e3c9 }
+.dew .portrait { width:56px; height:56px; object-fit:contain }
+.dew .brief { margin-top:20px; font-size:15px; line-height:1.5 }
+.dew .brief span { padding:3px 10px; border-radius:9px; background:#d4e4bd; font-weight:700; white-space:nowrap }
+
+.dew dialog {
+  border:2px solid var(--green); border-radius:24px; background:var(--cream); color:var(--dark);
+  width:min(740px,100% - 30px); max-width:none; padding:22px; max-height:92dvh;
+  box-shadow:0 6px #214835,0 16px 50px #16372d80; overscroll-behavior:contain;
+}
+.dew dialog::backdrop { background:#092d28a8; backdrop-filter:blur(4px) }
+.dew dialog header { margin-bottom:16px }
+.dew .panel p { margin-top:6px; font-size:15px }
+.dew .opponents { margin-bottom:18px; display:flex; gap:6px; justify-content:space-between; align-items:center; flex-wrap:wrap }
+.dew .opponents .row { flex-wrap:wrap; gap:3px }
+.dew .opponents button { box-shadow:none; border:none; padding:0; background:#eae3d3; border-radius:12px }
+.dew .opponents .portrait { width:44px; height:44px }
+.dew .switch { display:flex; gap:10px; margin-bottom:10px }
+.dew .panel button[aria-pressed=true],.dew .tools button[aria-pressed=true] {
+  background:#ddf3b9; border-color:#317250; box-shadow:0 2px #317250;
+}
+.dew .entry { display:flex; align-items:center; gap:16px; min-height:113px; background:#eaf1d9; padding:12px; border-radius:18px }
+.dew .entry .portrait { width:100px; height:100px }
+.dew .collection { margin:16px 0; display:grid; gap:8px; grid-template-columns:repeat(auto-fit,minmax(72px,1fr)) }
+.dew .collection button { flex-direction:column; padding:5px 2px 7px; font-size:14px; position:relative; gap:3px }
+.dew .collection button small { font-size:12px }
+.dew .collection button :is(svg,b) { position:absolute; top:2px; right:2px; background:var(--green); color:white; width:19px; height:19px; border-radius:50%; line-height:19px; font-size:12px }
+.dew .collection button svg { padding:3px; background:#536858 }
+.dew .hint { min-height:45px }
+.dew .confirm { position:sticky; bottom:-14px; background:var(--cream); border-top:1px dashed var(--line); padding:13px 0 3px }
+.dew dialog:is(.upgrade,.result) { width:min(430px,100% - 24px); text-align:center }
+.dew .upgrade .portrait { width:116px; height:116px }
+.dew .upgrade .primary, .dew .result>button { width:100%; margin:18px auto 5px }
+.dew .result header { justify-content:center; margin-bottom:8px }
+.dew .result h2 { font-size:28px }
+.dew .result p { text-align:left; margin:14px 0 }
+.dew .result .line:last-of-type { margin:20px 0 8px }
+.dew .result .line button { flex:1 }
+.dew .tally, .dew .discovery { display:flex; align-items:center; justify-content:center; gap:8px; margin-top:12px }
+.dew .tally { font-weight:bold; font-size:20px }
+.dew .tally .stars { font-size:31px; letter-spacing:3px; margin-right:14px }
+.dew .discovery { background:#ebf3d9; padding:12px; border-radius:17px; text-align:left }
+.dew .discovery .portrait { width:90px; height:90px }
+.dew .discovery p { margin:4px 0 }
+
+body:has(.dew .fight) { overflow:hidden }
+.dew .fight {
+  --rail:clamp(140px,14vw,174px); --space:14px;
+  position:fixed; inset:0; z-index:45; display:grid; place-items:center; overflow:auto;
+  padding:10px; background:radial-gradient(ellipse at center,#3d6854,#0d2927);
+}
+.dew .arena { width:min(1220px,100%,calc((100dvh - 153px) * 1.724 + var(--rail) + var(--space))) }
+.dew .hud { color:#fff9e5; margin-bottom:12px }
+.dew .hud strong { font-size:18px }
+.dew .hud button { background:#fff7dd; color:var(--green); width:48px; padding:0 }
+.dew .hearts { display:flex; gap:4px; margin-left:8px }
+.dew .hearts svg { fill:#ff7065; color:#ffd1a6; width:25px; height:25px }
+.dew .hearts .empty { fill:#173c33; color:#a1b9ac }
+.dew .wave { text-align:center; width:26%; line-height:1.3 }
+.dew .wave div { background:#0c2924; height:8px; border-radius:6px; margin-top:5px }
+.dew .wave i { height:100%; display:block; border-radius:inherit; background:#fbda6d; transition:width .3s }
+.dew .hud .fps { color:#c5dacb; margin-right:8px; font-variant-numeric:tabular-nums }
+.dew .play { display:grid; grid-template-columns:var(--rail) 1fr; gap:var(--space) }
+.dew .tools { display:flex; flex-direction:column; gap:7px; min-height:0; height:100%; container-type:size }
+.dew .garden { width:100%; aspect-ratio:1000/580; touch-action:none; border-radius:18px; outline:none; box-shadow:0 0 0 3px #acc88f,0 7px 0 #112b26; cursor:crosshair }
+.dew .tools button {
+  position:relative; min-height:0; flex:auto; max-height:17%; justify-content:flex-start;
+  padding:3px 7px; gap:7px; border:2px solid #e5e2bb; border-radius:13px;
+  box-shadow:0 2px 0 #101f1e; font-size:15px; font-variant-numeric:tabular-nums;
+}
+.dew .tools button:is(:first-child,:last-child) { max-height:10%; justify-content:center }
+.dew .tools button[aria-pressed=true] { border-color:#ffe672; box-shadow:0 0 0 2px #ffa333; background:#fff3bc }
+.dew .tools .energy { background:#d2f8ff; color:#105774; border-color:#7ed8e6; font-size:20px }
+.dew .energy.glow { border-color:#f7c840; box-shadow:0 0 9px #ffe780 }
+.dew .energy svg,.dew .card svg { fill:#5ed9f8; stroke:#116487 }
+.dew .tools .portrait { width:min(9cqh,57px); height:min(9cqh,57px) }
+.dew .card small { display:flex; gap:2px; align-items:center; font-size:14px; margin-top:2px; color:#145e72 }
+.dew .card svg { width:15px; height:15px }
+.dew .card b { position:absolute; inset:0; display:grid; place-items:center; border-radius:inherit; background:#11353299; color:white; font-size:20px }
+.dew .card.dim { background:#cbcec2 }
+.dew .tools kbd { color:#556851; position:absolute; right:6px; bottom:5px; font:700 12px/18px var(--hub-type); width:18px; border:1px solid #7a96837d; border-radius:5px }
+.dew .tip { color:#f1f8df; margin-top:12px; min-height:38px; font-size:15px; justify-content:center }
+.dew .tip svg { color:#d7ee8c }
+
+@media (hover:hover) {
+  .dew button:hover:not(:disabled) { border-color:#609067; filter:brightness(1.04) }
+  .dew .tabs button:not([aria-pressed=true]):hover { background:#39665b }
+}
+@media (max-width:940px) {
+  .dew .levels button { padding:9px; font-size:14px }
+  .dew .levels .row { gap:4px }
+  .dew .levels .portrait { width:40px; height:40px }
+  .dew .tabs button { font-size:14px; gap:5px }
+  .dew .tools button { font-size:14px }
+  .dew .tools kbd { display:none }
+}
+@media (max-width:750px) {
+  main:has(> .dew) { width:calc(100% - 24px) }
+  .dew .top h1 { font-size:22px; gap:6px }
+  .dew .top h1 svg { width:33px; height:33px; padding:5px; border-radius:12px 12px 12px 3px }
+  .dew .actions { gap:6px }
+  .dew .actions button { gap:4px; font-size:14px; padding:5px 9px; min-height:39px }
+  .dew .actions .round { width:39px }
+  .dew .actions svg { width:18px; height:18px }
+  .dew .vista { min-height:240px }
+  .dew .vista canvas { object-position:100% center }
+  .dew .vista::after { background:linear-gradient(90deg,#103b32ed,#113f3599 43%,transparent 83%) }
+  .dew .caption h2 { font-size:34px }
+  .dew .caption p { font-size:14px; width:58%; min-height:3em; margin-bottom:14px }
+  .dew .caption .primary { padding:6px 12px; min-height:44px; font-size:15px }
+  .dew .tabs { grid-template-columns:repeat(3,1fr); gap:3px; padding:6px }
+  .dew .tabs button { min-height:39px; font-size:13px }
+  .dew .tabs svg { width:18px }
+  .dew .levels { grid-template-columns:repeat(3,1fr); gap:9px }
+  .dew .levels .row { flex-direction:column; min-height:62px }
+  .dew .levels button { border-radius:14px; gap:2px; padding:6px 5px }
+  .dew .levels b,.dew .levels small,.dew .levels .stars { font-size:11px }
+  .dew .levels b { width:32px }
+  .dew .levels .line { gap:3px }
+  .dew .heading { margin:18px 0 8px }
+  .dew .heading h2,.dew dialog h2 { font-size:19px }
+  .dew .heading span,.dew .brief { font-size:13px }
+  .dew dialog { padding:14px; width:calc(100% - 20px) }
+  .dew .collection { grid-template-columns:repeat(4,1fr); gap:6px }
+  .dew .entry { gap:8px; padding:8px }
+  .dew .entry .portrait { width:72px; height:72px }
+  .dew .collection .portrait { width:46px; height:46px }
+  .dew .panel p,.dew .switch button { font-size:14px }
+  .dew .panel h3 { font-size:16px }
+  .dew .hud .fps, .dew .hud strong span { display:none }
+  .dew .hud strong { font-size:14px }
+  .dew .hud .row,.dew .hearts { gap:5px }
+  .dew .hud button { min-height:39px; width:39px; font-size:14px }
+  .dew .hearts { margin:0; gap:1px }
+  .dew .hearts svg { width:17px }
+  .dew .tip { font-size:13px }
+}
+@media (max-width:750px) and (orientation:portrait) {
+  .dew .fight { padding:8px }
+  .dew .arena { width:100% }
+  .dew .play { display:flex; flex-direction:column-reverse; gap:12px }
+  .dew .garden { border-radius:10px }
+  .dew .tools { display:grid; grid-template-columns:repeat(3,1fr); container-type:normal; height:auto; gap:6px }
+  .dew .tools button { min-height:55px; max-height:none; gap:2px; font-size:13px; padding:3px; justify-content:center }
+  .dew .tools button:is(:first-child,:last-child) { min-height:40px; max-height:none; grid-row:1 }
+  .dew .tools .energy { grid-column:1 / 3 }
+  .dew .tools button:last-child { grid-column:3 }
+  .dew .tools .portrait { width:41px; height:41px }
+  .dew .tip { min-height:48px; justify-content:flex-start }
+}
+@media (max-height:560px) and (orientation:landscape) {
+  .dew .fight { --rail:117px; --space:8px; padding:4px 10px }
+  .dew .arena { width:min(100%,calc((100dvh - 90px) * 1.724 + var(--rail) + var(--space))) }
+  .dew .tools { gap:4px }
+  .dew .tools button { padding:1px 5px; gap:5px; font-size:12px; border-radius:9px; line-height:1.1 }
+  .dew .tools kbd,.dew .hud .fps,.dew .tools .card small svg { display:none }
+  .dew .tools .card small { font-size:11px; margin:0 }
+  .dew .hud { margin-bottom:7px }
+  .dew .hud button { min-height:33px; width:42px }
+  .dew .hud strong { font-size:14px }
+  .dew .tip { margin-top:6px; font-size:12px; min-height:23px }
+}
+@media (max-width:385px) {
+  .dew .actions .coin b, .dew .top h1 svg { display:none }
+  .dew .tools .portrait { width:35px; height:35px }
+}

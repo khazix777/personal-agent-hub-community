@@ -22,7 +22,9 @@ try {
   console.log('Chromium', browser.version(), await page.evaluate(() => ({
     width: innerWidth, height: innerHeight, dpr: devicePixelRatio,
   })))
-  for (const game of process.argv.includes('--spark') ? ['spark'] : ['spark', 'aero']) {
+  const games = ['spark', 'aero']
+  const selected = games.filter(game => process.argv.includes('--' + game))
+  for (const game of selected.length ? selected : games) {
     const spark = game === 'spark'
     await page.getByRole('link', { name: '进入应用中心' }).click()
     await page.getByRole('link', { name: spark ? '进入荒野' : '进入机库' }).click()
@@ -59,9 +61,9 @@ async function measure(canvas, stress) {
   let enemies = 0, bullets = 0
   if (stress === 'spark') {
     const { Wilds } = await import('/src/modules/spark/world.ts')
-    const { freshProfile } = await import('/src/modules/spark/camp.ts')
+    const { freshProfile, regions } = await import('/src/modules/spark/camp.ts')
     const { arena } = await import('/src/modules/spark/paint.ts')
-    const g = world = new Wilds({ ...freshProfile(), mode: 2 }, 3, 913)
+    const g = world = new Wilds({ ...freshProfile(), mode: 2 }, regions.length - 1, 913)
     const paint = arena(canvas, g.region, 0)
     draw = () => paint(g, true)
     tick = dt => {
@@ -74,9 +76,9 @@ async function measure(canvas, stress) {
     }
   } else if (stress === 'aero') {
     const { Flight } = await import('/src/modules/aero/flight.ts')
-    const { freshProfile } = await import('/src/modules/aero/hangar.ts')
+    const { freshProfile, routes } = await import('/src/modules/aero/hangar.ts')
     const { createRenderer } = await import('/src/modules/aero/renderer.ts')
-    const g = world = new Flight({ ...freshProfile(), hard: true }, 2, 913)
+    const g = world = new Flight({ ...freshProfile(), hard: true }, routes.length - 1, 913)
     draw = createRenderer(canvas, g)
     tick = dt => {
       g.invincible = 1
@@ -85,7 +87,7 @@ async function measure(canvas, stress) {
   }
   if (stress) {
     // Match the actual last wave duration even when the campaign is rebalanced.
-    const warmup = stress === 'spark' ? world.countdown : 90
+    const warmup = stress === 'spark' ? world.countdown : world.length + 24
     for (let i = 0; i < warmup * 120; i++) tick(STEP)
     draw()
   }

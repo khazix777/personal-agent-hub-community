@@ -89,9 +89,159 @@ export function cub(skin: number, size = 480) {
   })
 }
 
+const night = '#201736'
+
+function coat(c: Pen, top: string, bottom: string) {
+  const g = c.createLinearGradient(0, -28, 0, 33)
+  g.addColorStop(0, top)
+  g.addColorStop(1, bottom)
+  return g
+}
+
+function craneCrab(c: Pen, hot: boolean) {
+  const steel = hot ? coat(c, '#ff947a', '#bd2749') : coat(c, '#83defc', '#2850bc')
+  const claw = coat(c, '#ffcd50', '#f06c20')
+  mirrored(c, () => {
+    // Hinged walking legs, oil-black hydraulic arms, striped lifting tongs.
+    shape(c, 'M12 8L37 4L47 17L41 31L35 16L22 19L33 27L27 43L20 31L7 22Z', steel, night, 3)
+    shape(c, 'M13 7L35 -5L33 -22', '', night, 9)
+    shape(c, 'M13 7L35 -5L33 -22', '', '#829ab9', 4)
+    shape(c, 'M32 -4C46 -6 55 -26 36 -43L38 -24L29 -20L19 -35Q13 -13 32 -4Z', claw, night, 2.5)
+    shape(c, 'M21 -11L29 -19L33 -21L25 -9M29 -6L42 -20L44 -17L35 -5', night, '')
+    oval(c, 34, -4, 5, 5, '#a3d9f9', night)
+    oval(c, 34, -4, 2, 2, night)
+  })
+  shape(c, 'M-29 6L-20 -16L-10 -22H10L20 -16L29 6L17 24L0 31L-17 24Z', steel, night, 3)
+  shape(c, 'M-25 -1L-12 -8L0 -5L12 -8L25 -1L15 14H-15Z', night)
+  mirrored(c, () => {
+    shape(c, 'M4 4L19 -1L14 7L5 8Z', hot ? cream : '#ff573b', '')
+    shape(c, 'M3 0L23 -7L18 -14L5 -9Z', steel, night)
+    oval(c, 19, 16, 2, 2, '#b7e1ff')
+  })
+  shape(c, 'M0 -11L-8 -20L0 -32L8 -20Z', claw, night)
+  shape(c, 'M-10 19H10M-6 23H6', '', night, 2)
+}
+
+function mirrorWhale(c: Pen, hot: boolean) {
+  const fin = coat(c, '#d7fffe', '#4e9ff8')
+  const back = hot ? coat(c, '#f697ed', '#b2388a') : coat(c, '#8feaff', '#4660cb')
+  // Broad swept wings behind a rounded head, flukes and ventral grooves.
+  mirrored(c, () => {
+    shape(c, 'M7 -2Q33 -14 45 -40L47 -16L41 -9L48 -12L39 5L42 5L27 19L12 15Z', fin, night, 2.5)
+    shape(c, 'M45 -32L20 5L41 -13L23 11L39 4L22 18L14 4Z', '#4886d7', '')
+    shape(c, 'M0 15Q2 32 25 30Q16 45 0 41L-2 19Z', back, night)
+  })
+  shape(c, 'M-30 3Q-30 -22 -2 -22Q30 -24 30 3Q29 22 4 30Q-29 26 -30 3Z', back, night, 2.5)
+  shape(c, 'M-28 9Q-1 15 28 9Q22 24 4 30Q-19 26 -28 9Z', '#d4ffff', night)
+  mirrored(c, () => {
+    shape(c, 'M8 3L24 -5Q24 9 11 8Z', night, '')
+    oval(c, 17, 4, 3, 2, hot ? '#ff7546' : gold)
+    shape(c, 'M7 -14L19 -30L19 -16L8 -7Z', fin, night, 1.5)
+    shape(c, 'M6 14L5 25M15 13L12 22', '', '#72acdd', 1.6)
+    oval(c, 26, 4, 1.5, 1.5, cream)
+  })
+  shape(c, 'M0 -4L-8 -19L0 -42L8 -19Z', fin, night)
+  shape(c, 'M0 -37V-9L6 -19Z', '#4198da', '')
+  shape(c, 'M-5 -4L0 0L5 -4L0 7Z', cream, '')
+}
+
+function clockBird(c: Pen, hot: boolean) {
+  const plumage = hot ? coat(c, '#ff9647', '#9f2165') : coat(c, '#ffdc68', '#bc681a')
+  mirrored(c, () => {
+    shape(c, 'M11 -6Q33 -16 45 -39L47 -16L39 -9L47 -11L42 2L30 7L42 7L30 19H14Z', plumage, night, 2.5)
+    shape(c, 'M19 3L40 -21L37 -12L25 1L40 -5L33 2L20 9Z', '#682458', '')
+    shape(c, 'M20 -3L35 -19L27 -3L18 3Z', cream, '')
+    shape(c, 'M3 11L24 35L13 29L9 44L1 34Z', '#9054ca', night)
+  })
+  oval(c, 0, 14, 19, 19, plumage, night)
+  oval(c, 0, 14, 15.5, 15.5, cream, '#793b4a')
+  c.save()
+  c.translate(0, 14)
+  c.fillStyle = '#592f5b'
+  for (let i = 0; i < 12; i++) {
+    c.rotate(Math.PI / 6)
+    c.fillRect(-1, -14, 2, 3)
+  }
+  c.restore()
+  shape(c, 'M-10 9L0 14L8 5', '', night, 2.7)
+  oval(c, 0, 14, 2.8, 2.8, '#f6534f')
+  shape(c, 'M0 -26L23 -36L16 -22Q24 -4 0 3Q-24 -4 -16 -22L-23 -36Z', '#573571', night, 2.5)
+  mirrored(c, () => {
+    oval(c, 9, -12, 7, 7, cream, night)
+    oval(c, 7, -12, 4, 5, hot ? '#ed345b' : night)
+    shape(c, 'M0 -20L20 -27L12 -17L2 -13Z', plumage, night, 1.8)
+  })
+  shape(c, 'M0 -17L-7 -33L0 -46L7 -33Z', plumage, night)
+  shape(c, 'M0 -12L6 -6L0 4L-6 -6Z', gold, night)
+}
+
+function devourer(c: Pen, hot: boolean) {
+  const skin = coat(c, hot ? '#ff4188' : '#ac54fa', '#40104f')
+  const iris = coat(c, '#ff2e70', '#ffb130')
+  mirrored(c, () => {
+    shape(c, 'M14 10C53 1 22 -23 41 -34Q48 -36 46 -23C37 -44 64 11 23 19Q48 15 46 38Q32 22 18 29L10 13Z', skin, night, 2.5)
+    shape(c, 'M3 9C40 29 8 38 29 43C-2 50 24 30 0 25Z', skin, night, 2.5)
+    shape(c, 'M23 11Q47 5 40 -16M22 23Q35 22 41 28M10 23L18 33', '', '#ef73da', 2)
+    shape(c, 'M4 -13L15 -37L19 -23L33 -34L25 -5Z', skin, night)
+    oval(c, 37, 8, 2.6, 2.6, '#f5a8dd')
+    oval(c, 31, 13, 1.9, 1.9, '#f5a8dd')
+  })
+  shape(c, 'M0 -34Q30 -27 30 -5L22 12L0 29L-22 12L-30 -5Q-30 -27 0 -34Z', skin, night, 2.5)
+  shape(c, 'M-29 -4Q0 -34 29 -4Q0 35 -29 -4Z', '#ffdbdc', night, 3.5)
+  oval(c, 0, -2, 14.5, 16, iris, night)
+  shape(c, 'M0 -17L7 -2L0 13L-7 -2Z', hot ? cream : night, '')
+  oval(c, -6, -8, 4, 3, '#fff')
+  shape(c, 'M0 -21L-7 -33L0 -47L7 -33Z M0 34L-6 25L0 19L6 25Z', iris, night)
+}
+
+function drone(c: Pen) {
+  mirrored(c, () => {
+    shape(c, 'M12 -6L32 -18L44 -13L31 14L15 10Z', '#68c8ff', night, 4)
+    shape(c, 'M34 -11V-24M17 -24H44', '', '#edfaff', 5)
+    shape(c, 'M26 9L30 27L36 9Z', '#ff8b43', '')
+  })
+  shape(c, 'M-25 -6L-15 -21H15L25 -6L18 19L0 27L-18 19Z', '#ffb949', night, 4)
+  oval(c, 0, 0, 16, 15, night)
+  oval(c, 0, 0, 9, 9, '#ff5745')
+  oval(c, -4, -4, 4, 4, '#fff')
+}
+
+function skate(c: Pen) {
+  shape(c, 'M0 8Q26 20 3 43L7 23L-8 15Z', '#75fcea', night, 3)
+  shape(c, 'M0 -25Q28 3 46 -18Q41 16 0 23Q-41 16 -46 -18Q-28 3 0 -25Z', '#84f2ff', night, 4)
+  mirrored(c, () => {
+    shape(c, 'M4 1L20 -2L13 9H6Z', night, '')
+    shape(c, 'M11 15L38 -6L29 10Z', '#5560c8', '')
+  })
+  shape(c, 'M0 -20L6 -11L0 -4L-6 -11Z', '#fff', '')
+}
+
+function scarab(c: Pen) {
+  mirrored(c, () => {
+    shape(c, 'M13 1L30 -18L33 -32M12 4L36 1M15 10L33 22L31 33', '', night, 6)
+    shape(c, 'M0 -19L15 -36L8 -14Q40 -9 25 20L2 32Z', '#f6a745', night, 4)
+    shape(c, 'M8 13L23 2L19 15L7 24Z', '#633280', '')
+  })
+  oval(c, 0, -14, 16, 12, night)
+  shape(c, 'M-10 -17H10L0 -8Z', gold, '')
+  shape(c, 'M0 -3L8 8L0 20L-8 8Z', '#76ffdf', night, 3)
+}
+
+function wisp(c: Pen) {
+  shape(c, 'M2 -43Q4 -16 29 -22L24 -9L39 -12Q36 23 8 22L-1 37L-7 23Q-42 20 -36 -15L-19 -8L-24 -29L-9 -18Z', '#d168f6', night, 4)
+  shape(c, 'M-28 -2Q0 -28 28 -2Q0 34 -28 -2Z', cream, night, 4)
+  oval(c, 0, 0, 12, 12, '#ff3471')
+  shape(c, 'M0 -11L6 0L0 11L-6 0Z', night, '')
+}
+
 function monster(kind: Enemy['kind'], region: number, angry = false) {
   return stamp(kind === 'boss' ? 320 : 96, c => {
     const boss = kind === 'boss'
+    if (kind === 'drone') return drone(c)
+    if (kind === 'skate') return skate(c)
+    if (kind === 'scarab') return scarab(c)
+    if (kind === 'wisp') return wisp(c)
+    if (boss && region >= 4) return [craneCrab, mirrorWhale, clockBird, devourer][region - 4](c, angry)
     const shell = ['#e66c45', '#c365db', '#5bcefd', '#ff554c'][region]
     const main = boss ? (angry ? '#ff3968' : shell)
       : { bug: '#eb8175', bat: '#bc8dff', shooter: '#ffcd60', tank: '#9daac5', elite: '#ff623c' }[kind]
@@ -144,7 +294,10 @@ function loot(kind: 'coin' | 'heart' | 'chest' | 'xp') {
       oval(c, 0, 0, 26, 26, gold, '#cc6211')
       shape(c, 'M-6 -18 H6 V18 H-6Z', '#cf8022', '')
     } else if (kind === 'heart') {
-      shape(c, 'M0 34 C-82 -18 -17 -49 0 -21 C21 -49 78 -18 0 34Z', '#ff4169', cream, 5)
+      shape(c, 'M-16 -24V-40H16V-24', '', cream, 7)
+      shape(c, 'M-41 28V-20Q-41 -29 -32 -29H32Q41 -29 41 -20V28Q41 36 32 36H-32Q-41 36 -41 28Z', '#ed3561', cream, 5)
+      shape(c, 'M-36 9L0 17L36 9V30H-36Z', '#b71b50', '')
+      shape(c, 'M-22 4H22M0 -18V26', '', '#fff', 15)
     } else if (kind === 'xp') {
       shape(c, 'M0 -42 L29 0 L0 42 L-29 0Z', '#00c9dd', cream, 4)
       shape(c, 'M0 -39 V16 L-26 0Z', '#75fff5', '')
@@ -162,7 +315,7 @@ function actor(kind: Enemy['kind'], region: number, angry = false) {
   const hit = stamp(plain.width, c => {
     c.drawImage(plain, -50, -50, 100, 100)
     c.globalCompositeOperation = 'source-atop'
-    c.fillStyle = kind === 'boss' ? '#fff1b86b' : '#ffffddad'
+    c.fillStyle = kind === 'boss' ? '#fff1b852' : '#ffffddad'
     c.fillRect(-50, -50, 100, 100)
   })
   return { plain, hit }
@@ -242,10 +395,49 @@ function lightning() {
   }, 48)
 }
 
+function thunderwheel() {
+  return stamp(576, c => {
+    // Negative space at the hub keeps the player's location visible.
+    const glow = c.createRadialGradient(0, 0, 5, 0, 0, 49)
+    glow.addColorStop(0, '#29fdff00')
+    glow.addColorStop(.68, '#29fdff11')
+    glow.addColorStop(1, '#29fdff88')
+    oval(c, 0, 0, 49, 49, glow)
+    for (let i = 0; i < 12; i++) {
+      c.rotate(Math.PI / 6)
+      const fork = i % 2 ? 'M24 3L32 0L29 4L45 -1' : 'M7 3L24 -2L20 3L36 0L33 4L48 0'
+      shape(c, fork, '', i % 2 ? '#b56bff' : '#31eaff', 2.7)
+      shape(c, fork, '', '#f1ffff', .9)
+      shape(c, 'M41 -11L46 -5L42 -6L47 0L42 7L43 2L38 4L43 -2Z', gold, '#fff6bb', .45)
+    }
+  })
+}
+
+function healingMark() {
+  return stamp(48, c => {
+    aura(c, '#00fa8f')
+    shape(c, 'M-30 0H30M0 -30V30', '', '#00cb80', 24)
+    shape(c, 'M-30 0H30M0 -30V30', '', '#f1ffcd', 13)
+  })
+}
+
+function fury() {
+  return stamp(240, c => {
+    aura(c, '#ff4577')
+    for (let i = 0; i < 9; i++) {
+      c.rotate(2 * Math.PI / 9)
+      shape(c, 'M-21 -21L-11 -38L-9 -32L0 -49L4 -32L13 -38L16 -18Z', '#d32759', '#ffa061', 1.2)
+      shape(c, 'M-17 -20L-10 -33L-9 -28L0 -42L4 -28L9 -31L13 -19Z', '#ffd570', '')
+    }
+  })
+}
+
 export function stamps(region: number, skin: number) {
   return {
-    hero: cub(skin, 160),
+    hero: cub(skin, 160), tempest: thunderwheel(), plus: healingMark(), fury: fury(),
     bug: actor('bug', region), bat: actor('bat', region), tank: actor('tank', region),
+    drone: actor('drone', region), skate: actor('skate', region),
+    scarab: actor('scarab', region), wisp: actor('wisp', region),
     shooter: actor('shooter', region), elite: actor('elite', region),
     boss: actor('boss', region), angry: actor('boss', region, true),
     coin: loot('coin'), heart: loot('heart'), chest: loot('chest'), xp: loot('xp'),

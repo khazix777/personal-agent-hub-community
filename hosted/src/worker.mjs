@@ -56,7 +56,7 @@ async function handle(request, env) {
   const post = request.method === 'POST'
   const put = request.method === 'PUT'
   const writing = post || put
-  const game = /^\/api\/arcade\/(spark|aero)$/.exec(pathname)?.[1]
+  const game = /^\/api\/arcade\/(spark|aero|dew)$/.exec(pathname)?.[1]
   check(
     origin === env.ORIGIN && (protocol === 'https:' || origin === 'http://localhost:8793'),
     403,
@@ -65,7 +65,7 @@ async function handle(request, env) {
   check(request.method === 'GET' || (game ? put : post), 405, '请求方法无效')
   if (!pathname.startsWith('/api/')) {
     const page =
-      /^\/(apps(\/(japanese|bridge|spark|aero|poker(\/friends|\/rooms(\/(pine|lake|hill))?)?))?|settings\/ai)?$/.test(
+      /^\/(apps(\/(japanese|bridge|spark|aero|dew|poker(\/friends|\/rooms(\/(pine|lake|hill))?)?))?|settings\/ai)?$/.test(
         pathname,
       )
     check(!post && (page || /^\/assets\/[\w.-]+\.(css|js)$/.test(pathname)), 404, '无此页面')

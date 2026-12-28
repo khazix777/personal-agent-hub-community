@@ -1,9 +1,34 @@
 export const regions = [
-  { name: '落日高架', boss: '锈甲领主', seconds: 168, danger: '避开冲撞与放射弹，追逐金色宝箱。' },
-  { name: '夜光菌林', boss: '孢子女王', seconds: 198, danger: '毒菌绽放前离开红圈，优先清理射手。' },
-  { name: '永冻电站', boss: '霜角巨灵', seconds: 228, danger: '横向冰裂即将爆发，留一条退路。' },
-  { name: '赤砂熔井', boss: '熔心魔龙', seconds: 258, danger: '连环落火会追踪脚印，保持移动。' },
+  { name: '落日高架', boss: '锈甲领主', seconds: 168,
+    story: '小雷兽霆芽捡到一台收音机。断断续续的歌声，来自高架另一端。',
+    danger: '侧身闪过锈甲冲锋，抢回接收器。' },
+  { name: '夜光菌林', boss: '孢子女王', seconds: 198,
+    story: '“我是灯塔的阿离。”她让霆芽循着荧光，找一株能为电池续命的菌伞。',
+    danger: '穿过孢子花阵，带走发光菌伞。' },
+  { name: '永冻电站', boss: '霜角巨灵', seconds: 228,
+    story: '天线又响了。冰下还有一条电缆连着灯塔，只是电闸被冻住了。',
+    danger: '横跨冰裂前离开预警带，重启电闸。' },
+  { name: '赤砂熔井', boss: '熔心魔龙', seconds: 258,
+    story: '“我们还差一艘船！”霆芽在熔井里嗅到了造船用的火种。',
+    danger: '避开成对的落火，取回熔心火种。' },
+  { name: '齿轮船坞', boss: '双钳督造者', seconds: 216,
+    story: '半艘小船卡在滑道上。工厂的守卫一遍遍执行最后一道封港令。',
+    danger: '脱离双钳的夹击线，解开船坞闸锁。' },
+  { name: '极昼冰海', boss: '冰镜鲸', seconds: 228,
+    story: '船下的影子比整座岛还大。鲸背的镜片正把灯塔的光折向海底。',
+    danger: '穿过环形声浪，校准冰镜航标。' },
+  { name: '星砂钟塔', boss: '逆时金翎', seconds: 243,
+    story: '钟楼困在灾变前的最后一秒。阿离终于听见了霆芽的回答。',
+    danger: '记住转动的指针，敲响停摆的钟。' },
+  { name: '裂隙天穹', boss: '噬星之眼', seconds: 258,
+    story: '灯塔就在裂隙背后。阿离数到三，和霆芽从两边同时点亮天空。',
+    danger: '冲出裂隙交叉线，送最后一道闪电回家。' },
 ]
+
+export const packChance = [.008, .004, .0015]
+export const packHeal = 18
+export const drainRate = (rank: number) => rank ? (4 + rank) / 100 : 0
+export const drainLimit = (rank: number) => rank ? 1.25 + .35 * rank : 0
 
 export const powers = [
   ['电矢', '锁定单体，射速快，优先瞄准首领'],
@@ -12,7 +37,7 @@ export const powers = [
   ['震环', '震退并伤害周围的全部敌人'],
   ['过载', '所有武器伤害增加 20%'],
   ['充能', '所有武器冷却缩短，射击更频繁'],
-  ['再生', '提高生命上限 20，并回复 65 生命'],
+  ['吸血', '有效伤害吸血 5% 起，每级 +1%，首领按 1/4 计'],
   ['引力', '掉落物吸取范围增加 40'],
 ]
 export const gear = ['电矢', '霜矛', '连雷', '震环', '护甲']
@@ -28,14 +53,14 @@ export const strategyTips = [
   '自动选卡，兼顾火力与生存',
   '自动选卡，优先震环与连雷',
   '自动选卡，优先电矢与增伤',
-  '按 1 / 2 / 3 或点选，不限时，战斗继续',
+  '按 J / K / L 或 1 / 2 / 3，也可点选',
 ]
 export const maxForge = 5
 
 export function freshProfile() {
   return {
     coins: 40, cleared: 0, skin: 0, starter: 0, forge: [0, 0, 0, 0, 0],
-    best: [0, 0, 0, 0], auto: true, mode: 0, strategy: 0, sound: true, high: true,
+    best: regions.map(() => 0), auto: true, mode: 0, strategy: 0, sound: true, high: true,
   }
 }
 export type Profile = ReturnType<typeof freshProfile>

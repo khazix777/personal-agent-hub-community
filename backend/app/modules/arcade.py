@@ -1,12 +1,12 @@
-"""Versioned local saves for the two arcade campaigns."""
+"""Versioned local saves for the three arcade campaigns."""
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field
 
 from ..db import transaction
 
-Game = Literal["spark", "aero"]
+Game = Literal["spark", "aero", "dew"]
 SparkScore = Annotated[int, Field(ge=0, le=9_999_999)]
 AeroScore = Annotated[int, Field(ge=0, le=99_999_999)]
 Part = Annotated[int, Field(ge=1, le=5)]
@@ -45,14 +45,94 @@ class Aero(Settings):
     hard: bool
 
 
+class SparkCampaign(Spark):
+    cleared: int = Field(ge=0, le=8)
+    best: list[SparkScore] = Field(min_length=8, max_length=8)
+
+
+class AeroCampaign(Aero):
+    best: list[AeroScore] = Field(min_length=7, max_length=7)
+
+
+class Dew(Record):
+    amber: int = Field(ge=0, le=999_999)
+    rank: int = Field(ge=0, le=5)
+    cleared: int = Field(ge=0, le=25)
+    stars: list[Annotated[int, Field(ge=0, le=3)]] = Field(min_length=26, max_length=26)
+    deck: list[Annotated[int, Field(ge=0, le=15)]] = Field(max_length=6)
+    sound: bool
+
+
 class Save(Record):
     revision: int = Field(ge=0, le=2**53 - 1)
-    profile: Spark | Aero
+    profile: Spark | Aero | SparkCampaign | AeroCampaign | Dew
+
+
+# Keep the existing local format, including the optional preference in Spark.
+# A legacy server can update the short row without deleting the extension.
+class ExtraChapters(Record):
+    cleared: int = Field(ge=0, le=4)
+    best: list[SparkScore] = Field(min_length=4, max_length=4)
+
+
+class ExtraRoutes(Record):
+    best: list[AeroScore] = Field(min_length=4, max_length=4)
+
+
+EXTENSIONS = {
+    "spark": ("spark.rift", ExtraChapters, 4),
+    "aero": ("aero.routes", ExtraRoutes, 3),
+}
+UPSERT = """INSERT INTO arcade_profile (game, revision, profile) VALUES (?, ?, ?)
+            ON CONFLICT(game) DO UPDATE SET revision=excluded.revision, profile=excluded.profile"""
+
+
+def restore(db, game, revision, base):
+    if not isinstance(revision, int) or not 0 <= revision < 2**53:
+        raise ValueError
+    data = base.model_dump(exclude_unset=True) if base else None
+    if game in EXTENSIONS:
+        key, model, count = EXTENSIONS[game]
+        row = db.execute("SELECT revision, profile FROM arcade_profile WHERE game=?", (key,)).fetchone()
+        if row:
+            if not data or not isinstance(row[0], int) or not 0 < row[0] <= revision:
+                raise ValueError
+            extension = model.model_validate_json(row[1])
+            data["best"].extend(extension.best)
+            if game == "spark" and extension.cleared:
+                data["cleared"] = count + extension.cleared
+    return data
+
+
+def persist(db, game, revision, previous, profile):
+    data = profile.model_dump(exclude_unset=True)
+    if game == "spark" and previous and "strategy" in previous:
+        data.setdefault("strategy", previous["strategy"])
+    if game in EXTENSIONS:
+        key, model, count = EXTENSIONS[game]
+        if len(data["best"]) > count:
+            extra = {"best": data["best"][count:]}
+            data["best"] = data["best"][:count]
+            if game == "spark":
+                extra["cleared"] = max(0, data["cleared"] - count)
+                data["cleared"] = min(count, data["cleared"])
+            db.execute(UPSERT, (key, revision, model(**extra).model_dump_json()))
+        elif previous and len(previous["best"]) > count:
+            data["best"] = [max(a, b) for a, b in zip(data["best"], previous["best"])]
+            if game == "spark":
+                # The four-chapter client maps an unfamiliar unlock count
+                # to zero and then silently resets the two unlocked outfits.
+                if previous["cleared"] > count and previous["skin"] > 1 and data["cleared"] < count and not data["skin"]:
+                    data["skin"] = previous["skin"]
+                data["cleared"] = max(data["cleared"], min(count, previous["cleared"]))
+    db.execute(UPSERT, (game, revision, SCHEMAS[game](**data).model_dump_json(exclude_unset=True)))
+
+
+SCHEMAS = {"spark": Spark, "aero": Aero, "dew": Dew}
 
 
 def arcade_router(game_path, lock):
     router = APIRouter(prefix="/api/arcade")
-    schema = {"spark": Spark, "aero": Aero}
 
     def access(request: Request, game: Game, save: Save | None = None):
         with lock, transaction(game_path(request.state.user)) as db:
@@ -63,21 +143,15 @@ def arcade_router(game_path, lock):
             revision = row[0] if row else 0
             # Never replace an unreadable save with a blank one.
             try:
-                profile = schema[game].model_validate_json(row[1]) if row else None
-            except ValidationError:
+                profile = SCHEMAS[game].model_validate_json(row[1]) if row else None
+                profile = restore(db, game, revision, profile)
+            except ValueError:
                 raise HTTPException(409, "存档格式不兼容，原数据已保留。") from None
             if save is None:
-                return {"revision": revision, "profile": profile.model_dump(exclude_unset=True) if profile else None}
+                return {"revision": revision, "profile": profile}
             if save.revision != revision:
                 raise HTTPException(409, "另一页面已更新存档，请刷新后继续。")
-            # A tab that omits optional settings should not reset an existing preference.
-            incoming = save.profile
-            if (isinstance(profile, Spark) and isinstance(incoming, Spark)
-                    and "strategy" in profile.model_fields_set and "strategy" not in incoming.model_fields_set):
-                incoming = incoming.model_copy(update={"strategy": profile.strategy})
-            db.execute("""INSERT INTO arcade_profile (game, revision, profile) VALUES (?, ?, ?)
-                          ON CONFLICT(game) DO UPDATE SET revision=excluded.revision, profile=excluded.profile""",
-                       (game, revision + 1, incoming.model_dump_json(exclude_unset=True)))
+            persist(db, game, revision + 1, profile, save.profile)
             return {"revision": revision + 1}
 
     @router.get("/{game}")
@@ -86,7 +160,7 @@ def arcade_router(game_path, lock):
 
     @router.put("/{game}")
     def store(game: Game, request: Request, save: Save):
-        if not isinstance(save.profile, schema[game]):
+        if not isinstance(save.profile, SCHEMAS[game]):
             raise HTTPException(422, "存档与游戏不匹配。")
         return access(request, game, save)
 

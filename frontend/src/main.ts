@@ -11,6 +11,7 @@ const Bridge = defineAsyncComponent(() => import('./modules/bridge/Bridge.vue'))
 const Japanese = defineAsyncComponent(() => import('./modules/japanese/Japanese.vue'))
 const Spark = defineAsyncComponent(() => import('./modules/spark/Spark.vue'))
 const Aero = defineAsyncComponent(() => import('./modules/aero/Aero.vue'))
+const Dew = defineAsyncComponent(() => import('./modules/dew/Dew.vue'))
 const router = createRouter({
   history: createWebHistory(),
   routes: [
@@ -19,6 +20,7 @@ const router = createRouter({
     { path: '/apps', component: Catalog, meta: { shared: true } },
     { path: '/apps/spark', component: { render: () => h(Spark) }, meta: { permission: 'spark' } },
     { path: '/apps/aero', component: { render: () => h(Aero) }, meta: { permission: 'aero' } },
+    { path: '/apps/dew', component: { render: () => h(Dew) }, meta: { permission: 'dew' } },
     { path: '/apps/japanese', component: { render: () => h(Japanese) }, meta: { permission: 'japanese' } },
     { path: '/apps/bridge', component: { render: () => h(Bridge) }, meta: { permission: 'bridge' } },
     { path: '/apps/poker/rooms', component: () => import('./modules/poker/Rooms.vue'), meta: { permission: 'poker' } },

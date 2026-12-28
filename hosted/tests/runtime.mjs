@@ -9,10 +9,10 @@ export const { chromium } = req('playwright')
 export const { expect } = req('@playwright/test')
 export const origin = 'http://localhost:8793'
 export const makeDir = () => mkdtempSync(resolve('.cache/test-'))
-export function stage() {
+export function stage(outdir = '.cache/staged') {
   execFileSync(
     process.execPath,
-    ['node_modules/wrangler/bin/wrangler.js', 'deploy', '--dry-run', '--outdir', '.cache/staged'],
+    ['node_modules/wrangler/bin/wrangler.js', 'deploy', '--dry-run', '--outdir', outdir],
     {
       env: {
         ...process.env,
@@ -56,7 +56,8 @@ export async function start(dir, fresh = true, options = {}) {
   const mf = new Miniflare(
     convertV4MiniflareOptions({
       host: '127.0.0.1',
-      port: 8793,
+      port: options.tlsPort ?? options.port ?? 8793,
+      https: Boolean(options.tlsPort),
       cf: options.outbound ? { country: options.country ?? null } : false,
       verbose: false,
       outboundService: options.outbound ?? (() => new Response(null, { status: 403 })),
@@ -71,7 +72,7 @@ export async function start(dir, fresh = true, options = {}) {
         {
           type: 'ESModule',
           path: 'worker.mjs',
-          contents: readFileSync('.cache/staged/worker.js', 'utf8'),
+          contents: readFileSync(options.bundle ?? '.cache/staged/worker.js', 'utf8'),
         },
       ],
       assets: {
@@ -81,7 +82,9 @@ export async function start(dir, fresh = true, options = {}) {
         routerConfig: { has_user_worker: true },
         assetConfig: { html_handling: 'none' },
       },
-      bindings: cfg.vars,
+      bindings: options.tlsPort
+        ? { ...cfg.vars, ORIGIN: 'https://localhost:' + options.tlsPort }
+        : cfg.vars,
       d1Databases: ['DB'],
       resourcePersistencePath: dir,
       logRequests: false,
@@ -98,7 +101,7 @@ export async function start(dir, fresh = true, options = {}) {
         await migrate(db,'0004_chat')
       }
     }
-    return { db, stop: () => mf.dispose() }
+    return { db, stop: () => mf.dispose(), dispatchFetch: (...args) => mf.dispatchFetch(...args) }
   } catch (e) {
     await mf.dispose()
     throw e
