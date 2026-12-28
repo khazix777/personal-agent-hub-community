@@ -76,10 +76,48 @@ export function renderer(canvas:HTMLCanvasElement, b:Battle) {
       frame.width = frame.height = Math.round(100*ratio)
       const pen = frame.getContext('2d')!
       pen.scale(ratio,ratio)
+      // Bake the ordinary shadow into each frame. Slowed, attacking and
+      // boss units still use their full moving sprite and live shadow.
+      oval(pen,50,50+85*.41,85*.38,10,'#1d263a47')
       sprite(pen,'beast',e.id,50,50,85,(phase+.5)*Math.PI/64)
       walk.set(key,frame)
     }
     c.drawImage(frame, x-50,y-50,100,100)
+  }
+
+  // A single next-row arrow hides simultaneous flanks. Count all scheduled
+  // arrivals in the next five seconds, reusing the same five slots each frame.
+  const incoming = new Uint8Array(5)
+  function warnings() {
+    if (b.nextRow < 0 || b.nextIn > 5) return
+    incoming.fill(0)
+    let bossRow = -1
+    for (let i=b.cursor; i<b.schedule.length; i++) {
+      const spawn = b.schedule[i]
+      if (spawn.at > b.time + 5) break
+      incoming[spawn.row]++
+      if (beasts[spawn.id].boss) bossRow = spawn.row
+    }
+    const x = X(8.52) + Math.sin(b.time*7)*3
+    c.font = 'bold 32px system-ui, sans-serif'
+    for (const row of level.rows) {
+      if (!incoming[row]) continue
+      const y = Y(row+.5)
+      c.fillStyle = bossRow === row ? '#a02b30' : '#2a253ce6'
+      c.strokeStyle = bossRow === row ? '#ff927c' : '#ffde69'
+      c.lineWidth = 4
+      c.beginPath()
+      c.moveTo(x-37,y)
+      c.lineTo(x-17,y-24)
+      c.lineTo(x+25,y-24)
+      c.lineTo(x+25,y+24)
+      c.lineTo(x-17,y+24)
+      c.closePath()
+      c.fill()
+      c.stroke()
+      c.fillStyle = '#fffbe2'
+      c.fillText(String(incoming[row]),x+3,y+1,39)
+    }
   }
 
   function tile(cell:Cell, color:string) {
@@ -117,18 +155,7 @@ export function renderer(canvas:HTMLCanvasElement, b:Battle) {
         oval(c,i*23+Math.sin(b.time+i)*19, snow ? y : 580-y,2,2,snow ? '#ffffffbf' : '#fff39ede')
       }
     }
-    if (b.nextRow !== -1 && b.nextIn <= 5) {
-      const x = X(8.44)+Math.sin(b.time*7)*5
-      const y = Y(b.nextRow+.5)
-      oval(c,x,y,25,25,'#441f32aa')
-      c.strokeStyle = '#ffde69'
-      c.lineWidth = 7
-      c.beginPath()
-      c.moveTo(x+8,y-13)
-      c.lineTo(x-6,y)
-      c.lineTo(x+8,y+13)
-      c.stroke()
-    }
+    warnings()
     if (guide) {
       c.globalAlpha = .8+Math.sin(b.time*5)*.2
       tile(guide,'#fff8b4')
@@ -159,11 +186,15 @@ export function renderer(canvas:HTMLCanvasElement, b:Battle) {
     }
     for (const e of b.enemies) {
       const boss=beasts[e.id].boss
-      const x=X(e.x), y=Y(e.y) - (boss ? 10 : 0)
+      // Keep overlapping packs readable without moving their collision centers.
+      // Speed is fixed per creature, so the offset stays stable through slows.
+      const offset = boss ? -10 : (e.speed/beasts[e.id].speed - 1)*245
+      const x=X(e.x), y=Y(e.y)+offset
       const size = boss ? 120 : 85
-      oval(c,x,y+size*.41,size*.38,10,e.slow>0 ? '#b2edffdd' : '#1d263a47')
+      const cached = b.enemies.length>18 && !boss && !e.action && !e.slow
+      if (!cached) oval(c,x,y+size*.41,size*.38,10,e.slow>0 ? '#b2edffdd' : '#1d263a47')
       c.globalAlpha = e.hidden ? .39 : e.flash>0 ? .68 : 1
-      if (b.enemies.length>30 && !boss && !e.action) crowd(e,x,y)
+      if (cached) crowd(e,x,y)
       else sprite(c,'beast',e.id,x,y,size,b.time,e.action*5)
       c.globalAlpha = 1
       if (boss || e.hp<e.maxHp || e.armor>0) {

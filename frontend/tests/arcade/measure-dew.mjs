@@ -111,6 +111,7 @@ async function measure(canvas, density) {
   if (!canvas.isConnected || (!density && !Number(canvas.dataset.kills))) throw new Error('No combat')
   return {
     frames: intervals.length, fps: +(1000 * intervals.length / (now - start)).toFixed(2),
+    p50ms: +intervals[Math.floor(intervals.length * .5)].toFixed(2),
     p95ms: +intervals[Math.floor(intervals.length * .95)].toFixed(2),
     ...(density ? { density, enemies, shots, units, wave: world.wave } : { kills: +canvas.dataset.kills })
   }

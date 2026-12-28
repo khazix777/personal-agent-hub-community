@@ -137,6 +137,33 @@ async function otherApps(page) {
   await catalog(page)
 }
 
+async function firstWave({ page, mobile }, saved) {
+  stage = 'dew first wave ' + (mobile ? 'touch' : 'mouse')
+  const hit = (target, options) => mobile ? target.tap(options) : target.click(options)
+  await page.bringToFront()
+  await hit(button(page, '出战准备'))
+  await expect(page.locator('.dew .opponents')).toContainText('3 波 · 末波 6 只')
+  await hit(button(page, '开始守望'))
+  const field = page.getByTestId('dew-canvas')
+  const seed = page.getByTestId('dew-seed-1')
+  await expect(field).toBeInViewport()
+  await expect(page.locator('.dew .wave strong')).toHaveText(/来袭 [1-5]s/)
+  await shot(page, mobile ? 'phone-dew-warning' : 'dew-warning')
+  await hit(seed)
+  await expect(seed).toHaveAttribute('aria-pressed', 'true')
+  const { width, height } = await field.boundingBox()
+  await hit(field, { position: { x: width * .248, y: height * .5 } })
+  await expect(field).toHaveAttribute('data-units', '1')
+  await expect(seed).toHaveAttribute('aria-pressed', 'false')
+  await hit(button(page, '暂停'))
+  await expect(page.getByRole('dialog')).toContainText('右侧数字预告各路未来 5 秒的来袭数')
+  await hit(button(page, '返回花园'))
+  await expect(field).toHaveCount(0)
+  const after = await responseTo(page, 'GET', '/api/arcade/dew', () => page.reload())
+  assert.deepEqual(after, saved)
+  await expect(button(page, '出战准备')).toContainText('1-1')
+}
+
 async function settings(user, id, changes) {
   stage = id + ' save and refresh'
   const { page } = user
@@ -155,6 +182,7 @@ async function settings(user, id, changes) {
   assert.equal(saved.profile.sound, changes === 2)
   await expect(sound).toHaveAttribute('aria-pressed', String(saved.profile.sound))
   if (changes === 1 || id === 'dew') await shot(page, user.mobile ? 'phone-' + id : id)
+  if (id === 'dew') await firstWave(user, saved)
   await catalog(page)
   return saved
 }
