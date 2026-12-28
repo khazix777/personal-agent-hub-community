@@ -1,0 +1,94 @@
+:root {
+  --hub-type: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --navy: #1a3143;
+  font: 16px/1.5 var(--hub-type);
+  color: var(--navy);
+}
+* { box-sizing: border-box }
+body, h1, h2, p { margin: 0 }
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: radial-gradient(#dfcfaa 0.8px, transparent 1px) 0 0 / 18px 18px, #fff7df;
+}
+main, .guest-nav { margin-inline: auto }
+button { color: inherit; font: inherit; cursor: pointer }
+a { color: inherit; text-decoration: none }
+:focus-visible { outline: 3px solid #006bc0; outline-offset: 5px }
+body:has(.aero) { background: #d9eff8 }
+.guest-nav { width: min(1200px, 100% - 40px); padding-top: 14px }
+.guest-nav:has(+ main > .dew) { width: min(1110px, 100% - 48px) }
+.guest-nav a {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 5px 14px;
+  background: #fffdf4; border: 2px solid; border-radius: 12px; font-size: 14px; font-weight: 700;
+}
+.guest-nav span { font-size: 20px }
+.hall {
+  display: flex; flex-direction: column; justify-content: center; gap: clamp(24px, 5vh, 56px);
+  min-height: 100vh; min-height: 100dvh; padding: 48px 0; width: min(1120px, 92%);
+}
+.mast { display: flex; align-items: center; gap: 14px }
+.pad { width: clamp(82px, 9vw, 110px) }
+.imprint { font: 900 13px/1.5 system-ui, sans-serif; letter-spacing: .22em; color: #ac391a }
+.mast h1 { font-size: clamp(36px, 4.7vw, 58px); line-height: 1.22; letter-spacing: .02em; text-shadow: 2px 3px #ffc856 }
+.guest-mode {
+  display: flex; align-items: center; gap: 9px; margin-left: auto;
+  background: #fffdf4; border: 2px solid; border-radius: 24px; padding: 7px 15px;
+  font-size: 14px; font-weight: 700;
+}
+.guest-mode::before {
+  content: ""; width: 10px; height: 10px; background: #6fe1b9; border: 2px solid; border-radius: 50%;
+}
+.shelf { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(16px, 2vw, 28px) }
+.ticket {
+  display: flex; flex-direction: column; border: 3px solid var(--navy); border-radius: 22px; overflow: hidden;
+  background: #fffdf5; box-shadow: 4px 6px var(--navy); transition: transform .18s ease, box-shadow .18s ease;
+  touch-action: manipulation;
+}
+.ticket[data-app="spark"] { --tint: #ffa37f }
+.ticket[data-app="aero"] { --tint: #8dd9ff }
+.ticket[data-app="dew"] { --tint: #b6e880 }
+.ticket .guest-art { display: block; width: 100%; aspect-ratio: 340 / 165; border-bottom: 3px solid var(--navy) }
+.details { flex: 1; padding: clamp(16px, 1.7vw, 24px) }
+.genre { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 14px }
+.genre span { font-size: 13px; background: var(--tint); padding: 1px 9px; border-radius: 6px }
+.details h2 { font-size: clamp(26px, 2.6vw, 34px); margin: 6px 0; letter-spacing: .03em }
+.details p { font-size: 15px; color: #43566a }
+.guest-play {
+  display: flex; gap: 12px; align-items: center; justify-content: center; background: var(--tint);
+  border-top: 2px dashed var(--navy); padding: 15px; font-size: 17px; font-weight: 800;
+}
+.hall footer { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 14px; color: #465660 }
+.hall footer svg { flex: none }
+.hall footer p { text-wrap: balance }
+.hall footer span { display: inline-block }
+@media (hover:hover) {
+  .ticket:hover { transform: translateY(-6px); box-shadow: 4px 12px var(--navy) }
+  .guest-nav a:hover { background: #ffdf82 }
+}
+.ticket:active { transform: translate(3px, 4px); box-shadow: 1px 2px var(--navy) }
+@media (prefers-reduced-motion:reduce) { .ticket { transition: none } }
+@media (max-width: 800px) {
+  .hall { width: min(520px, 100% - 36px); padding: 30px 0; gap: 28px }
+  .mast { gap: 7px }
+  .mast h1 { font-size: clamp(23px, 7vw, 36px) }
+  .imprint { font-size: 10px }
+  .pad { width: clamp(48px, 15vw, 78px) }
+  .guest-mode { padding: 5px 9px; font-size: 12px; gap: 5px }
+  .guest-mode::before { width: 7px; height: 7px }
+  .shelf { grid-template-columns: 1fr; gap: 18px }
+  .ticket {
+    display: grid; grid-template-columns: 47% 1fr; border-radius: 16px;
+    border-width: 2px; box-shadow: 3px 4px var(--navy);
+  }
+  .ticket .guest-art { grid-row: span 2; height: 100%; border: none; border-right: 2px solid var(--navy); aspect-ratio: auto }
+  .details { padding: 13px 8px 11px 15px }
+  .details h2 { margin: 6px 0 0; font-size: clamp(21px, 5vw, 28px) }
+  .genre { gap: 6px; font-size: 12px }
+  .genre span { font-size: 11px; padding: 1px 5px }
+  .details p { display: none }
+  .guest-play { gap: 6px; font-size: 14px; padding: 8px }
+  .guest-play svg { width: 16px }
+  .hall footer { align-items: start; font-size: 12px }
+  .hall footer svg { width: 16px }
+}
