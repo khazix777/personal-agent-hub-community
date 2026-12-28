@@ -5,6 +5,7 @@
     "install": "node scripts/install.cjs",
     "start": ".\\scripts\\start.cmd",
     "start:lan": "node lan/start.cjs",
+    "start:guest": "node guest/start.mjs",
     "start:offline": ".\\scripts\\start.cmd --no-pull"
   }
 }
