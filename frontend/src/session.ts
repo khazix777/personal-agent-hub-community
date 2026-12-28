@@ -107,7 +107,7 @@ export function useApi() {
     const response = await fetch(path, { ...options, headers, cache: 'no-store' })
     if (session.value?.sessionTag !== tag) throw new Error('请重新登录。')
     if (response.status === 401 && !busy.value) setSession(undefined, '登录已失效，请重新登录。')
-    if (response.status === 403 && /^\/api\/(poker|bridge|japanese)\//.test(path)) denied.value = true
+    if (response.status === 403 && /^\/api\/(poker|bridge|japanese|arcade)\//.test(path)) denied.value = true
     return response
   }
 }

@@ -17,6 +17,20 @@ const applications = [
   ],
   ['bridge', '合约桥牌', '选择座位，与电脑搭档完成叫牌、打牌和逐墩复盘。', '/apps/bridge', '可玩'],
   ['japanese', '日语学习馆', '练习日常和技术日语，翻卡、测验和复习错题。', '/apps/japanese', '可学习'],
+  [
+    'spark',
+    '霆芽荒野',
+    '带着小雷兽穿越末日荒野，连杀爆发、锻造装备，迎击四地首领。',
+    '/apps/spark',
+    '可玩',
+  ],
+  [
+    'aero',
+    '星隼航线',
+    '驾驶星隼冲破弹幕，搭配主炮、僚机与导弹，在三条航线迎战旗舰。',
+    '/apps/aero',
+    '可玩',
+  ],
 ].map(([id, name, description, route, status]) => ({ id, name, description, route, status }))
 const profile = (username, sessionTag, expiresAt) => ({
   expiresAt,
@@ -39,13 +53,26 @@ async function key(request, name) {
   return digest(raw)
 }
 
-export async function identify(request, db, tagRequired = true) {
+export async function identify(request, db, tagRequired = true, game = null) {
   const hash = await key(request, 'hub')
-  const row = await sql(
-    db,
-    'SELECT uid,name,tag,expires FROM sessions JOIN users ON uid=users.id WHERE hash=? AND expires>unixepoch()',
-    hash,
-  ).first()
+  // The two single-player routes can load a snapshot with the session. Neither
+  // the account nor the save key comes from a request body or query string.
+  const lookup = game
+    ? sql(
+        db,
+        `SELECT s.uid,name,tag,expires,a.version,a.state
+         FROM sessions s JOIN users ON s.uid=users.id
+         LEFT JOIN saves a ON a.uid=s.uid AND a.app=?
+         WHERE s.hash=? AND expires>unixepoch()`,
+        game,
+        hash,
+      )
+    : sql(
+        db,
+        'SELECT uid,name,tag,expires FROM sessions JOIN users ON uid=users.id WHERE hash=? AND expires>unixepoch()',
+        hash,
+      )
+  const row = await lookup.first()
   check(row, 401, unauthorized)
   if (tagRequired) check(row.tag === request.headers.get('X-Hub-Session'), 401, unauthorized)
   return { ...row, hash }

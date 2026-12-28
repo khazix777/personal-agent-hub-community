@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ArcadeCover from './modules/arcade/Cover.vue'
 defineProps<{ app: string }>()
 </script>
 <template>
@@ -7,7 +8,8 @@ defineProps<{ app: string }>()
       <path v-for="line in 8" :key="line" :d="`M0 ${line*22}h340`"/>
       <path v-for="line in 15" :key="line" :d="`M${line*22} 0v165`"/>
     </g>
-    <g v-if="app==='poker'" stroke="currentColor">
+    <ArcadeCover v-if="app === 'spark' || app === 'aero'" :app="app" />
+    <g v-else-if="app==='poker'" stroke="currentColor">
       <g transform="rotate(-16 170 140)">
         <rect x="109" y="36" width="82" height="113" rx="9" fill="#153b66" stroke-width="1.4"/>
         <rect x="115" y="42" width="70" height="101" rx="6" opacity=".6"/>
