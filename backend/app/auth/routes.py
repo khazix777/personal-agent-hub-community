@@ -18,6 +18,8 @@ BRIDGE = {("GET", "/api/bridge/state"), ("POST", "/api/bridge/bid"), ("POST", "/
           ("POST", "/api/bridge/ai"), ("POST", "/api/bridge/next")}
 JAPANESE = {("GET", "/api/japanese/state"), ("POST", "/api/japanese/favorite"),
             ("POST", "/api/japanese/study"), ("POST", "/api/japanese/quiz")}
+ARCADE = {(method, "/api/arcade/" + game): game
+          for game in ("spark", "aero") for method in ("GET", "PUT")}
 
 
 class Credentials(BaseModel):
@@ -89,6 +91,19 @@ def install_auth(app: FastAPI, accounts: Accounts, ui_port: int, poker_routes: s
         if route in JAPANESE:
             if not user.can("japanese") or headers.getlist("x-hub-session") != [tag]:
                 return error(403, "无权访问")
+            return
+        if route in ARCADE:
+            if not user.can(ARCADE[route]) or headers.getlist("x-hub-session") != [tag]:
+                return error(403, "无权访问")
+            if request.query_params:
+                return error(422, "不接受额外参数")
+            if method == "PUT":
+                length = headers.get("content-length", "")
+                if (not length.isdecimal() or len(length) > 5 or int(length) > 4096
+                        or "transfer-encoding" in headers):
+                    return error(413, "请求大小无效")
+                if headers.get("content-type", "").split(";")[0].strip() != "application/json":
+                    return error(415, "请使用 JSON 请求")
             return
         if path.startswith("/api/bridge/") and headers.getlist("x-hub-session") != [tag]:
             return error(403, "无权访问")

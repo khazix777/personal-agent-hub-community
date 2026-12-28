@@ -2,6 +2,7 @@ import { check, Fault } from './common.mjs'
 import { identify, auth, limit } from './auth.mjs'
 import { social } from './social.mjs'
 import { games } from './games.mjs'
+import { arcade } from './arcade.mjs'
 import { ask } from './ai.mjs'
 import { personal } from './personal.mjs'
 import { eligibility } from './eligibility.mjs'
@@ -53,15 +54,18 @@ async function read(request, max) {
 async function handle(request, env) {
   const { pathname, origin, search, protocol } = new URL(request.url)
   const post = request.method === 'POST'
+  const put = request.method === 'PUT'
+  const writing = post || put
+  const game = /^\/api\/arcade\/(spark|aero)$/.exec(pathname)?.[1]
   check(
     origin === env.ORIGIN && (protocol === 'https:' || origin === 'http://localhost:8793'),
     403,
     '仅允许指定站点',
   )
-  check(post || request.method === 'GET', 405, '请求方法无效')
+  check(request.method === 'GET' || (game ? put : post), 405, '请求方法无效')
   if (!pathname.startsWith('/api/')) {
     const page =
-      /^\/(apps(\/(japanese|bridge|poker(\/friends|\/rooms(\/(pine|lake|hill))?)?))?|settings\/ai)?$/.test(
+      /^\/(apps(\/(japanese|bridge|spark|aero|poker(\/friends|\/rooms(\/(pine|lake|hill))?)?))?|settings\/ai)?$/.test(
         pathname,
       )
     check(!post && (page || /^\/assets\/[\w.-]+\.(css|js)$/.test(pathname)), 404, '无此页面')
@@ -70,8 +74,8 @@ async function handle(request, env) {
     return new Response(asset.body, { headers: asset.headers })
   }
   const site = request.headers.get('Sec-Fetch-Site')
-  check(!site || site === 'same-origin' || (!post && site === 'none'), 403, '仅允许同源访问')
-  if (post || request.headers.has('Origin'))
+  check(!site || site === 'same-origin' || (!writing && site === 'none'), 403, '仅允许同源访问')
+  if (writing || request.headers.has('Origin'))
     check(request.headers.get('Origin') === origin, 403, '仅允许同源访问')
   const path = pathname.slice(5)
   if (path === 'health' && !post && !search) {
@@ -99,8 +103,14 @@ async function handle(request, env) {
     check(input.provider === provider, 422, '供应商与请求不符。')
     return personal(request, env.DB, user, input)
   }
-  const body = post ? await read(request, path === 'auth/finish' ? 16384 : 2048) : null
+  const body = writing ? await read(request, path === 'auth/finish' ? 16384 : 2048) : null
   if (path.startsWith('auth/') && !search) return auth(request, env, path.slice(5), body)
+  if (game) {
+    check(!search, 404, '无此接口')
+    check(site === 'same-origin' || request.headers.get('Origin') === origin, 403, '仅允许同源访问')
+    const user = await identify(request, env.DB, true, game)
+    return arcade(env.DB, user, game, body)
+  }
   const user = await identify(request, env.DB)
   // Chat sends consume this same write budget inside their atomic D1 batch.
   const sending = !search && path === 'chat' && body?.action === 'send'

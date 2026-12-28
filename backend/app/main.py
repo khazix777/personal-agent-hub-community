@@ -16,6 +16,7 @@ from .updates.routes import update_router
 from .db import DEFAULT_DATABASE
 from .modules.ai.plan import Connections
 from .modules.ai.plan_routes import plan_router
+from .modules.arcade import arcade_router
 from .modules.bridge.routes import bridge_router
 from .modules.japanese.routes import japanese_router
 from .modules.poker.routes import poker_router
@@ -99,6 +100,7 @@ def create_app(database: Path = DEFAULT_DATABASE, *, updater: Checkout | None = 
     app.include_router(poker_router(get_rooms))
     app.include_router(bridge_router(accounts.game_path, game_lock))
     app.include_router(japanese_router(accounts.game_path, game_lock))
+    app.include_router(arcade_router(accounts.game_path, game_lock))
     if updater is not None:
         app.include_router(update_router(updater, accounts.game_paths, game_lock, ui_port))
     return app
