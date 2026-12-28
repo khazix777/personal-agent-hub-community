@@ -123,6 +123,35 @@ test('fresh mapping failure uses only the fixed interpreter, creates once, verif
   assert.match(result.last, /已就绪/)
 })
 
+// The direct error can appear on the first managed download. The terminal
+// may wrap it visually, or the actual stream may break just after the path.
+function directError(create, separator = ' ') {
+  const stdout = diagnostic(create).split('[stdout]')[1]
+  return 'error: Querying Python at \x60' + (create ? managed : python) + '\x60' + separator
+    + 'returned an invalid response: trailing characters at line 2 column 1\r\n\r\n         [stdout]' + stdout
+}
+
+test('direct Windows query failure matches both the screenshot and its exact continuation', () => {
+  for (const separator of [' ', '\r\n  ']) {
+    const failCreate = (separator === ' ' ? '' : ' Downloaded cpython-3.12.14-windows-x86_64-none\r\n\r\n') + directError(true, separator)
+    assert.deepEqual(install({ fresh: true, failCreate }).calls,
+      ['version', 'create', 'venv', 'fresh-check', 'repair', 'check', 'ci'])
+    assert.deepEqual(install({ failure: directError(false, separator) }).calls,
+      ['check', 'version', 'sync', 'repair', 'check', 'ci'])
+  }
+})
+
+test('direct diagnostic rejects other breaks, extra errors and mismatched metadata', () => {
+  const good = directError(true)
+  for (const failCreate of [directError(true, '\r\nunrelated\r\n'), good.replace('invalid response', 'invalid\nresponse'),
+    good.replace('error:', 'cause:'), 'error: unexpected\n' + good, good + 'another error',
+    good.replace(managed, python), good.replace('success', 'failed'), good.replace('{"result"', '{'),
+    good.replaceAll('3.12.14"', '3.12.13"'), good.replace('AMD64', 'ARM64'), good.replace(warning, 'other')]) {
+    assert.deepEqual(install({ fresh: true, failCreate }).calls, ['version', 'create'])
+  }
+  assert.deepEqual(install({ fresh: true, failCreate: good, status: 1 }).calls, ['version', 'create'])
+})
+
 test('existing venv mapping failure uses only the venv, then independently verifies', () => {
   assert.deepEqual(install({ failure: diagnostic(false) }).calls, ['check', 'version', 'sync', 'repair', 'check', 'ci'])
 })

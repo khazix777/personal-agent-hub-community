@@ -56,15 +56,22 @@ function requireUv() {
 // diagnostics. Creation and sync must identify different interpreters.
 function mappingVersion(result, creating) {
   if (!windows || result.error || result.signal || result.status !== 2 || !result.stderr) return
-  const lines = result.stderr.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
-  const [header, cause, label, json, warning] = lines.slice(-5)
+  const lines = result.stderr.trim().split(/\r?\n/).map(line => line.trim())
+  const [label, json, warning] = lines.slice(-3)
+  if (label !== '[stdout]' || warning !== 'Could not open file mapping object (2).') return
   const target = creating ? managed : python
-  const source = /^error: Failed to inspect Python interpreter(?: from .+)? at \x60([^\x60]+)\x60$/.exec(header)
-  const query = /^cause: Querying Python at \x60([^\x60]+)\x60 returned an invalid response: trailing characters at line 2 column 1$/.exec(cause)
-  if (lines.length < 5 || lines.slice(0, -5).some(line => !/^(Downloading|Downloaded) /.test(line)) ||
-      !source || !samePath(resolve(source[1]), target) ||
-      !query || !samePath(query[1], target) || label !== '[stdout]' ||
-      warning !== 'Could not open file mapping object (2).') return
+  const details = lines.slice(0, -3)
+  while (details[0] === '' || /^(Downloading|Downloaded) /.test(details[0])) details.shift()
+  if (details.at(-1) === '') details.pop()
+
+  // uv may report the query directly, or wrap it in a failed inspection.
+  // Only the direct form may break immediately after the quoted path.
+  const source = /^error: Failed to inspect Python interpreter(?: from .+)? at \x60([^\x60]+)\x60$/.exec(details[0])
+  if (source && (details.length !== 2 || !samePath(resolve(source[1]), target))) return
+  const query = source
+    ? /^cause: Querying Python at \x60([^\x60]+)\x60 returned an invalid response: trailing characters at line 2 column 1$/.exec(details[1])
+    : /^error: Querying Python at \x60([^\x60\n]+)\x60[ \n]returned an invalid response: trailing characters at line 2 column 1$/.exec(details.join('\n'))
+  if (!query || !samePath(query[1], target)) return
   try {
     const probe = JSON.parse(json)
     const m = probe.markers
