@@ -247,3 +247,13 @@ backups/
 .wrangler/
 .dev.vars*
 hosted/wrangler.live.json
+
+# LAN operator configuration and TLS material must stay outside Git
+/lan/local.json
+/lan/local.json.*
+*.crt
+*.cer
+*.pfx
+*.p12
+*.der
+*.csr
