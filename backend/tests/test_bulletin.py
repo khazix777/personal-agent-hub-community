@@ -49,7 +49,12 @@ def test_read_requires_session_never_starts_fetch(tmp_path, monkeypatch):
     result = a.get("/api/news")
     assert result.status_code == 200 and result.headers["cache-control"] == "no-store"
     assert result.json() == b.get("/api/news").json()
-    assert len(result.json()["items"]) == 3
+    assert result.json() == {"enabled": False, "checked": None, "day": None, "items": [], "sources": []}
+    monkeypatch.setenv("HUB_NEWS", "1")
+    enabled = create_app(database)
+    reader = register(enabled, "three")
+    result = reader.get("/api/news")
+    assert result.json()["enabled"] is True and len(result.json()["items"]) == 3
     assert "v1" not in result.text and "audit" not in result.text
     assert not database.exists()
 

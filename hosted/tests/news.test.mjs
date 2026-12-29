@@ -1,8 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { resolve } from 'node:path'
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare'
-import { migrate, origin } from './runtime.mjs'
+import { migrate, origin, stage, makeDir } from './runtime.mjs'
 import { digest, random } from '../src/common.mjs'
 import worker from '../src/worker.mjs'
 import { collect } from '../src/news.mjs'
@@ -20,24 +22,32 @@ const item = (title, url, at = now) => '<item><title>' + title + '</title><link>
 const feed = body => '<?xml version="1.0"?><rss version="2.0"><channel>' + body + '</channel></rss>'
 const lookup = async db => JSON.parse((await db.prepare('SELECT snapshot FROM news_cache').first()).snapshot)
 
-async function setup(t, outboundService) {
+async function setup(t, outboundService, bundle, binding = 'enabled', fresh = true) {
   const runtime = new Miniflare(convertV4MiniflareOptions({
     host: '127.0.0.1', port: 0, cf: false, compatibilityDate: '2026-10-01',
-    modules: [
+    compatibilityFlags: ['nodejs_compat'],
+    bindings: { ORIGIN: origin, NEWS_RSS: binding },
+    modules: bundle ? [
       { type: 'ESModule', path: 'test.mjs', contents: `
-        import {scheduled} from './news.mjs'
+        import worker from './worker.mjs'
         export default {async fetch(req,env) {
-          await scheduled({cron:'0 23 * * *',scheduledTime:${now}},env)
+          const path = new URL(req.url).pathname
+          if (path.startsWith('/api/')) return worker.fetch(req,env)
+          const cron = path === '/wrong' ? '1 23 * * *' : '0 23 * * *'
+          if (path === '/missing') delete env.NEWS_RSS
+          if (path === '/typo') env.NEWS_RSS = 'true'
+          await worker.scheduled({cron,scheduledTime:${now}},env)
           return new Response('ok')
         }}` },
-      { type: 'ESModule', path: 'news.mjs', contents: readFileSync('src/news.mjs', 'utf8') },
-    ],
+      { type: 'ESModule', path: 'worker.mjs', contents: readFileSync(bundle + '/worker.js','utf8') },
+    ] : [{ type: 'ESModule', path: 'empty.mjs', contents: 'export default {fetch(){return new Response(null)}}' }],
     d1Databases: ['DB'],
     outboundService: outboundService ?? (() => new Response(null, { status: 403 })),
   }))
   t.after(() => runtime.dispose())
   const db = await runtime.getD1Database('DB')
-  for (const file of ['0001_online', '0002_shared_invites', '0003_friends', '0004_chat', '0005_news']) await migrate(db, file)
+  for (const file of ['0001_online', '0002_shared_invites', '0003_friends', '0004_chat']) await migrate(db, file)
+  if (fresh) await migrate(db, '0005_news')
   return { db, runtime }
 }
 
@@ -51,21 +61,24 @@ async function account(db) {
 
 test('news: scheduled workerd event, isolated D1, shared authenticated read only', async t => {
   const calls = []
+  const bundle = '.cache/rss-opt-in'
+  stage(bundle, true)
   const { db, runtime } = await setup(t, request => {
     calls.push([request.url, request.headers.get('Cookie'), request.headers.get('Authorization')])
     const url = prefixes.get(request.url)
     return xml(feed(item('A &amp; B', url + 'hello/?tracking=123') +
       item('A &amp; B!', url + 'other/') + item('Repeated URL', url + 'hello/') + item('<![CDATA[New research ' + calls.length + ']]>', url + 'new/')))
-  })
+  }, bundle)
   const a = await account(db), b = await account(db)
-  const read = (headers, method = 'GET', suffix = '') => worker.fetch(
-    new Request(origin + '/api/news' + suffix, { headers, method }), { DB: db, ORIGIN: origin })
+  const read = (headers, method = 'GET', suffix = '') => runtime.dispatchFetch(
+    origin + '/api/news' + suffix, { headers, method })
   assert.equal((await read({})).status, 401)
   assert.equal((await read({ ...a, 'X-Hub-Session': b['X-Hub-Session'] })).status, 401)
   assert.equal((await read({ ...a, 'Sec-Fetch-Site': 'cross-site' })).status, 403)
   assert.equal((await read(a, 'GET', '?refresh=1')).status, 404)
   assert.equal((await read(a, 'POST')).status, 404)
-  assert.deepEqual((await (await read(a)).json()).items, [])
+  assert.deepEqual(await (await read(a)).json(), {enabled:true, day:null, checked:null, sources:[], items:[]})
+  assert.equal(await (await runtime.dispatchFetch(origin+'/wrong')).text(), 'ok')
   assert.equal(calls.length, 0)
   const run = () => runtime.dispatchFetch(origin + '/').then(r => r.text())
   assert.deepEqual(await Promise.all([run(), run()]), ['ok', 'ok'])
@@ -166,4 +179,76 @@ test('news: general Google RSS filters unrelated products and treats no matches 
     assert.deepEqual(edition.items.map(i => i.title), offset ?
       ['Field research', 'AI-powered tools', 'Machine learning for maps'] : [])
   }
+})
+
+test('news: generated deployment config defaults off even with AI or ambient flags', t => {
+  const dir = makeDir()
+  t.after(() => rmSync(dir,{recursive:true,force:true}))
+  const cwd = resolve(dir,'hosted')
+  mkdirSync(cwd)
+  writeFileSync(resolve(dir,'package.json'),JSON.stringify({name:'personal-agent-hub-community'}))
+  const cfg = JSON.parse(readFileSync('wrangler.json'))
+  assert.equal(cfg.triggers, undefined)
+  assert.equal(cfg.define.__HUB_RSS_BUILD__, 'false')
+  assert.equal(cfg.vars.NEWS_RSS, 'disabled')
+  const generate = (...flags) => {
+    writeFileSync(resolve(cwd,'wrangler.json'),JSON.stringify(cfg))
+    execFileSync(process.execPath,[resolve('configure.mjs'),'0'.repeat(32),'00000000-0000-0000-0000-000000000000',
+      'example','--workers-free',...flags],{cwd,stdio:'pipe',env:{NEWS_RSS:'enabled',HUB_NEWS:'1'}})
+    return JSON.parse(readFileSync(resolve(cwd,'wrangler.live.json')))
+  }
+  const opt = generate('--enable-news-rss')
+  assert.equal(opt.define.__HUB_RSS_BUILD__, 'true')
+  assert.equal(opt.vars.NEWS_RSS, 'enabled')
+  assert.deepEqual(opt.triggers, {crons:['0 23 * * *']})
+  assert.equal(opt.ai, undefined)
+  for (const output of [generate(),generate('--free-ai')]) {
+    assert.equal(output.triggers, undefined)
+    assert.equal(output.define.__HUB_RSS_BUILD__, 'false')
+    assert.equal(output.vars.NEWS_RSS,'disabled')
+  }
+  assert.throws(()=>generate('--enable-rss'))
+  assert.throws(()=>generate('--enable-news-rss','--enable-news-rss'))
+  cfg.triggers = opt.triggers
+  assert.throws(()=>generate())
+})
+
+test('news: stale timers, unexpected bindings and old editions fail closed before news SQL or egress', async t => {
+  const empty = {enabled:false, day:null, checked:null, sources:[], items:[]}
+  const release = '.cache/rss-default'
+  const rehearsal = '.cache/rss-guard'
+  stage(release)
+  stage(rehearsal,true)
+  let requests = 0
+  for (const [bundle,binding] of [[release,'enabled'],[rehearsal,'disabled']]) {
+    const {db,runtime} = await setup(t,()=>{requests++;return new Response(null,{status:503})},bundle,binding,false)
+    const headers = await account(db)
+    const read = async () => {
+      const result = await runtime.dispatchFetch(origin+'/api/news',{headers})
+      assert.equal(result.status,200)
+      assert.match(result.headers.get('cache-control'), /no-store/)
+      assert.deepEqual(await result.json(),empty)
+    }
+    // Old schema has accounts and sessions but no news table.
+    await read()
+    for (const path of ['/','/typo','/missing']) {
+      assert.equal(await (await runtime.dispatchFetch(origin+path)).text(),'ok')
+    }
+    const accountRows = async () => (await db.prepare('SELECT * FROM users').all()).results
+    const before = await accountRows()
+    const schema = async () => (await db.prepare('SELECT name FROM sqlite_master WHERE type=\'table\' ORDER BY name').all()).results.map(r=>r.name)
+    const prior = await schema()
+    await migrate(db,'0005_news')
+    assert.deepEqual(await schema(),[...prior,'news_cache'].sort())
+    assert.deepEqual(await accountRows(),before)
+    const old = JSON.stringify({enabled:true,day:'2026-02-07',items:[{title:'synthetic only'}]})
+    await db.prepare('INSERT INTO news_cache(id,day,snapshot) VALUES(1,?,?)').bind('2026-02-07',old).run()
+    await read()
+    assert.equal(await (await runtime.dispatchFetch(origin+'/')).text(),'ok')
+    assert.deepEqual(await db.prepare('SELECT day,snapshot FROM news_cache').first(),{day:'2026-02-07',snapshot:old})
+  }
+  assert.equal(requests,0)
+  // Raw code defaults off when build substitution is missing.
+  const db = {prepare(){assert.fail('unexpected SQL')}}
+  await worker.scheduled({cron:'0 23 * * *',scheduledTime:now},{DB:db,NEWS_RSS:'enabled'})
 })

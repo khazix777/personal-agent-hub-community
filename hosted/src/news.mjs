@@ -145,7 +145,7 @@ function merge(items, now) {
   })
 }
 
-export async function collect(db, now, fetcher = fetch) {
+export async function collect(db, now, fetcher) {
   const day = new Date(now + 3600000).toISOString().slice(0, 10) // edition rolls at 23:00 UTC
   const old = await db.prepare(
     'INSERT INTO news_cache(id,day) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET day=excluded.day ' +
@@ -156,7 +156,7 @@ export async function collect(db, now, fetcher = fetch) {
   const updates = await Promise.all(feeds.map(feed => update(feed, previous, now, fetcher)))
   const sources = updates.map(({ status, success }, i) => ({ id: feeds[i].id, status, success }))
   const items = merge([...updates.flatMap(result => result.items), ...(previous.snapshot?.items ?? [])], now)
-  const snapshot = { day, checked: new Date(now).toISOString(), sources, items, enabled: true }
+  const snapshot = { day, checked: new Date(now).toISOString(), sources, items }
   const validators = Object.fromEntries(updates.map((result, i) => [feeds[i].id, result.validator]))
   const audit = (JSON.parse(old.audit) ?? []).slice(-13)
   audit.push({ day, sources, count: items.length })
@@ -164,15 +164,22 @@ export async function collect(db, now, fetcher = fetch) {
     .bind(JSON.stringify(snapshot), JSON.stringify(validators), JSON.stringify(audit), day).run()
 }
 
+// Wrangler substitutes a literal boolean. A stale cron, binding or cached
+// snapshot cannot enable the default bundle. Unbundled source is off as well.
+function enabled(env) {
+  return typeof __HUB_RSS_BUILD__ !== 'undefined' && __HUB_RSS_BUILD__ === true && env.NEWS_RSS === 'enabled'
+}
+
 export async function scheduled(event, env) {
-  if (event.cron === '0 23 * * *') await collect(env.DB, event.scheduledTime)
+  if (!enabled(env) || event.cron !== '0 23 * * *') return
+  await collect(env.DB, event.scheduledTime, fetch)
 }
 
 // Only reached after the same-origin and account checks in the router.
 export async function getNews(request, env) {
   if (request.method !== 'GET' || new URL(request.url).search) return new Response(null, { status: 405 })
-  const cache = await env.DB.prepare('SELECT snapshot FROM news_cache WHERE id=1').first()
-  return new Response(cache?.snapshot ?? '{"enabled":true,"day":null,"checked":null,"sources":[],"items":[]}', {
-    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
-  })
+  const active = enabled(env)
+  const cache = active ? await env.DB.prepare('SELECT snapshot FROM news_cache WHERE id=1').first() : null
+  const data = cache?.snapshot ? JSON.parse(cache.snapshot) : { day: null, checked: null, sources: [], items: [] }
+  return Response.json({ ...data, enabled: active }, { headers: { 'Cache-Control': 'no-store' } })
 }

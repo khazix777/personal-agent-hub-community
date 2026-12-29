@@ -74,7 +74,7 @@ onUnmounted(() => stop.abort())
           <circle cx="55" cy="22" r="5" fill="#2856a8" stroke="white" stroke-width="2" />
         </g>
       </svg>
-      <div class="eyeline"><i></i> GLOBAL AI &nbsp; / &nbsp; {{ edition?.day || 'DAILY' }}</div>
+      <div class="eyeline"><i></i> GLOBAL AI &nbsp; / &nbsp; {{ edition?.day || (edition?.enabled ? 'DAILY' : '新闻索引') }}</div>
       <h1 id="news-title">AI 新闻角</h1>
       <p>官方原题 · 规则分类 · 未启用 AI 摘要</p>
     </header>
@@ -84,10 +84,14 @@ onUnmounted(() => stop.abort())
       <button :disabled="loading" @click="load" title="仅读取共享缓存">重新读取</button>
     </div>
     <p role="alert" v-if="failed">暂时无法读取新闻。{{ edition ? '已保留本次打开的内容。' : '请稍后再试。' }}</p>
-    <p role="status" v-if="edition && !edition.enabled">定时采集已关闭。可在启动服务前设置 <code>HUB_NEWS=1</code> 开启。</p>
+    <div v-if="edition && !edition.enabled" class="offline" role="status">
+      <h2>定时采集已关闭</h2>
+      <p>当前没有提供真实新闻。开启前不会请求外部来源，也不会展示历史缓存或示例标题。</p>
+      <p>「重新读取」仅检查本站状态。启用方式请参阅社区版新闻说明。</p>
+    </div>
     <p role="status" v-if="stale">当前期尚未更新，下方为历史缓存。</p>
     <p role="status" v-if="edition?.sources.some(s => s.status === 'failed')">部分来源未能更新，保留其未过期的标题。</p>
-    <div class="columns" v-if="edition">
+    <div class="columns" v-if="edition?.enabled">
       <div class="stream">
         <div class="tabs" aria-label="分类" role="group">
           <button v-for="label in categories" :key="label" :aria-pressed="topic === label" @click="topic = label">{{ label }}</button>
@@ -146,6 +150,9 @@ onUnmounted(() => stop.abort())
 header { position:relative; isolation:isolate; overflow:hidden; padding:1.65rem clamp(1rem,4vw,3rem); border-radius:22px;
   background:linear-gradient(104deg,#fff 0%,#f5fbff 40%,#c4e5ff 80%,#d2d5ff); border:1px solid #fff; box-shadow:var(--hub-shadow); }
 header svg { position:absolute; top:50%; right:2%; transform:translateY(-50%); height:114%; color:#3778ba; z-index:-1; }
+.offline { margin-top:1rem; padding:clamp(1rem,4vw,2rem); background:var(--hub-surface,#fff); border-radius:18px; }
+.offline h2 { font-size:1.25rem; color:var(--hub-text); }
+.offline p + p { margin-top:.6rem; }
 .eyeline { display:flex; gap:.6rem; align-items:center; letter-spacing:.16em; font-weight:700; font-size:.74rem; color:#1a5ba5; }
 .eyeline i { display:block; width:1.8rem; border-bottom:2px solid currentColor; }
 h1 { font-size:clamp(2rem,4vw,3.2rem); margin:.6rem 0 .45rem; }

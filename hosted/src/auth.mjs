@@ -38,7 +38,7 @@ const applications = [
     '/apps/dew',
     '可玩',
   ],
-  ['news', 'AI 新闻角', '阅读全球 AI 动态，按日期和分类查找原始标题与官方出处。', '/apps/news', '可阅读'],
+  ['news', 'AI 新闻角', '查看采集状态。启用后可按日期和分类查找官方 AI 新闻原题。', '/apps/news', '可查看'],
   ['atlas', 'Code Atlas', '在隔离的浏览器页面查看代码关系、风险和差异。只导入获准公开的报告。', '/apps/atlas', '可分析'],
 ].map(([id, name, description, route, status]) => ({ id, name, description, route, status }))
 const profile = (username, sessionTag, expiresAt) => ({

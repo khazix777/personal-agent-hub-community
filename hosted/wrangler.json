@@ -7,7 +7,7 @@
   "preview_urls": false,
   "observability": { "enabled": false },
   "upload_source_maps": false,
-  "triggers": { "crons": ["0 23 * * *"] },
+  "define": { "__HUB_RSS_BUILD__": "false" },
   "assets": {
     "directory": "dist",
     "binding": "ASSETS",
@@ -22,5 +22,5 @@
       "migrations_dir": "migrations"
     }
   ],
-  "vars": { "ORIGIN": "http://localhost:8793" }
+  "vars": { "ORIGIN": "http://localhost:8793", "NEWS_RSS": "disabled" }
 }

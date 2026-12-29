@@ -9,10 +9,12 @@ export const { chromium } = req('playwright')
 export const { expect } = req('@playwright/test')
 export const origin = 'http://localhost:8793'
 export const makeDir = () => mkdtempSync(resolve('.cache/test-'))
-export function stage(outdir = '.cache/staged') {
+export function stage(outdir = '.cache/staged', rssTest = false) {
+  if (rssTest && !/^\.cache\/rss-[\w-]+$/.test(outdir)) throw Error('Use an isolated rehearsal directory')
   execFileSync(
     process.execPath,
-    ['node_modules/wrangler/bin/wrangler.js', 'deploy', '--dry-run', '--outdir', outdir],
+    ['node_modules/wrangler/bin/wrangler.js', 'deploy', '--dry-run', '--outdir', outdir,
+      ...(rssTest ? ['--define', '__HUB_RSS_BUILD__:true'] : [])],
     {
       env: {
         ...process.env,
@@ -53,6 +55,7 @@ export default {
 }`
 export async function start(dir, fresh = true, options = {}) {
   const cfg = JSON.parse(readFileSync('wrangler.json'))
+  if (options.bundle === '.cache/rss-browser/worker.js') cfg.vars.NEWS_RSS = 'enabled'
   const mf = new Miniflare(
     convertV4MiniflareOptions({
       host: '127.0.0.1',

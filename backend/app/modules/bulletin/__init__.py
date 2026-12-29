@@ -162,7 +162,7 @@ class Bulletin:
             raise HTTPException(403, "请重新登录")
         if request.query_params:
             raise HTTPException(422, "不接受额外参数")
-        if checked(self.path).exists():
+        if self.enabled and checked(self.path).exists():
             with transaction(checked(self.path)) as db:
                 row = db.execute("SELECT snapshot FROM news_cache WHERE id=1").fetchone()
                 if row and row[0]:
