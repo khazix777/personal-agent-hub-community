@@ -1,4 +1,4 @@
-// Linux + Node 24, from hosted/: node tests/dailycost.mjs [--reviewed | --full-cap]
+// Linux + Node 24, from hosted/: node tests/dailycost.mjs [--reviewed | --full-cap | --two]
 // Timings are local workerd main-thread scheduled CPU, including Miniflare D1,
 // RPC and synthetic Response/stream overhead. No publisher, production Worker,
 // billing CPU, authentication, browser or network latency is measured.
@@ -10,9 +10,11 @@ import { readEdition as readFile } from '../stage-news.mjs'
 import { budgets, readDaily } from '../src/daily-feeds.mjs'
 import { planned, schedule, runDaily, readEdition } from '../src/daily.mjs'
 
+const two = process.argv[2] === '--two'
+const plan = two ? 'gov-mit' : 'all'
 const reviewed = process.argv[2] === '--reviewed'
 const capped = process.argv[2] === '--full-cap'
-assert(process.platform === 'linux' && process.argv.length === (reviewed || capped ? 3 : 2))
+assert(process.platform === 'linux' && process.argv.length === (reviewed || capped || two ? 3 : 2))
 const day = 86400000, warm = 8, samples = 60
 const names = { techxplore: 'TechXplore.com', govuk: 'GOV.UK', mit: 'MIT News' }
 const urls = {
@@ -20,9 +22,9 @@ const urls = {
   govuk: 'https://www.gov.uk/government/news/synthetic-ai-',
   mit: 'https://news.mit.edu/2026/synthetic-ai-',
 }
-const all = planned('all')
-assert.deepEqual(all, Object.keys(names))
-const crons = schedule('all')
+const all = planned(plan)
+assert.deepEqual(all, two ? ['govuk','mit'] : Object.keys(names))
+const crons = schedule(plan)
 const eventTime = (base, id) => base + Number(crons[all.indexOf(id)].split(' ')[0]) * 60000
 const data = reviewed ? JSON.parse(readFile()) : null
 if (reviewed) assert(data?.schema === 'news/1' && data.items.length > 0 && data.items.length <= 9)
@@ -76,11 +78,12 @@ import { onCron, readEdition, planned, schedule } from './daily.mjs'
 ${mock.toString()}
 export default {
   async scheduled(event, env) {
-    const id = planned('all')[schedule('all').indexOf(event.cron)]
+    const plan = ${JSON.stringify(plan)}
+    const id = planned(plan)[schedule(plan).indexOf(event.cron)]
     const now = event.scheduledTime
     const duplicate = new Date(now).getUTCSeconds() === 1
     let calls = 0
-    const status = await onCron(event, env, 'all', now, async () => {
+    const status = await onCron(event, env, plan, now, async () => {
       calls++
       return mock(env[id], now)
     })
@@ -89,7 +92,7 @@ export default {
   },
   async fetch(request, env) {
     const now = Number(new URL(request.url).pathname.slice(1))
-    return Response.json(await readEdition(env.DB, now))
+    return Response.json(await readEdition(env.DB, now, null, ${JSON.stringify(plan)}))
   }
 }`
 
@@ -124,7 +127,7 @@ async function rows(db, docs) {
     for (const [id,doc] of Object.entries(docs)) {
       const now = eventTime(base,id)
       const run = () => runDaily(meter,id,now,async () => mock(doc, now))
-      assert.equal(await measure(phase + '/' + id, run), 'ok')
+      assert.equal(await measure(phase + '/' + id, run), phase === 'rollover' && reviewed ? 'empty' : 'ok')
       assert.equal(await measure('duplicate/' + id, run), 'duplicate')
       assert.equal(counts.written,0)
     }
@@ -160,7 +163,7 @@ async function bench(stress) {
     d1Databases:['DB'], bindings:docs,
     outboundService:() => { blocked++; return new Response(null,{status:403}) },
     modules:[{type:'ESModule',path:'cost.mjs',contents:wrapper},
-      ...['daily.mjs','daily-feeds.mjs'].map(path => ({
+      ...['daily.mjs','daily-feeds.mjs','advance.mjs'].map(path => ({
         type:'ESModule', path, contents:readFileSync('src/' + path,'utf8')
       }))],
   }))
@@ -213,7 +216,7 @@ async function bench(stress) {
     const d1Rows = await rows(db,docs)
     assert.equal(blocked,0)
     const summaries = map => Object.fromEntries(Object.entries(map).map(([key,values]) => [key,summary(values)]))
-    console.log(JSON.stringify({profile:reviewed ? 'reviewed metadata, rebuilt XML, fresh table' :
+    console.log(JSON.stringify({plan,profile:reviewed ? 'reviewed metadata, rebuilt XML, fresh table' :
       capped ? 'synthetic cap, 16 chunks' : stress ? '128 fragments, bounded prefix' : 'synthetic compact, one chunk',
       node:process.version, titles, readBytes, inputBytes:Object.fromEntries(ids.map(id => [id,docs[id].bytes])),
       setupWallMs, firstCpuMs, warmCpuMs:summaries(warming), steadyCpuMs:summaries(steady), d1Rows,blocked}))

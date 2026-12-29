@@ -25,7 +25,7 @@ const item = (title, url, at = now) => '<item><title>' + title + '</title><link>
 const feed = body => '<?xml version="1.0"?><rss version="2.0"><channel>' + body + '</channel></rss>'
 const lookup = async db => JSON.parse((await db.prepare('SELECT snapshot FROM news_cache').first()).snapshot)
 
-async function setup(t, outboundService, bundle, binding = 'enabled', fresh = true, daily='disabled') {
+async function setup(t, outboundService, bundle, binding = 'enabled', fresh = true, daily='disabled', resourcePersistencePath) {
   const runtime = new Miniflare(convertV4MiniflareOptions({
     host: '127.0.0.1', port: 0, cf: false, compatibilityDate: '2026-10-01',
     compatibilityFlags: ['nodejs_compat'],
@@ -49,11 +49,12 @@ async function setup(t, outboundService, bundle, binding = 'enabled', fresh = tr
         }}` },
       { type: 'ESModule', path: 'worker.mjs', contents: readFileSync(bundle + '/worker.js','utf8') },
     ] : [{ type: 'ESModule', path: 'empty.mjs', contents: 'export default {fetch(){return new Response(null)}}' }],
-    d1Databases: ['DB'],
+    d1Databases: ['DB'], resourcePersistencePath,
     outboundService: outboundService ?? (() => new Response(null, { status: 403 })),
   }))
-  t.after(() => runtime.dispose())
+  if (!resourcePersistencePath) t.after(() => runtime.dispose())
   const db = await runtime.getD1Database('DB')
+  if (fresh === 'reuse') return { db,runtime }
   for (const file of ['0001_online', '0002_shared_invites', '0003_friends', '0004_chat']) await migrate(db, file)
   if (fresh) await migrate(db, '0005_news')
   return { db, runtime }
@@ -209,15 +210,8 @@ test('news: generated deployment config defaults off even with AI or ambient fla
   assert.throws(()=>generate('--daily-news=unknown'))
   assert.throws(()=>generate('--daily-news=techxplore','--daily-news=all'))
   assert.throws(()=>generate('--news-fallback=invalid'))
-  const opt = generate('--daily-news=techxplore')
-  assert.equal(opt.define.__HUB_RSS_BUILD__, 'false')
-  assert.equal(opt.vars.NEWS_RSS, 'disabled')
-  assert.equal(opt.define.__HUB_DAILY_BUILD__, '"techxplore"')
-  assert.equal(opt.vars.NEWS_DAILY, 'techxplore')
-  assert.deepEqual(generate('--daily-news=all').triggers.crons,['0 23 * * *','3 23 * * *','7 23 * * *'])
-  assert.deepEqual(generate('--daily-news=pair').triggers.crons,['0 23 * * *','3 23 * * *'])
-  assert.deepEqual(opt.triggers, {crons:['0 23 * * *']})
-  assert.equal(opt.ai, undefined)
+  for (const flag of ['techxplore','pair','all','gov-mit','hold'])
+    assert.throws(()=>generate('--daily-news='+flag))
   for (const output of [generate(),generate('--free-ai')]) {
     assert.equal(output.triggers, undefined)
     assert.equal(output.define.__HUB_RSS_BUILD__, 'false')
@@ -231,7 +225,7 @@ test('news: generated deployment config defaults off even with AI or ambient fla
   }
   assert.throws(()=>generate('--enable-rss'))
   assert.throws(()=>generate('--enable-news-rss','--enable-news-rss'))
-  cfg.triggers = opt.triggers
+  cfg.triggers = {crons:['0 23 * * *']}
   assert.throws(()=>generate())
 })
 
@@ -357,6 +351,77 @@ test('news: packaged one-source scheduled event, static fallback, mismatch and d
       assert.equal(result.sources[0].status,'ok')
       assert.equal(result.items[0].title,'AI synthetic latest')
       assert.equal(result.fallbackChecked,null)
+    }
+  }
+})
+
+test('two-source release survives ordinary rebuild and pause with the same private test DB', async t => {
+  const store = makeDir()
+  t.after(() => rmSync(store,{recursive:true,force:true}))
+  const previous = new Date()
+  previous.setUTCHours(23,0,0,0)
+  if (previous.getTime()+8*60000 > Date.now()) previous.setUTCDate(previous.getUTCDate()-1)
+  const start = previous.getTime() - 2*day
+  const calls = []
+  const fetcher = req => {
+    const url = new URL(req.url)
+    assert.equal(req.headers.get('authorization'),null)
+    assert.equal(req.headers.get('cookie'),null)
+    calls.push(url.host)
+    if (url.host === 'www.gov.uk') {
+      if (calls.length > 2) return new Response(null,{status:403})
+      return new Response('<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>AI synthetic policy</title>' +
+        '<link href="/government/news/synthetic-update"/><updated>'+new Date(start).toISOString()+'</updated></entry></feed>',{headers:{'Content-Type':'application/atom+xml'}})
+    }
+    assert.equal(url.host,'news.mit.edu')
+    return xml(feed(item('AI synthetic research','https://news.mit.edu/2026/engineering-sample',start)))
+  }
+  let headers, first, state
+  for (const [index,plan] of ['gov-mit','gov-mit','hold'].entries()) {
+    const bundle = stageDaily(t,plan,true)
+    const {db,runtime} = await setup(t,fetcher,bundle,'disabled',index ? 'reuse' : true,plan,store)
+    try {
+      if (!index) {
+        await migrate(db,'0006_daily')
+        headers = await account(db)
+      }
+      const news = async () => {
+        const r = await runtime.dispatchFetch(origin+'/api/news',{headers})
+        assert.equal(r.status,200)
+        return r.json()
+      }
+      const fire = async (d,m) => {
+        const result = await (await runtime.getWorker()).scheduled({
+          cron:m+' 23 * * *',scheduledTime:new Date(start+d*day+m*60000),
+        })
+        assert.equal(result.outcome,'ok')
+        assert.equal(result.noRetry,true)
+      }
+      const contents = async () => (await db.prepare('SELECT id,success,items FROM news_daily ORDER BY id').all()).results
+      if (index) {
+        assert.deepEqual((await news()).items,first)
+        assert.deepEqual(await contents(),state)
+      }
+      await fire(index,0)
+      for (const minute of [3,7,3,7]) await fire(index,minute)
+      const result = await news()
+      assert.equal(result.paused,plan==='hold')
+      if (!index) {
+        assert.deepEqual(calls,['www.gov.uk','news.mit.edu'])
+        first = result.items
+        assert.equal(first.filter(row=>row.title.startsWith('AI synthetic')).length,2)
+        state = await contents()
+        assert.equal(state.length,2)
+      } else {
+        assert.deepEqual(calls,['www.gov.uk','news.mit.edu','www.gov.uk','news.mit.edu'])
+        assert.equal(result.sources.find(row=>row.id==='govuk').status,'blocked')
+        assert.equal(result.sources.find(row=>row.id==='mit').status,'empty')
+        assert.deepEqual(result.items,first)
+        assert.deepEqual(await contents(),state)
+        if (plan === 'hold') assert(result.sources.every(s=>!s.scheduled))
+      }
+    } finally {
+      await runtime.dispose()
     }
   }
 })

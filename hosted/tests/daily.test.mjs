@@ -120,3 +120,41 @@ test('migration only adds isolated publisher state', () => {
   assert.equal(ddl.split(';').filter(s=>s.trim()).length,1)
   assert(!/DROP|ALTER|users|invitations|sessions|saves|messages/i.test(ddl))
 })
+
+test('two fixed source slots, replay guard against the release, expiry and refusal latch', async t => {
+  const DB = await start(t)
+  const calls = []
+  const plan = 'gov-mit'
+  assert.deepEqual(schedule(plan), ['3 23 * * *','7 23 * * *'])
+  assert.deepEqual(schedule('hold'), [])
+  const prior = {source:'govuk',title:titles.govuk,url:links.govuk,time:new Date(base).toISOString().replace('.000','')}
+  const fallback = {items:[prior],checked:new Date(base).toISOString()}
+  const run = (date,minute,response,policy=plan) => {
+    const scheduledTime = base + date*day + minute*60000
+    return onCron({scheduledTime,cron:minute+' 23 * * *'},{DB},policy,scheduledTime,
+      url=>{calls.push(url);return response()},fallback)
+  }
+  await run(0,0,()=>assert.fail())
+  await run(0,3,()=>assert.fail(),'hold')
+  assert.equal(calls.length,0)
+  assert.equal(await run(0,3,()=>content('govuk')),'empty')
+  const latest = () => DB.prepare("SELECT * FROM news_daily WHERE id='govuk'").first()
+  assert.equal((await latest()).success,null)
+  assert.equal((await latest()).items,'[]')
+  assert.equal(await run(1,3,()=>content('govuk',base+day,'AI policy update')),'ok')
+  const saved = await latest()
+  assert.equal(await run(2,3,()=>content('govuk')),'empty')
+  assert.equal(await run(3,3,()=>new Response(null,{status:400})),'failed')
+  assert.equal(await run(4,3,()=>assert.fail()),'duplicate')
+  assert.equal(calls.length,4)
+  assert(calls.every(url=>url.startsWith('https://www.gov.uk/')))
+  assert.equal((await latest()).success,saved.success)
+  assert.equal((await latest()).items,saved.items)
+  assert.equal(await run(4,7,()=>content('mit',base+4*day)),'ok')
+  assert(calls.at(-1).startsWith('https://news.mit.edu/'))
+  const data = await readEdition(DB,base+5*day,fallback,plan)
+  assert.equal(data.sources[0].status,'blocked')
+  assert.equal(data.sources[0].scheduled,null)
+  assert.equal(data.items.find(row=>row.source==='govuk').title,'AI policy update')
+  assert.deepEqual((await readEdition(DB,base+36*day,fallback,'hold')).items,[])
+})

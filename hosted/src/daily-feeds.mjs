@@ -21,6 +21,8 @@ const maxAge = 30 * 86400000
 const known = (id, now) => typeof id === 'string' && Object.hasOwn(budgets, id) && Number.isSafeInteger(now)
 const inWindow = (ms, now) => ms <= now && ms >= now - maxAge
 
+export class PublisherRefusal extends Error {}
+
 function reject() {
   throw Error('Invalid or incomplete news feed')
 }
@@ -226,6 +228,7 @@ async function consume(response, id, now, signal) {
       !['application/xml', 'text/xml', id === 'govuk' ? 'application/atom+xml' : 'application/rss+xml'].includes(media) ||
       !/^[^;]+(?:;\s*charset\s*=\s*(?:utf-8|"utf-8"))?\s*$/i.test(type) || !response.body) {
     response.body?.cancel().catch(() => {})
+    if (response.redirected || (response.status >= 300 && response.status < 500)) throw new PublisherRefusal()
     reject()
   }
   // Request no more than the remaining budget on byte streams. A default

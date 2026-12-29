@@ -148,7 +148,7 @@ async function exercise(code, active) {
 }
 
 try {
-  for (const name of ['daily-pilot.mjs','daily.mjs','daily-feeds.mjs']) put(name,read('src/' + name))
+  for (const name of ['daily-pilot.mjs','daily.mjs','daily-feeds.mjs','advance.mjs']) put(name,read('src/' + name))
   put('empty.env','')
   put('offline.cjs', `
     const deny = () => {

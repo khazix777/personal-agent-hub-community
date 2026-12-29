@@ -184,7 +184,7 @@ export async function scheduled(event, env) {
   const plan = dailyPlan(env)
   if (plan) {
     event.noRetry?.()
-    await onCron(event, env, plan)
+    await onCron(event, env, plan, Date.now(), fetch, snapshot)
     return
   }
   if (!enabled(env) || event.cron !== '0 23 * * *') return
@@ -194,7 +194,10 @@ export async function scheduled(event, env) {
 // Only reached after the same-origin and account checks in the router.
 export async function getNews(request, env) {
   if (request.method !== 'GET' || new URL(request.url).search) return new Response(null, { status: 405 })
-  const plan = dailyPlan(env)
+  // Keep a previously authorized index readable if the runtime switch is removed.
+  const canRead = typeof __HUB_DAILY_BUILD__ === 'string' &&
+    ['gov-mit','hold'].includes(__HUB_DAILY_BUILD__)
+  const plan = dailyPlan(env) || (canRead ? 'hold' : false)
   if (plan) {
     try {
       return Response.json(await readEdition(env.DB, Date.now(), snapshot, plan),
