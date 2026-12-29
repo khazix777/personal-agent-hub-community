@@ -1,0 +1,43 @@
+name: Public RSS compatibility check
+
+on:
+  pull_request:
+    types: [opened]
+    branches: [feat/news-and-atlas]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: >-
+      github.repository == 'khazix777/personal-agent-hub-community' &&
+      github.repository_id == '1510849725' &&
+      github.event.repository.private == false &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.head_ref == 'research/news-feed-readability' &&
+      github.event.pull_request.base.sha == '5333efa956d5b5617ac365bccf6136ec6002fa20' &&
+      github.actor == 'khazix777' && github.triggering_actor == 'khazix777' &&
+      github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check public feed metadata without credentials or publication
+        env:
+          REVISION: ${{ github.event.pull_request.head.sha }}
+          GIT_TERMINAL_PROMPT: "0"
+        run: |
+          set -euo pipefail
+          [[ "$REVISION" =~ ^[a-f0-9]{40}$ ]]
+          cd "$RUNNER_TEMP"
+          mkdir feed-test
+          cd feed-test
+          git init -q --template=
+          git remote add origin https://github.com/khazix777/personal-agent-hub-community.git
+          git -c credential.helper= fetch -q --no-tags --depth=1 --filter=blob:none origin "$REVISION"
+          [[ "$(git rev-parse FETCH_HEAD)" == "$REVISION" ]]
+          for file in probe.py test_probe.py; do
+            git -c credential.helper= show "FETCH_HEAD:tools/news_research/$file" > "$file"
+          done
+          python3 -I -B -S test_probe.py
+          python3 -I -B -S probe.py --check-public-feeds
