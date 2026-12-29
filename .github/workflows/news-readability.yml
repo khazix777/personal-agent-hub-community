@@ -1,0 +1,68 @@
+name: Public Worker parser compatibility
+
+on:
+  pull_request:
+    types: [synchronize]
+    branches: [feat/news-and-atlas]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: >-
+      github.repository == 'khazix777/personal-agent-hub-community' &&
+      github.repository_id == '1510849725' &&
+      github.event.repository.private == false &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.number == 18 &&
+      github.event.before == '311c5f4bd865fbdc195aa8b8e974a0f1318811e0' &&
+      github.head_ref == 'research/news-feed-readability' &&
+      github.event.pull_request.base.sha == '5333efa956d5b5617ac365bccf6136ec6002fa20' &&
+      github.actor == 'khazix777' && github.triggering_actor == 'khazix777' &&
+      github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check public feed metadata without credentials or publication
+        env:
+          REVISION: ${{ github.event.pull_request.head.sha }}
+          GIT_TERMINAL_PROMPT: "0"
+        run: |
+          set -euo pipefail
+          [[ "$REVISION" =~ ^[a-f0-9]{40}$ ]]
+          cd "$RUNNER_TEMP"
+          mkdir feed-test
+          cd feed-test
+          git init -q --template=
+          git remote add origin https://github.com/khazix777/personal-agent-hub-community.git
+          git -c credential.helper= fetch -q --no-tags --depth=1 --filter=blob:none origin "$REVISION"
+          [[ "$(git rev-parse FETCH_HEAD)" == "$REVISION" ]]
+          git -c credential.helper= show FETCH_HEAD:hosted/src/daily-feeds.mjs > daily-feeds.mjs
+          bins=("$RUNNER_TOOL_CACHE"/node/24.*/x64/bin)
+          [[ -x "${bins[0]}/node" ]]
+          "${bins[0]}/node" --input-type=module <<'TEST'
+          import { readDaily, validItem, budgets } from './daily-feeds.mjs'
+          import { createHash } from 'node:crypto'
+          for (const source of Object.keys(budgets)) {
+            let status = 0, attempts = 0
+            const now = Date.now()
+            const meta = {source, checked:new Date(now).toISOString(), budget:budgets[source]}
+            try {
+              const rows = await readDaily(source, now, async (url, options) => {
+                if (++attempts > 1) throw Error()
+                const response = await fetch(url, options)
+                status = response.status
+                return response
+              })
+              if (!rows.length || rows.length > 3 || rows.some(row => !validItem(row,source,now))) throw Error()
+              meta.count = rows.length
+              meta.latest = rows.map(r=>r.time).sort().at(-1)
+              meta.digest = createHash('sha256').update(JSON.stringify(rows)).digest('hex')
+            } catch {
+              meta.count = 0
+              process.exitCode = 1
+            }
+            console.log(JSON.stringify({...meta,status,attempts}))
+          }
+          TEST
