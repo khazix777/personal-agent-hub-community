@@ -70,6 +70,15 @@ def install_auth(app: FastAPI, accounts: Accounts, ui_port: int, poker_routes: s
         if headers.getlist("x-hub-session") not in ([], [tag]):
             return error(401, "账号已切换，请刷新")
         request.state.user, request.state.tag = session
+        if route in {("GET", "/api/news"), ("GET", "/api/atlas/workspace")}:
+            if request.scope["query_string"] or not user.can(path.split("/")[2]):
+                return error(403, "无权访问")
+            if path == "/api/news" and headers.getlist("x-hub-session") == [tag]:
+                return
+            if (path == "/api/atlas/workspace" and headers.getlist("sec-fetch-dest") == ["iframe"]
+                    and headers.getlist("sec-fetch-site") == ["same-origin"]):
+                return
+            return error(403, "请从应用中心进入")
         if route in SHARED or (route in poker_routes and user.can("poker")):
             return
         if path.startswith("/api/ai/"):

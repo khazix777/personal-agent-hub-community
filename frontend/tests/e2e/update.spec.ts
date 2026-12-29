@@ -9,6 +9,8 @@ import { login, root, startServer } from './auth'
 const url = 'http://127.0.0.1:5184'
 
 test('从牌桌确认更新后载入新界面并保留结算，未批准时旧版可玩', async ({ page, request }, info) => {
+  // The isolated workspace is compiled before the fixture server starts accepting requests.
+  test.setTimeout(90000)
   const workspace = info.outputPath('update-fixture')
   await mkdir(workspace, { recursive: true })
   const children: Array<() => Promise<void>> = []
@@ -19,7 +21,7 @@ test('从牌桌确认更新后载入新界面并保留结算，未批准时旧�
   async function waitFor(address: string) {
     await expect.poll(async () => {
       try { return (await request.get(address)).status() } catch { return 0 }
-    }).toBe(200)
+    }, { timeout: 30000 }).toBe(200)
   }
   try {
     const server = startServer('update', workspace)

@@ -29,7 +29,7 @@ def test_accounts_and_games_have_independent_saves_after_restart(tmp_path):
     players = [register(admin.app, "探索者甲"), register(admin.app, "探索者乙"), admin]
     for i, player in enumerate(players):
         apps = player.get("/api/apps").json()
-        assert [(a["name"], a["route"]) for a in apps[-3:]] == [
+        assert [(a["name"], a["route"]) for a in apps[3:6]] == [
             ("霆芽荒野", "/apps/spark"), ("星隼航线", "/apps/aero"), ("露庭守望", "/apps/dew")]
         for game, profile in GAMES:
             url = "/api/arcade/" + game

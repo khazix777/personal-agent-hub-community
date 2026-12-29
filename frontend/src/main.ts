@@ -18,6 +18,8 @@ const router = createRouter({
     { path: '/', component: Home, meta: { shared: true } },
     { path: '/settings/ai', component: () => import('./modules/ai/Settings.vue'), meta: { shared: true } },
     { path: '/apps', component: Catalog, meta: { shared: true } },
+    { path: '/apps/news', component: () => import('./modules/bulletin/News.vue'), meta: { permission: 'news' } },
+    { path: '/apps/atlas', component: () => import('./AtlasFrame.vue'), meta: { permission: 'atlas' } },
     { path: '/apps/spark', component: { render: () => h(Spark) }, meta: { permission: 'spark' } },
     { path: '/apps/aero', component: { render: () => h(Aero) }, meta: { permission: 'aero' } },
     { path: '/apps/dew', component: { render: () => h(Dew) }, meta: { permission: 'dew' } },

@@ -1,5 +1,6 @@
 import { defineConfig, normalizePath } from 'vite'
-import { realpathSync } from 'node:fs'
+import { buildAtlas } from './atlasBuild'
+import { mkdirSync, renameSync, writeFileSync, realpathSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { documentRevision } from './revision'
 import vue from '@vitejs/plugin-vue'
@@ -9,6 +10,17 @@ const root = fileURLToPath(new URL('.', import.meta.url))
 export default defineConfig({
   plugins: [
     vue(), documentRevision(root),
+    {
+      name: 'isolated-atlas',
+      async buildStart() {
+        const page = await buildAtlas(root)
+        const dir = root + '../.cache/'
+        mkdirSync(dir, { recursive: true })
+        const temp = dir + 'atlas-' + process.pid + '.tmp'
+        writeFileSync(temp, page, { flag: 'wx' })
+        renameSync(temp, dir + 'atlas.html')
+      }
+    },
     {
       name: 'hub-local-only',
       configureServer(server) {
@@ -22,7 +34,7 @@ export default defineConfig({
     fs: {
       strict: true,
       allow: ['src', 'index.html', 'node_modules', realpathSync(root + 'node_modules')],
-      deny: ['.env', '.env.*', '*.{crt,pem,key,sqlite*,db*}', '**/.git/**', normalizePath(root) + 'test-results/**']
+      deny: ['**/atlas/**', '**/atlasBuild.ts', '**/.cache/**/atlas.html', '**/.cache/atlas.html', '.env', '.env.*', '*.{crt,pem,key,sqlite*,db*}', '**/.git/**', normalizePath(root) + 'test-results/**']
     },
     headers: {
       'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer',

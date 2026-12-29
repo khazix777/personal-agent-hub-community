@@ -10,6 +10,21 @@ defineProps<{ app: string }>()
       <path v-for="line in 15" :key="line" :d="`M${line*22} 0v165`"/>
     </g>
     <ArcadeCover v-if="app === 'spark' || app === 'aero'" :app="app" />
+    <g v-else-if="app==='atlas'" stroke="currentColor" transform="translate(170 83)">
+      <ellipse v-for="i in 4" :key="i" :rx="70+i*10" :ry="20+i*4" :transform="'rotate('+(i*32-74)+')'" stroke-dasharray="36 4 1 3" :opacity=".3+i*.13"/>
+      <path d="M-90 12 -53 -30 0 0 66 -44 90 18 0 0 -42 40 -90 12 0 0" stroke-width="1.4"/>
+      <circle r="26" stroke-dasharray="5 4" stroke-width="3" opacity=".6"/>
+      <circle r="14" fill="#80efff" stroke="white" stroke-width="2"/>
+      <path d="m-5 -4 -4 4 4 4m10 -8 4 4-4 4m2-9-4 10" stroke="#112457" stroke-width="2"/>
+      <circle v-for="([x,y],i) in [[-90,12],[-53,-30],[66,-44],[90,18],[-42,40]]" :key="i" :cx="x" :cy="y" :r="i===1?8:5" :fill="i===1?'#ffc377':'#53cffa'"/>
+    </g>
+    <g v-else-if="app==='news'" stroke="currentColor" transform="translate(147 83)">
+      <circle r="63" fill="#134765" stroke-width="2"/>
+      <ellipse v-for="i in 3" :key="i" :rx="16*i" ry="63"/>
+      <path d="M-63 0h126m-116 -33q53 12 106 0M-53 33q53-12 106 0"/>
+      <g transform="rotate(8)"><rect x="14" y="-36" width="88" height="82" rx="5" fill="#14304d" stroke-width="2"/>
+      <path d="M26 -21h48" stroke-width="5"/><path v-for="i in 5" :key="i" :d="'M26 '+(-17+i*10)+'h'+(i===5?36:64)" stroke-width="2"/></g>
+    </g>
     <DewCover v-else-if="app === 'dew'" />
     <g v-else-if="app==='poker'" stroke="currentColor">
       <g transform="rotate(-16 170 140)">

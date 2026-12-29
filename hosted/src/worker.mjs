@@ -5,11 +5,12 @@ import { games } from './games.mjs'
 import { arcade } from './arcade.mjs'
 import { ask } from './ai.mjs'
 import { personal } from './personal.mjs'
+import { getNews, scheduled } from './news.mjs'
 import { eligibility } from './eligibility.mjs'
 
 const security = {
   'Content-Security-Policy':
-    "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'",
+    "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'",
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
   'X-Frame-Options': 'DENY',
@@ -19,6 +20,20 @@ const security = {
     'camera=(), microphone=(), geolocation=(), publickey-credentials-get=(self), publickey-credentials-create=(self)',
   'Cache-Control': 'no-store',
 }
+// One small in-memory burst guard per isolate, independent of game / chat
+// budgets. No database writes. No paths or content retained.
+const reads = new Map()
+function guardRead(user) {
+  const minute = Math.floor(Date.now() / 60000)
+  let budget = reads.get(user.hash)
+  if (!budget || budget.minute !== minute) {
+    if (reads.size >= 256) reads.delete(reads.keys().next().value)
+    budget = { minute, count: 0 }
+    reads.set(user.hash, budget)
+  }
+  check(++budget.count <= 30, 429, '读取过于频繁，请稍后再试。')
+}
+
 async function read(request, max) {
   check(
     request.headers.get('Content-Type')?.split(';')[0] === 'application/json',
@@ -63,9 +78,12 @@ async function handle(request, env) {
     '仅允许指定站点',
   )
   check(request.method === 'GET' || (game ? put : post), 405, '请求方法无效')
+  if (pathname === '/api/atlas/workspace' || pathname === '/api/news') {
+    check(!writing && !search && !request.body, 404, '无此接口')
+  }
   if (!pathname.startsWith('/api/')) {
     const page =
-      /^\/(apps(\/(japanese|bridge|spark|aero|dew|poker(\/friends|\/rooms(\/(pine|lake|hill))?)?))?|settings\/ai)?$/.test(
+      /^\/(apps(\/(japanese|bridge|spark|aero|dew|atlas|news|poker(\/friends|\/rooms(\/(pine|lake|hill))?)?))?|settings\/ai)?$/.test(
         pathname,
       )
     check(!post && (page || /^\/assets\/[\w.-]+\.(css|js)$/.test(pathname)), 404, '无此页面')
@@ -78,6 +96,22 @@ async function handle(request, env) {
   if (writing || request.headers.has('Origin'))
     check(request.headers.get('Origin') === origin, 403, '仅允许同源访问')
   const path = pathname.slice(5)
+  if (path === 'atlas/workspace') {
+    // Browsers cannot add custom headers to iframe navigations. Require the
+    // session cookie and same-origin iframe provenance. No dynamic data here.
+    const user = await identify(request, env.DB, false)
+    check(site === 'same-origin' && request.headers.get('Sec-Fetch-Dest') === 'iframe', 403, '请从应用中心进入')
+    guardRead(user)
+    const page = await env.ASSETS.fetch(new Request(origin + '/atlas-workspace.html'))
+    check(page.ok, 503, '隔离页面未就绪')
+    return new Response(page.body, { headers: { 'Content-Type': 'text/html; charset=utf-8' } })
+  }
+  if (path === 'news') {
+    const user = await identify(request, env.DB)
+    check(site === 'same-origin', 403, '请从应用中心进入')
+    guardRead(user)
+    return getNews(request, env)
+  }
   if (path === 'health' && !post && !search) {
     await identify(request, env.DB, false)
     return Response.json({ status: 'ok' })
@@ -124,6 +158,7 @@ async function handle(request, env) {
 }
 
 export default {
+  scheduled,
   async fetch(request, env) {
     let response
     try {
@@ -139,6 +174,13 @@ export default {
       response = Response.json({ detail: fault.message }, { status: fault.status })
     }
     for (const [name, value] of Object.entries(security)) response.headers.set(name, value)
+    if (response.ok && new URL(request.url).pathname === '/api/atlas/workspace') {
+      response.headers.set('Content-Security-Policy',
+        "sandbox allow-scripts; frame-ancestors 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'")
+      response.headers.set('X-Frame-Options', 'SAMEORIGIN')
+      response.headers.set('X-DNS-Prefetch-Control', 'off')
+      response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), clipboard-read=(), clipboard-write=()')
+    }
     return response
   },
 }

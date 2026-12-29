@@ -7,7 +7,9 @@ import os
 from threading import RLock
 from time import monotonic
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
+
+from .modules.bulletin import Bulletin
 
 from .auth.routes import install_auth
 from .auth.store import Accounts
@@ -25,6 +27,7 @@ from .modules.poker.rooms import ROOMS, Rooms, room_router
 
 def create_app(database: Path = DEFAULT_DATABASE, *, updater: Checkout | None = None, ui_port: int = 5173) -> FastAPI:
     accounts = Accounts(database)
+    bulletin = Bulletin(database)
     game_lock = RLock()
     connections = Connections(accounts)
     room_factory = Rooms
@@ -73,11 +76,13 @@ def create_app(database: Path = DEFAULT_DATABASE, *, updater: Checkout | None = 
                     pass
 
         task = asyncio.create_task(clock())
+        news_task = asyncio.create_task(bulletin.run(stop))
         try:
             yield
         finally:
             stop.set()
             await task
+            await news_task
             await asyncio.to_thread(connections.close)
 
     app = FastAPI(lifespan=lifespan, title="Personal Agent Hub Community", openapi_url=None, redirect_slashes=False)
@@ -94,6 +99,22 @@ def create_app(database: Path = DEFAULT_DATABASE, *, updater: Checkout | None = 
             db.execute("PRAGMA schema_version").fetchone()
         return {"status": "ok"}
 
+    @app.get("/api/atlas/workspace")
+    def workspace():
+        # A fixed build artifact only. No project path or report ever enters the API.
+        root = Path(__file__).resolve().parents[2]
+        page = root / ".cache" / "atlas.html"
+        if page.resolve() != page or not page.is_file():
+            return Response("请重启本机前端。", status_code=503)
+        return Response(page.read_bytes(), media_type="text/html", headers={
+            "Content-Security-Policy": "sandbox allow-scripts; frame-ancestors 'self'; connect-src 'none'; "
+                                       "base-uri 'none'; form-action 'none'; object-src 'none'",
+            "X-Frame-Options": "SAMEORIGIN",
+            "X-DNS-Prefetch-Control": "off",
+            "Permissions-Policy": "camera=(), microphone=(), geolocation=(), clipboard-read=(), clipboard-write=()",
+        })
+
+    app.include_router(bulletin.router)
     app.state.connections = connections
     app.include_router(plan_router(connections))
     app.include_router(room_router(get_rooms))

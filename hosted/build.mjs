@@ -32,6 +32,8 @@ put('src/modules/ai/Settings.vue', read('ui/Settings.vue'))
 put('src/modules/ai/Personal.vue', read('ui/Personal.vue'))
 put('src/modules/ai/models.ts', 'export default ' + JSON.stringify(catalog))
 put('index.html', read('../frontend/index.html'))
+// Keep the local processing and news privacy copy unchanged.
+for (const file of ['AtlasFrame.vue', 'modules/bulletin/News.vue']) put('src/' + file, original(file))
 const files = [
   'App.vue',
   'HubIcon.vue',
@@ -142,10 +144,14 @@ await build({
   },
   build: { outDir: resolve('dist'), emptyOutDir: true, sourcemap: false },
 })
+const { buildAtlas } = await import('../frontend/atlasBuild.ts')
+const atlas = await buildAtlas(resolve('../frontend'))
+assert(atlas.includes("connect-src 'none'") && atlas.includes("script-src 'sha256-"))
+writeFileSync('dist/atlas-workspace.html', atlas)
 for (const file of readdirSync('dist', { recursive: true })) {
   if (file === 'assets') continue
   const normalized = file.replaceAll('\\', '/')
-  assert(/^(index\.html|assets\/[\w.-]+\.(js|css))$/.test(normalized))
+  assert(/^(index\.html|atlas-workspace\.html|assets\/[\w.-]+\.(js|css))$/.test(normalized))
   assert(
     !/sourceMappingURL|\/api\/(updates|admin)|127\.0\.0\.1|localhost:\d|ollama|oauth|LocalUpdate/i.test(
       read('dist/' + file),
