@@ -64,6 +64,30 @@ class ProbeTests(unittest.TestCase):
         with self.assertRaises(probe.expat.ExpatError):
             probe.parse("NIST", data, NOW)
 
+    def test_specialist(self):
+        url = "https://news.mit.edu/2026/example"
+        rows = parse(item("Synthetic study", url) * 5 + item(url=url + "-2"), "MIT News")["sample"]
+        self.assertEqual([r["url"] for r in rows], [url, url + "-2"])
+        self.assertEqual(rows[0]["kind"], "research-news")
+        self.assertEqual(parse(item(url=url.replace("https:", "http:")), "MIT News")["sample"], [])
+
+    def test_atom(self):
+        data = b"""<feed xmlns="http://www.w3.org/2005/Atom"><entry>
+        <title>AI project</title><link href="/government/news/sample" rel="alternate"/>
+        <link href="https://www.gov.uk/other" rel="self"/>
+        <updated>2026-03-30T07:15:00.000+01:00</updated><published>2025-09-10T00:00:00Z</published>
+        <content>unrelated</content></entry></feed>"""
+        def read(xml):
+            return probe.parse("GOV.UK", xml, NOW)["sample"]
+        self.assertEqual(read(data), [dict(source="GOV.UK", title="AI project", kind="policy-update",
+                                           url="https://www.gov.uk/government/news/sample", time="2026-03-30T06:15:00Z")])
+        for old, new in [(b"AI project", b"Other"), (b"/government/", b"//government/"),
+                         (b"/government/", b"https://invalid.example/government/"),
+                         (b"updated", b"ignored"), (b"self", b"alternate")]:
+            self.assertEqual(read(data.replace(old, new)), [])
+        with self.assertRaises(ValueError):
+            read(data.replace(b"2005/Atom", b"2005/other"))
+
     def test_single_request(self):
         with patch.object(probe, "build_opener") as opener:
             response = opener.return_value.open.return_value.__enter__.return_value

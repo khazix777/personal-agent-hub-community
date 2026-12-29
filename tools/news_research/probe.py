@@ -13,7 +13,13 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from xml.parsers import expat
 
 LIMIT = 96 * 1024
-SOURCES = {
+TOPICS = {
+    "MIT News": ("https://news.mit.edu/topic/mitartificial-intelligence2-rss.xml",
+                 r"https://news\.mit\.edu/[0-9]{4}/[A-Za-z0-9_-]+/?"),
+    "GOV.UK": ("https://www.gov.uk/search/news-and-communications.atom?keywords=artificial+intelligence",
+               r"https://www\.gov\.uk/government/(?:news|speeches|case-studies)/[a-z0-9-]+/?"),
+}
+GENERAL = {
     "NIST": ("https://www.nist.gov/news-events/news/rss.xml",
              r"https://www\.nist\.gov/news-events/news/[0-9]{4}/[0-9]{2}/[A-Za-z0-9_-]+/?"),
     "NSF": ("https://www.nsf.gov/rss/rss_www_news.xml",
@@ -21,6 +27,7 @@ SOURCES = {
     "arXiv cs.AI": ("https://rss.arxiv.org/rss/cs.AI",
                     r"https://arxiv\.org/abs/[0-9]{4}\.[0-9]{4,5}(?:v[1-9][0-9]*)?"),
 }
+SOURCES = {**GENERAL, **TOPICS}
 AI = re.compile(r"\b(?:ai|genai|artificial intelligence|machine learning|neural networks?|"
                 r"large language models?|llms?|deep learning)\b", re.I | re.ASCII)
 
@@ -48,7 +55,7 @@ def metadata(source, item, now):
             or re.search(r"[<>]|::|©|\$\{\{|&(?:#\w+|[a-z]+);", title, re.I)
             or not re.fullmatch(SOURCES[source][1], url)):
         reject()
-    if re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:Z|[+-]\d\d:\d\d)", date):
+    if re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|[+-]\d\d:\d\d)", date):
         when = datetime.fromisoformat(date)
     else:
         if not re.fullmatch(r"(?:[A-Za-z]{3}, )?\d{1,2} [A-Za-z]{3} \d{4} \d\d:\d\d:\d\d (?:[+-]\d{4}|UTC|GMT)", date):
@@ -56,9 +63,10 @@ def metadata(source, item, now):
         when = parsedate_to_datetime(date)
     if when.tzinfo is None or when > now or when < now - timedelta(days=30):
         reject()
-    research = source == "arXiv cs.AI"
+    kind = {"arXiv cs.AI": "preprint-announcement", "MIT News": "research-news",
+            "GOV.UK": "policy-update"}.get(source, "agency-news")
     return {"source": source, "title": title, "url": url, "time": utc(when),
-            "kind": "preprint-announcement" if research else "agency-news"}
+            "kind": kind}
 
 
 def parse(source, data, now, prefix=False):
@@ -73,6 +81,9 @@ def parse(source, data, now, prefix=False):
     parser.XmlDeclHandler = encoding
     parser.StartDoctypeDeclHandler = parser.EntityDeclHandler = reject
     parser.ExternalEntityRefHandler = parser.SkippedEntityHandler = reject
+    atom = source == "GOV.UK"
+    root = "feed" if atom else "rss"
+    path = ["feed", "entry"] if atom else ["rss", "channel", "item"]
     stack, fields, rows = [], {}, []
     key = None
     tags = total = valid = 0
@@ -82,21 +93,30 @@ def parse(source, data, now, prefix=False):
     def start(name, attrs):
         nonlocal tags, key, duplicate, channel
         tags += 1
-        if tags > 4096 or len(stack) >= 20 or key or (not stack and name != "rss"):
+        if tags > 4096 or len(stack) >= 20 or key or (not stack and name != root):
             reject()
         stack.append(name)
+        if atom:
+            if (len(stack) == 1 or "xmlns" in attrs) and attrs.get("xmlns") != "http://www.w3.org/2005/Atom":
+                reject()
+            channel = True
         if stack == ["rss"] and attrs.get("version") != "2.0":
             reject()
         if stack == ["rss", "channel"]:
             if channel:
                 reject()
             channel = True
-        if stack == ["rss", "channel", "item"]:
+        if stack == path:
             fields.clear()
             duplicate = False
-        if len(stack) == 4 and stack[:3] == ["rss", "channel", "item"]:
-            if name in ("title", "link", "pubDate", "dc:date"):
-                key = "pubDate" if name == "dc:date" else name
+        if stack[:-1] == path:
+            if atom and name == "link":
+                if attrs.get("rel", "alternate") == "alternate" and attrs.get("type", "text/html") == "text/html":
+                    duplicate |= "link" in fields
+                    href = attrs.get("href", "")
+                    fields["link"] = "https://www.gov.uk" + href if href.startswith("/government/") else href
+            elif name in (("title", "updated") if atom else ("title", "link", "pubDate", "dc:date")):
+                key = "pubDate" if name in ("dc:date", "updated") else name
                 duplicate |= key in fields
                 fields[key] = ""
 
@@ -108,7 +128,7 @@ def parse(source, data, now, prefix=False):
 
     def end(_name):
         nonlocal key, total, valid
-        if stack == ["rss", "channel", "item"]:
+        if stack == path:
             total += 1
             if not duplicate:
                 try:
@@ -117,7 +137,9 @@ def parse(source, data, now, prefix=False):
                     pass
                 else:
                     valid += 1
-                    if (source == "arXiv cs.AI" or AI.search(row["title"])) and not rows:
+                    if ((source in ("arXiv cs.AI", "MIT News") or AI.search(row["title"]))
+                            and len(rows) < (3 if source in TOPICS else 1)
+                            and all(old["url"] != row["url"] for old in rows)):
                         rows.append(row)
         key = None
         stack.pop()
@@ -141,13 +163,13 @@ def probe(source):
     try:
         req = Request(SOURCES[source][0], headers={
             "User-Agent": "CommunityNewsFeedCheck/1.0 (one-time RSS compatibility test)",
-            "Accept": "application/rss+xml, application/xml, text/xml",
+            "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml",
             "Accept-Encoding": "identity",
         })
         with build_opener(NoRedirect).open(req, timeout=6) as response:
             out["http"] = response.status
             if (response.status != 200 or response.headers.get_content_type() not in
-                    ("application/rss+xml", "application/xml", "text/xml")
+                    ("application/rss+xml", "application/atom+xml", "application/xml", "text/xml")
                     or response.headers.get("Content-Encoding", "identity").lower() != "identity"
                     or response.headers.get_content_charset("utf-8") != "utf-8"):
                 out["status"] = "unsupported-response"
@@ -173,9 +195,13 @@ def probe(source):
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] != ["--check-public-feeds"]:
-        raise SystemExit("Use --check-public-feeds for one request per approved source")
-    results = [probe(name) for name in SOURCES]
+    if sys.argv[1:] == ["--check-public-feeds"]:
+        selected = GENERAL
+    elif sys.argv[1:] == ["--check-specialist-feeds"]:
+        selected = TOPICS
+    else:
+        raise SystemExit("Choose --check-public-feeds or --check-specialist-feeds")
+    results = [probe(name) for name in selected]
     for result in results:
         print(json.dumps(result, ensure_ascii=True, separators=(",", ":")), flush=True)
     if not any(r["status"] == "sample" for r in results):
