@@ -54,8 +54,12 @@ def metadata(source, item, now):
     date = item["pubDate"].strip()
     if (not 1 <= len(title) <= 220 or len(url) > 370 or len(date) > 60
             or any(unicodedata.category(c).startswith("C") for c in title)
-            or re.search(r"[<>]|::|##\[|©|\$\{\{|&(?:#\w+|[a-z]+);", title, re.I)
+            or re.search(r"[<>]|::|##\[|©|javascript:|data:text/html|\$\{\{|&(?:#\w+|[a-z]+);", title, re.I)
             or not re.fullmatch(SOURCES[source][1], url)):
+        reject()
+    # Python's date parsers normalize impossible offsets such as +00:60.
+    zone = re.search(r"[+-](\d\d):?(\d\d)$", date)
+    if zone and (int(zone[1]) > 23 or int(zone[2]) > 59):
         reject()
     if re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|[+-]\d\d:\d\d)", date):
         when = datetime.fromisoformat(date)
@@ -63,6 +67,8 @@ def metadata(source, item, now):
         if not re.fullmatch(r"(?:[A-Za-z]{3}, )?\d{1,2} [A-Za-z]{3} \d{4} \d\d:\d\d:\d\d (?:[+-]\d{4}|UTC|GMT|EDT|EST)", date):
             reject()
         when = parsedate_to_datetime(date)
+        if date[3:4] == "," and date[:3] != ("Mon","Tue","Wed","Thu","Fri","Sat","Sun")[when.weekday()]:
+            reject()
     if when.tzinfo is None or when > now or when < now - timedelta(days=30):
         reject()
     kind = {"arXiv cs.AI": "preprint-announcement", "MIT News": "research-news",
@@ -164,7 +170,7 @@ def probe(source):
     signal.alarm(12)
     try:
         req = Request(SOURCES[source][0], headers={
-            "User-Agent": "CommunityNewsFeedCheck/1.0 (one-time RSS compatibility test)",
+            "User-Agent": "CommunityNewsFeedCheck/1.1 (RSS compatibility and build validation)",
             "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml",
             "Accept-Encoding": "identity",
         })
@@ -199,10 +205,9 @@ def probe(source):
 if __name__ == "__main__":
     if sys.argv[1:] == ["--check-public-feeds"]:
         selected = GENERAL
-    elif sys.argv[1:] == ["--check-specialist-feeds"]:
-        selected = TOPICS
+
     else:
-        raise SystemExit("Choose --check-public-feeds or --check-specialist-feeds")
+        raise SystemExit("Choose --check-public-feeds. The former three-source probe is retired.")
     results = [probe(name) for name in selected]
     for result in results:
         print(json.dumps(result, ensure_ascii=True, separators=(",", ":")), flush=True)

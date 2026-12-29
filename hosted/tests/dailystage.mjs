@@ -28,7 +28,7 @@ export function stageDaily(t, plan='techxplore', fallback=false) {
     writeFileSync(resolve(root,'.cache/reviewed.json'),data)
     const support = resolve(root,'tools/news_research')
     mkdirSync(support,{recursive:true})
-    for (const file of ['snapshot.py','probe.py'])
+    for (const file of ['snapshot.py','probe.py','edition.sha256'])
       writeFileSync(resolve(support,file),readFileSync('../tools/news_research/'+file))
     args.push('--news-fallback='+createHash('sha256').update(data).digest('hex'))
   }
