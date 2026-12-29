@@ -11,14 +11,15 @@ const articleTime = (item: Article) => 'time' in item ? item.time : item.publish
 interface Edition {
   mode?: 'snapshot' | 'daily'
   dailyUnavailable?: boolean
+  paused?: boolean
   fallbackChecked?: string | null
   enabled: boolean
   day: string | null
   checked: string | null
   sources: {
-    id: Source, status: 'ok' | 'failed' | 'unchanged' | 'empty' | 'waiting' | 'pending'
+    id: Source, status: 'ok' | 'failed' | 'unchanged' | 'empty' | 'waiting' | 'pending' | 'blocked' | 'archive'
     success: string | null, origin?: 'daily' | 'snapshot' | 'none', stale?: boolean
-    scheduled?: string, checked?: string | null
+    scheduled?: string | null, checked?: string | null
   }[]
   items: Article[]
 }
@@ -52,7 +53,7 @@ const daily = computed(() => edition.value?.mode === 'daily')
 const indexed = computed(() => snapshot.value || daily.value)
 const ids = computed(() => daily.value ? (edition.value?.sources.map(s => s.id) ?? [])
   : Object.keys(snapshot.value ? publishers : legacy) as Source[])
-const statuses = {failed:'更新失败', ok:'已读取', unchanged:'无变化', empty:'无匹配标题', waiting:'等待首次检查', pending:'检查中'}
+const statuses = {failed:'更新失败', ok:'已读取', unchanged:'无变化', empty:'无新增标题', blocked:'来源拒绝访问，已暂停', archive:'仅展示历史快照', waiting:'等待首次检查', pending:'检查中'}
 function historical(id: Source) {
   if (!daily.value) return ''
   const sourceRow = edition.value?.sources.find(s => s.id === id)
@@ -130,7 +131,7 @@ onUnmounted(() => {
       <div class="eyeline"><i></i> GLOBAL AI &nbsp; / &nbsp; {{ edition?.day || (edition?.enabled ? 'DAILY' : '新闻索引') }}</div>
       <h1 id="news-title">AI 新闻角</h1>
       <p v-if="indexed && recent.length" class="overview">{{ overview }}</p>
-      <p>{{ daily ? '每日分源检查' : snapshot ? '静态快照' : '官方原题' }} · 规则分类 · <span>未启用 AI 摘要</span></p>
+      <p>{{ edition?.paused ? '自动检查已暂停' : daily ? '每日分源检查' : snapshot ? '静态快照' : '官方原题' }} · 规则分类 · <span>未启用 AI 摘要</span></p>
     </header>
     <div class="edition">
       <span v-if="edition?.checked">最近检查 <time :datetime="edition.checked">{{ jst(edition.checked) }} JST</time></span>
@@ -188,7 +189,7 @@ onUnmounted(() => {
                 @click="source = source === id ? undefined : id">
           <strong>{{ names[id] }}</strong>
           <template v-for="row in edition.sources.filter(s => s.id === id)" :key="row.id">
-            <span :class="{warn: row.status === 'failed' || row.stale}">{{ statuses[row.status] }}</span>
+            <span :class="{warn: row.status === 'failed' || row.status === 'blocked' || row.stale}">{{ statuses[row.status] }}</span>
             <small v-if="row.scheduled">计划 08:{{ row.scheduled }} JST</small>
             <small v-if="row.success">上次成功 {{ jst(row.success) }} JST</small>
           </template>
@@ -196,7 +197,7 @@ onUnmounted(() => {
         </button>
         <h2>阅读说明</h2>
         <template v-if="indexed">
-          <p>{{ daily ? '每天按来源分别检查，可能延迟或没有新文章。' : '人工更新。' }}重新读取只查看本站已有数据。每源最多 3 条，保留近 30 天的标题。<template v-if="ids.includes('govuk')">GOV.UK 采用页面更新时间。</template></p>
+          <p>{{ edition.paused ? '已暂停自动检查，保留最近的标题。' : daily ? '每天按来源分别检查，可能延迟或没有新文章。' : '人工更新。' }}重新读取只查看本站已有数据。每源最多 3 条，保留近 30 天的标题。<template v-if="ids.includes('govuk')">GOV.UK 采用页面更新时间。</template></p>
           <p class="credit" v-if="recent.some(i => i.source === 'govuk')">Contains public sector information licensed under the
             <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" rel="noopener noreferrer" target="_blank">Open Government Licence v3.0</a>.
           </p>

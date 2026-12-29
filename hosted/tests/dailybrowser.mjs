@@ -153,3 +153,48 @@ test('daily build: snapshot, shared refresh, failure history and logout at three
   assert.equal(await db.prepare('SELECT count(*) FROM news_daily').first('count(*)'), 3)
   assert.equal(await db.prepare('SELECT count(*) FROM news_cache').first('count(*)'), 0)
 })
+
+test('reviewed two-source release distinguishes no new stories, refusal and a paused reader', { timeout: 90000 }, async t => {
+  const browser = await chromium.launch({ executablePath: process.env.HUB_CHROMIUM, args: ['--disable-background-networking'] })
+  t.after(()=>browser.close())
+  const dir = makeDir()
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  let outbound = 0
+  for (const plan of ['gov-mit','hold']) {
+    const bundle = stageDaily(t,plan,true) + '/worker.js'
+    const { db,stop } = await start(dir,plan==='gov-mit',{bundle,dailyPlan:plan,outbound:()=>{
+      outbound++
+      return new Response(null,{status:403})
+    }})
+    try {
+      const { page,context,errors } = await device(browser,true)
+      await page.setViewportSize({width:320,height:720})
+      if (plan==='gov-mit') {
+        const today = Date.now()-2000
+        const stamp = iso(today-86400000)
+        assert.equal(await runDaily(db,'mit',today-86400000,()=>feed('mit',stamp)),'ok')
+        assert.equal(await runDaily(db,'mit',today,()=>feed('mit',stamp)),'empty')
+        assert.equal(await runDaily(db,'govuk',today,()=>new Response(null,{status:403})),'failed')
+      }
+      await register(page,'本地读者'+(plan==='hold'?'乙':'甲'),await invite(db))
+      await page.getByRole('link',{name:'进入应用中心',exact:true}).click()
+      await page.getByRole('link',{name:'阅读新闻',exact:true}).click()
+      const panel = page.locator('.bulletin')
+      await expect(panel).toContainText(plan==='hold'?'自动检查已暂停':'每日分源检查')
+      await expect(panel).toContainText('来源拒绝访问，已暂停')
+      await expect(panel).toContainText('无新增标题')
+      await expect(panel).toContainText(fixtures.mit[0])
+      await expect(panel).not.toContainText('计划 08:00')
+      if (plan==='hold') await expect(panel).not.toContainText('计划 08:')
+      else await expect(panel).toContainText('计划 08:07 JST')
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
+      await page.getByRole('button',{name:'退出登录'}).click()
+      await expect(panel).toHaveCount(0)
+      assert.deepEqual(errors,[])
+      await context.close()
+    } finally {
+      await stop()
+    }
+  }
+  assert.equal(outbound,0)
+})

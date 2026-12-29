@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { rmSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { verifiedView } from '../stage-news.mjs'
 import { schedule } from '../src/daily.mjs'
 import { makeDir } from './runtime.mjs'
 
@@ -18,22 +19,37 @@ export function stageDaily(t, plan='techxplore', fallback=false) {
   writeFileSync(resolve(cwd,'wrangler.json'),readFileSync('wrangler.json'))
   const env = { PATH:process.env.PATH,SystemRoot:process.env.SystemRoot,TMPDIR:process.env.TMPDIR,
     XDG_CONFIG_HOME:root,HOME:root,WRANGLER_SEND_METRICS:'false',CLOUDFLARE_CF_FETCH_ENABLED:'false' }
-  const args = [resolve('configure.mjs'),'0'.repeat(32),'00000000-0000-0000-0000-000000000000',
-    'example','--workers-free','--daily-news='+plan]
-  if (fallback) {
-    // The test directory has no site files. Run the reviewed verifier from a fixed path.
-    const data = execFileSync(process.platform === 'win32' ? 'python' : 'python3',
-      ['-I','-B','-S','../tools/news_research/test_snapshot.py','--fixture'],{env})
-    mkdirSync(resolve(root,'.cache'))
-    writeFileSync(resolve(root,'.cache/reviewed.json'),data)
-    const support = resolve(root,'tools/news_research')
-    mkdirSync(support,{recursive:true})
-    for (const file of ['snapshot.py','probe.py'])
-      writeFileSync(resolve(support,file),readFileSync('../tools/news_research/'+file))
-    args.push('--news-fallback='+createHash('sha256').update(data).digest('hex'))
+  // Rehearse the exact release script with a different *reviewed file*, no flags.
+  const release = ['gov-mit','hold'].includes(plan)
+  let cfg
+  if (release) {
+    assert(fallback)
+    mkdirSync(resolve(cwd,'src'))
+    const tools = resolve(root,'tools/news_research')
+    mkdirSync(tools,{recursive:true})
+    for (const file of ['configure.mjs','src/daily.mjs','src/advance.mjs','src/daily-feeds.mjs'])
+      writeFileSync(resolve(cwd,file),readFileSync(file))
+    for (const file of ['snapshot.py','probe.py','edition.json'])
+      writeFileSync(resolve(tools,file),readFileSync('../tools/news_research/'+file))
+    writeFileSync(resolve(cwd,'news-plan.json'),JSON.stringify(plan))
+    const args = [resolve(cwd,'configure.mjs'),'0'.repeat(32),'00000000-0000-0000-0000-000000000000',
+      'example','--workers-free']
+    execFileSync(process.execPath,args,{env,cwd})
+    cfg = JSON.parse(readFileSync(cfgPath))
+  } else {
+    // Removed legacy switches remain test fixtures only, without account IDs.
+    assert(['techxplore','all'].includes(plan))
+    cfg = JSON.parse(readFileSync('wrangler.json'))
+    cfg.define.__HUB_DAILY_BUILD__ = JSON.stringify(plan)
+    cfg.vars.NEWS_DAILY = plan
+    cfg.triggers = {crons:schedule(plan)}
+    if (fallback) {
+      const data = execFileSync(process.platform === 'win32' ? 'python' : 'python3',
+        ['-I','-B','-S','../tools/news_research/test_snapshot.py','--fixture'],{env})
+      const digest = createHash('sha256').update(data).digest('hex')
+      cfg.define.__HUB_REVIEWED_NEWS__ = JSON.stringify(verifiedView(data,digest).toString('base64'))
+    }
   }
-  execFileSync(process.execPath,args,{env,cwd})
-  const cfg = JSON.parse(readFileSync(cfgPath))
   assert.deepEqual(cfg.triggers.crons,schedule(plan))
   assert.equal(cfg.define.__HUB_DAILY_BUILD__,JSON.stringify(plan))
   assert.equal(cfg.vars.NEWS_DAILY,plan)
