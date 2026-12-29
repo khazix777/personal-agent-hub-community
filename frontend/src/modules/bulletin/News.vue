@@ -16,7 +16,7 @@ interface Edition {
   day: string | null
   checked: string | null
   sources: {
-    id: Source, status: 'ok' | 'failed' | 'unchanged' | 'empty' | 'waiting' | 'pending'
+    id: Source, status: 'ok' | 'failed' | 'unchanged' | 'empty' | 'waiting' | 'pending' | 'archive'
     success: string | null, origin?: 'daily' | 'snapshot' | 'none', stale?: boolean
     scheduled?: string, checked?: string | null
   }[]
@@ -52,10 +52,11 @@ const daily = computed(() => edition.value?.mode === 'daily')
 const indexed = computed(() => snapshot.value || daily.value)
 const ids = computed(() => daily.value ? (edition.value?.sources.map(s => s.id) ?? [])
   : Object.keys(snapshot.value ? publishers : legacy) as Source[])
-const statuses = {failed:'更新失败', ok:'已读取', unchanged:'无变化', empty:'无匹配标题', waiting:'等待首次检查', pending:'检查中'}
+const statuses = {archive:'仅保留历史标题',failed:'更新失败', ok:'已读取', unchanged:'无变化', empty:'无匹配标题', waiting:'等待首次检查', pending:'检查中'}
 function historical(id: Source) {
-  if (!daily.value) return ''
   const sourceRow = edition.value?.sources.find(s => s.id === id)
+  if (sourceRow?.status === 'archive') return '历史标题'
+  if (!daily.value) return ''
   if (sourceRow?.origin === 'snapshot') return '静态回退'
   return sourceRow?.stale || sourceRow?.status !== 'ok' ? '历史标题' : ''
 }

@@ -1,0 +1,57 @@
+name: Check static news release
+on:
+  pull_request:
+    branches: [main]
+    types: [opened]
+permissions: {}
+jobs:
+  compatibility:
+    if: >-
+      github.repository == 'khazix777/personal-agent-hub-community' &&
+      github.repository_id == '1510849725' && !github.event.repository.private &&
+      github.event.pull_request.head.repo.id == 1510849725 &&
+      github.event.pull_request.base.sha == '62d1fc2c9e6bdd175619a722939c5ce573ed875d' &&
+      github.head_ref == 'feat/news-edition-check' && github.run_attempt == '1' &&
+      github.actor == 'khazix777' && github.triggering_actor == 'khazix777'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Pin the public release adapter and its test suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init -q
+          git fetch -q --depth=1 --no-tags https://github.com/khazix777/personal-agent-hub-community.git refs/heads/feat/news-edition-check
+          git checkout -q FETCH_HEAD -- tools/news_research
+          sha256sum -c <<'PINS'
+          10829c25e8ce8e072fcdb33f22ad7a74b1492bc4dc3d8b79667a69ac1a73a386  tools/news_research/edition_build.py
+          f1bbbfc7958a09060aaae1eb2c4e4a218417eda8bf98244a59d79988218c8cb2  tools/news_research/probe.py
+          6ddd148aa1bba2fbec1adb229daa78552360a25911d99141b494065772aefcad  tools/news_research/snapshot.py
+          744bb126f1b5c814184d8d3ff294207ede26353265c7b94b7fd6b75c53c0d32b  tools/news_research/test_edition_build.py
+          c87c8ad4c318e85a2871a55ae2cb35e84464b8fe3ad73ae344f8dd705ca2d3cf  tools/news_research/test_probe.py
+          69874f584699e4abb595deb7d837c3c5329937c073f5bff41105655cdd36e678  tools/news_research/test_snapshot.py
+          2978289d8663d7d4627ca5d362a291b362e8cd5a90e299e69fdb98b5ee2dcc66  tools/news_research/edition.json
+          6cdac98fd33bf6f6c9c96abc1c05109fec09dd651d5dd04eb7b87e5c894c4108  tools/news_research/edition.sha256
+          PINS
+      - name: Test release compatibility and validate the current static build
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd tools/news_research
+          for file in test_probe.py test_snapshot.py test_edition_build.py; do
+            env -i /usr/bin/python3 -I -B -S "$file"
+          done
+          env -i /usr/bin/python3 -I -B -S snapshot.py --release-view > /dev/null
+      - name: Build and verify a review candidate only for new content
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd tools/news_research
+          env -i /usr/bin/python3 -I -B -S edition_build.py --check > "$RUNNER_TEMP/result.json"
+          {
+            echo '### Public edition build'
+            echo 'MIT News and GOV.UK · Headline metadata only. Contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).'
+            echo
+            echo '    '
+            sed 's/^/    /' "$RUNNER_TEMP/result.json"
+          } >> "$GITHUB_STEP_SUMMARY"

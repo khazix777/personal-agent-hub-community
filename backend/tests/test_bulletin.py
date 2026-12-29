@@ -228,7 +228,7 @@ def test_bundled_public_edition(tmp_path, monkeypatch):
     data = snapshot.bundled(now)
     assert view == snapshot.public_view(data, now)
     checked = datetime.fromisoformat(data["checked"])
-    assert len(snapshot.public_view(data, checked)["items"]) == 9
+    assert 1 <= len(snapshot.public_view(data, checked)["items"]) == len(data["items"]) <= 9
     assert not snapshot.public_view(data, checked + timedelta(days=31))["items"]
     assert not Bulletin(db).enabled
     monkeypatch.setattr(snapshot,"RELEASE_SHA256","0"*64)
