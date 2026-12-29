@@ -470,7 +470,7 @@ test('local Worker, D1, passkeys and three arcade campaigns', { timeout: 420000 
   await action(page, '使用通行密钥登录').click()
   await expect(page.locator('.account strong')).toHaveText(name)
   await page.getByRole('link', { name: '进入应用中心' }).click()
-  await expect(page.getByRole('article')).toHaveCount(6)
+  await expect(page.getByRole('article')).toHaveCount(8)
   await expect(page.locator('article h2')).toHaveText([
     '德州扑克',
     '合约桥牌',
@@ -478,6 +478,8 @@ test('local Worker, D1, passkeys and three arcade campaigns', { timeout: 420000 
     '霆芽荒野',
     '星隼航线',
     '露庭守望',
+    'AI 新闻角',
+    'Code Atlas',
   ])
   await shot(page, 'catalog')
   await t.test('dew defeat, retry, planting, win and reload', () => garden(t, page))

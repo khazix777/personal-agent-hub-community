@@ -38,7 +38,7 @@ def fixture(root, frontend=None):
         path = upstream / "frontend/src/style.css"
         path.parent.mkdir(parents=True)
         path.write_text("body { color: green; }\n")
-    (upstream / ".gitignore").write_text("node_modules\ndist/\n")
+    (upstream / ".gitignore").write_text("node_modules\ndist/\n/.cache/atlas.html\n")
     git(upstream, "add", ".")
     git(upstream, "commit", "-m", "fixture base")
     work = root / "checkout"

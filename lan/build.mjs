@@ -47,7 +47,7 @@ const files = [
 // Keep local and hosted builds untouched. If the shared shell changes, fail
 // closed rather than silently leaving a setting, route or health call in place.
 const edits = {
-  'main.ts': [[/^ +\{ path: '\/settings\/ai'.*$/m, '']],
+  'main.ts': [[/^ +\{ path: '\/apps\/(?:news|atlas)'.*$/gm, ''], [/^ +\{ path: '\/settings\/ai'.*$/m, '']],
   'App.vue': [
     ['computed, defineAsyncComponent, onMounted', 'computed, onMounted'],
     [/^const LocalUpdate = .*$/m, ''],

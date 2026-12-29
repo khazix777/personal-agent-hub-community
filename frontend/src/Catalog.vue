@@ -5,7 +5,8 @@ import { applications } from './session'
 
 const actions: Record<string, string> = {
   bridge: '进入桥牌', poker: '进入牌桌', japanese: '进入学习馆',
-  spark: '进入荒野', aero: '进入机库', dew: '进入露庭'
+  spark: '进入荒野', aero: '进入机库', dew: '进入露庭',
+  news: '阅读新闻', atlas: '打开星图'
 }
 </script>
 <template>
@@ -38,6 +39,8 @@ article { --tone:#185da7; --ink:#acdfff; display:flex; flex-direction:column; mi
 article[data-app=bridge] { --tone:#096762; --ink:#8ce5d9; --tint:#19535a; }
 article[data-app=spark] { --tone:#0c6d5b; --ink:#9ee6c5; --tint:#275647; }
 article[data-app=aero] { --tone:#264fb3; --ink:#b4dfff; --tint:#263b6f; }
+article[data-app=news] { --tone:#156586; --ink:#a6edff; --tint:#174760; }
+article[data-app=atlas] { --tone:#324bc4; --ink:#80efff; --tint:#152453; }
 article[data-app=dew] { --tone:#44701b; --ink:#ddf3c4; --tint:#355a3c; }
 article[data-app=japanese] { --tone:#6146a6; --ink:#d0c4ff; --tint:#494177; }
 article:focus-within { border-color:var(--tone); }

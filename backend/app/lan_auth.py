@@ -79,11 +79,13 @@ def session_token(request: Request) -> str | None:
 
 def catalog(user):
     return [dict(app, description="三间单人牌室，使用虚拟筹码入座或旁观电脑对局。")
-            if app["id"] == "poker" else app for app in user.applications()]
+            if app["id"] == "poker" else app for app in user.applications()
+            if app["id"] in {"poker", "bridge", "japanese", "spark", "aero", "dew"}]
 
 
 def profile(user, tag):
-    return {**user.profile(tag), "applications": catalog(user)}
+    apps = catalog(user)
+    return {**user.profile(tag), "applications": apps, "permissions": [app["id"] for app in apps]}
 
 
 class Attempts:

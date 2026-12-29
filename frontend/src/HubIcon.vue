@@ -10,6 +10,8 @@ defineProps<{ name?: string }>()
   </svg>
   <svg v-else class="hub-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
     <path v-if="name==='home'" d="M3 11 12 3l9 8v9h-6v-6H9v6H3z"/>
+    <path v-else-if="name==='news'" d="M4 4h13v16H5a2 2 0 0 1-2-2V4zm13 5h4v9q0 2-2 2h-2M7 8h6m-6 4h6m-6 4h4"/>
+    <g v-else-if="name==='atlas'"><circle cx="12" cy="12" r="2"/><ellipse v-for="i in 3" :key="i" cx="12" cy="12" rx="10" ry="4" :transform="'rotate('+i*60+' 12 12)'"/></g>
     <path v-else-if="name==='apps'" d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>
     <path v-else-if="name==='ai'" d="M10 4c.7 6.2 2 7.6 8 9-6 1-7.5 3-8 8-1-5-2-7-8-8 6-1.4 7.2-3 8-9ZM19 2v6m-3-3h6"/>
     <path v-else-if="name==='key'" d="M4 12a8 8 0 0 1 16 0v2M3 8a10 10 0 0 1 18 0M6 18c1.5-2 1.5-3 1.5-6a4.5 4.5 0 0 1 9 0c0 4 1 5 2 6M12 11v2c0 3-1 6-3 8m7-1-1.5-3M12.5 22l1-2"/>

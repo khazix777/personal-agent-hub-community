@@ -56,7 +56,7 @@ def test_catalog_and_unlisted_routes_fail_closed(service):
     player = register(app, "普通用户")
     player.headers.update({"X-Hub-Role": "admin", "X-User-Id": ADMIN})
     profile = player.get("/api/auth/session?role=admin").json()
-    catalog = ["poker", "bridge", "japanese", "spark", "aero", "dew"]
+    catalog = ["poker", "bridge", "japanese", "spark", "aero", "dew", "news", "atlas"]
     assert profile["role"] == "user" and profile["permissions"] == catalog
     apps = player.get("/api/apps?username=" + ADMIN).json()
     assert apps == profile["applications"] and [app["id"] for app in apps] == catalog
@@ -69,7 +69,7 @@ def test_catalog_and_unlisted_routes_fail_closed(service):
     assert accounts.initialize_admin(admin["password"])
     profile = client.post("/api/auth/login", json=admin).json()
     assert profile["role"] == "admin"
-    assert profile["permissions"] == ["poker", "updates", "bridge", "japanese", "spark", "aero", "dew"]
+    assert profile["permissions"] == ["poker", "updates", "bridge", "japanese", "spark", "aero", "dew", "news", "atlas"]
     assert [a["id"] for a in client.get("/api/apps").json()] == catalog
     assert client.get("/api/bridge/new").status_code == 403
     client.headers["x-hub-session"] = profile["sessionTag"]

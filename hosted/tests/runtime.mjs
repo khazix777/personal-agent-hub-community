@@ -99,6 +99,7 @@ export async function start(dir, fresh = true, options = {}) {
       if (fresh === true || fresh === 'social') await migrate(db,'0003_friends')
       if (fresh === true) {
         await migrate(db,'0004_chat')
+        await migrate(db,'0005_news')
       }
     }
     return { db, stop: () => mf.dispose(), dispatchFetch: (...args) => mf.dispatchFetch(...args) }

@@ -71,13 +71,13 @@ async function call(user, path, body, extra = {}, method = body ? 'PUT' : 'GET')
 
 test('session advertises three playable routes after the existing applications', async () => {
   const { data } = await call(await account(), 'auth/session')
-  const ids = ['poker', 'bridge', 'japanese', 'spark', 'aero', 'dew']
+  const ids = ['poker', 'bridge', 'japanese', 'spark', 'aero', 'dew', 'news', 'atlas']
   assert.deepEqual(data.permissions, ids)
   assert.deepEqual(
     data.applications.map((a) => a.id),
     ids,
   )
-  for (const app of data.applications.slice(-3)) {
+  for (const app of data.applications.slice(3, 6)) {
     assert.equal(app.status, '可玩')
     assert.equal(app.route, '/apps/' + app.id)
     const response = await worker.fetch(new Request(origin + app.route), {
