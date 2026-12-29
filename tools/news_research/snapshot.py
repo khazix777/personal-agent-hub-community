@@ -168,15 +168,29 @@ def read_previous(path):
         return stream.read(LIMIT + 1)
 
 
+# Reviewed release input only. Preserve its check time even on an unrelated rebuild.
+RELEASE_SHA256 = "2978289d8663d7d4627ca5d362a291b362e8cd5a90e299e69fdb98b5ee2dcc66"
+
+
+def bundled(now):
+    raw = read_previous(Path(__file__).resolve().with_name("edition.json"))
+    return approved(raw.replace(b"\r\n", b"\n"), RELEASE_SHA256, now)
+
+
 def main():
     parser = argparse.ArgumentParser()
     actions = parser.add_mutually_exclusive_group(required=True)
     actions.add_argument("--prepare", action="store_true")
+    actions.add_argument("--release-view", action="store_true")
     actions.add_argument("--verify", metavar="SHA256")
     actions.add_argument("--public-view", metavar="SHA256")
     parser.add_argument("--previous", nargs=2, metavar=("FILE", "SHA256"))
     args = parser.parse_args()
     now = datetime.now(UTC)
+    if args.release_view:
+        require(not args.previous)
+        sys.stdout.buffer.write(encode(public_view(bundled(now), now)))
+        return
     data = sys.stdin.buffer.read(LIMIT + 1)
     require(0 < len(data) <= LIMIT)
     if args.prepare:

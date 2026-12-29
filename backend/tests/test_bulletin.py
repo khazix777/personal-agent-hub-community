@@ -31,7 +31,7 @@ def cache(service):
 
 
 def test_read_requires_session_never_starts_fetch(tmp_path, monkeypatch):
-    monkeypatch.delenv("HUB_NEWS", raising=False)
+    monkeypatch.setenv("HUB_NEWS", "0")
     database = tmp_path / "game.sqlite3"
     service = Bulletin(database)
     app = create_app(database)
@@ -212,3 +212,24 @@ def test_reviewed_snapshot_session_and_failure(tmp_path, monkeypatch):
     reviewed.unlink()
     reviewed.symlink_to(tmp_path / "other")
     assert Bulletin(database).snapshot is None
+
+
+def test_bundled_public_edition(tmp_path, monkeypatch):
+    from tools.news_research import snapshot
+    monkeypatch.delenv("HUB_NEWS", raising=False)
+    monkeypatch.delenv("HUB_NEWS_SNAPSHOT_SHA256", raising=False)
+    db = tmp_path / "edition.sqlite3"
+    app = create_app(db)
+    assert local_client(app).get("/api/news").status_code == 401
+    response = register(app, "reader").get("/api/news")
+    view = response.json()
+    assert view["mode"] == "snapshot" and response.headers["cache-control"] == "no-store"
+    now = datetime.now(UTC)
+    data = snapshot.bundled(now)
+    assert view == snapshot.public_view(data, now)
+    checked = datetime.fromisoformat(data["checked"])
+    assert len(snapshot.public_view(data, checked)["items"]) == 9
+    assert not snapshot.public_view(data, checked + timedelta(days=31))["items"]
+    assert not Bulletin(db).enabled
+    monkeypatch.setattr(snapshot,"RELEASE_SHA256","0"*64)
+    assert Bulletin(db).snapshot is None

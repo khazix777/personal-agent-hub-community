@@ -223,7 +223,10 @@ test('news: generated deployment config defaults off even with AI or ambient fla
     assert.equal(output.define.__HUB_RSS_BUILD__, 'false')
     assert.equal(output.vars.NEWS_RSS,'disabled')
     assert.equal(output.vars.NEWS_DAILY,'disabled')
-    assert.equal(output.define.__HUB_REVIEWED_NEWS__,'null')
+    const release = JSON.parse(Buffer.from(JSON.parse(output.define.__HUB_REVIEWED_NEWS__),'base64').toString('ascii'))
+    assert.equal(release.mode,'snapshot')
+    assert.equal(release.checked,JSON.parse(readFileSync('../tools/news_research/edition.json')).checked)
+    assert(release.items.length <= 9 && release.items.every(row => Object.keys(row).sort().join() === 'source,time,title,url'))
     assert.equal(output.define.__HUB_DAILY_BUILD__,'false')
   }
   assert.throws(()=>generate('--enable-rss'))

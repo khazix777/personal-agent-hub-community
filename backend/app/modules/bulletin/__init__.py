@@ -159,7 +159,13 @@ class Bulletin:
         digest = os.getenv("HUB_NEWS_SNAPSHOT_SHA256")
         self.enabled = digest is None and os.getenv("HUB_NEWS") == "1"
         self.snapshot = None
-        if digest is not None:
+        if digest is None and os.getenv("HUB_NEWS") is None:
+            try:
+                from tools.news_research.snapshot import bundled
+                self.snapshot = bundled(datetime.now(UTC))
+            except (OSError, ImportError, ValueError, KeyError, TypeError, OverflowError, RecursionError):
+                logging.getLogger(__name__).warning("发行版新闻未通过校验，已关闭")
+        elif digest is not None:
             try:
                 from tools.news_research.snapshot import LIMIT, for_build
                 with checked(REVIEWED).open("rb") as stream:

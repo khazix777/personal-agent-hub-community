@@ -1,4 +1,6 @@
 // Local configuration only. No logins, network requests or uploads.
+import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import { schedule } from './src/daily.mjs'
 import { readEdition, verifiedView } from './stage-news.mjs'
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -36,6 +38,14 @@ if (daily.length) {
     const digest = backup[0].slice('--news-fallback='.length)
     cfg.define.__HUB_REVIEWED_NEWS__ = JSON.stringify(verifiedView(readEdition(), digest).toString('base64'))
   }
+} else {
+  // Existing release job only. Embed the pinned public titles, never credentials or live RSS.
+  const verifier = fileURLToPath(new URL('../tools/news_research/snapshot.py', import.meta.url))
+  const view = execFileSync(process.platform === 'win32' ? 'python' : 'python3',
+    ['-I', '-B', '-S', verifier, '--release-view'], {
+      maxBuffer:24576, timeout:10000, env:{PATH:process.env.PATH,SystemRoot:process.env.SystemRoot},
+    })
+  cfg.define.__HUB_REVIEWED_NEWS__ = JSON.stringify(view.toString('base64'))
 }
 cfg.account_id = account
 cfg.d1_databases[0].database_id = database
