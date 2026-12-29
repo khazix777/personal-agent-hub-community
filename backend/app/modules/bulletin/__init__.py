@@ -150,10 +150,22 @@ def merge(entries, now):
     return items
 
 
+REVIEWED = Path(__file__).resolve().parents[4] / ".cache" / "reviewed.json"
+
+
 class Bulletin:
     def __init__(self, database: Path):
         self.path = database.with_name(database.name + ".news.sqlite3")
-        self.enabled = os.getenv("HUB_NEWS") == "1"
+        digest = os.getenv("HUB_NEWS_SNAPSHOT_SHA256")
+        self.enabled = digest is None and os.getenv("HUB_NEWS") == "1"
+        self.snapshot = None
+        if digest is not None:
+            try:
+                from tools.news_research.snapshot import LIMIT, for_build
+                with checked(REVIEWED).open("rb") as stream:
+                    self.snapshot = for_build(stream.read(LIMIT + 1), digest, datetime.now(UTC))
+            except (OSError, ImportError, ValueError, KeyError, TypeError, OverflowError, RecursionError):
+                logging.getLogger(__name__).warning("静态新闻未通过校验，新闻功能已关闭")
         self.router = APIRouter()
         self.router.add_api_route("/api/news", self.read, methods=["GET"])
 
@@ -162,6 +174,9 @@ class Bulletin:
             raise HTTPException(403, "请重新登录")
         if request.query_params:
             raise HTTPException(422, "不接受额外参数")
+        if self.snapshot:
+            from tools.news_research.snapshot import public_view
+            return public_view(self.snapshot, datetime.now(UTC))
         if self.enabled and checked(self.path).exists():
             with transaction(checked(self.path)) as db:
                 row = db.execute("SELECT snapshot FROM news_cache WHERE id=1").fetchone()

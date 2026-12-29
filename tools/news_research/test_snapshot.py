@@ -4,6 +4,8 @@ from hashlib import sha256
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 import unittest
+import sys
+import tempfile
 
 spec = spec_from_file_location("snapshot", Path(__file__).with_name("snapshot.py"))
 snapshot = module_from_spec(spec)
@@ -69,6 +71,45 @@ class Checks(unittest.TestCase):
         self.assertEqual(len(edition["items"]), 1)
         self.assertEqual(edition["sources"][2]["status"], "empty")
 
+    def test_build_and_expiry(self):
+        def verify(raw, now=NOW):
+            return snapshot.for_build(raw, sha256(raw).hexdigest(), now)
+        raw = snapshot.encode(snapshot.refresh(examples(), NOW))
+        edition = verify(raw)
+        self.assertEqual(len(snapshot.public_view(edition, NOW)["items"]), 3)
+        self.assertEqual(snapshot.public_view(edition, NOW + timedelta(days=31))["items"], [])
+        with self.assertRaises(ValueError):
+            verify(raw, NOW + timedelta(days=2))
+        for batch in [examples(failed=[1, 2]), examples(age=8)]:
+            with self.assertRaises(ValueError):
+                verify(snapshot.encode(snapshot.refresh(batch, NOW)))
+
+    def test_minimum_fresh_sources(self):
+        mixed = examples(failed=[2])
+        mixed[0]["sample"][0]["time"] = utc(NOW - timedelta(days=29, hours=23))
+        raw = snapshot.encode(snapshot.refresh(mixed, NOW))
+        with self.assertRaises(ValueError):
+            snapshot.for_build(raw, sha256(raw).hexdigest(), NOW + timedelta(hours=2))
+        later = NOW + timedelta(hours=1)
+        prior = snapshot.refresh(examples(), NOW)
+        raw = snapshot.encode(snapshot.refresh(examples(later, [1, 2]), later, prior))
+        with self.assertRaises(ValueError):
+            snapshot.for_build(raw, sha256(raw).hexdigest(), later)
+
+    def test_previous_file(self):
+        with tempfile.TemporaryDirectory() as root:
+            folder = Path(root).resolve()
+            record = folder / "old.json"
+            record.write_bytes(b"{}")
+            self.assertEqual(snapshot.read_previous(record), b"{}")
+            with self.assertRaises(ValueError):
+                snapshot.read_previous(folder)
+            if sys.platform != "win32":
+                link = folder / "link"
+                link.symlink_to(record)
+                with self.assertRaises(ValueError):
+                    snapshot.read_previous(link)
+
     def test_intervals(self):
         for days in [-1, 2]:
             with self.assertRaises(ValueError):
@@ -80,4 +121,8 @@ class Checks(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    if sys.argv[1:] == ["--fixture"]:
+        now = datetime.now(UTC)
+        sys.stdout.buffer.write(snapshot.encode(snapshot.refresh(examples(now), now)))
+    else:
+        unittest.main()

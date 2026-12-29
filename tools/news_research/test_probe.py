@@ -41,7 +41,7 @@ class ProbeTests(unittest.TestCase):
         self.assertEqual(parse(record, "NSF")["sample"][0]["source"], "NSF")
 
     def test_bad_fields(self):
-        for value in ["AI ::error::", "AI &lt;script&gt;", "X" * 230, "AI\u202estatus"]:
+        for value in ["AI ::error::", "AI ##[warning]", "AI &lt;script&gt;", "X" * 230, "AI\u202estatus"]:
             self.assertEqual(parse(item(value))["sample"], [])
         for url in [LINK + '?q=1', LINK + '/../other', LINK.replace(".gov/", ".gov.example/")]:
             self.assertEqual(parse(item(url=url))["sample"], [])

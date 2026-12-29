@@ -54,7 +54,7 @@ def metadata(source, item, now):
     date = item["pubDate"].strip()
     if (not 1 <= len(title) <= 220 or len(url) > 370 or len(date) > 60
             or any(unicodedata.category(c).startswith("C") for c in title)
-            or re.search(r"[<>]|::|©|\$\{\{|&(?:#\w+|[a-z]+);", title, re.I)
+            or re.search(r"[<>]|::|##\[|©|\$\{\{|&(?:#\w+|[a-z]+);", title, re.I)
             or not re.fullmatch(SOURCES[source][1], url)):
         reject()
     if re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|[+-]\d\d:\d\d)", date):

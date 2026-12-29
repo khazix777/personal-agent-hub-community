@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import re
 import sys
+import stat
 import unicodedata
 
 spec = spec_from_file_location("probe", Path(__file__).with_name("probe.py"))
@@ -141,11 +142,38 @@ def approved(raw, digest, now):
     return edition
 
 
+def for_build(raw, digest, now):
+    edition = approved(raw, digest, now)
+    require(now - stamp(edition["checked"], now) <= timedelta(hours=24))
+    ok = {s["id"] for s in edition["sources"] if s["status"] == "ok"}
+    visible = [i for i in edition["items"] if IDS[i["source"]] in ok and stamp(i["time"], now) >= now - DAYS]
+    require(any(stamp(i["time"], now) >= now - timedelta(days=7) for i in visible))
+    require(len(set(i["source"] for i in visible)) >= 2)
+    return edition
+
+
+def public_view(edition, now):
+    checked = edition["checked"]
+    items = [dict(source=IDS[i["source"]], title=i["title"], url=i["url"], time=i["time"])
+             for i in edition["items"] if stamp(i["time"], now) >= now - DAYS]
+    day = (stamp(checked, now) + timedelta(hours=9)).date().isoformat()
+    return dict(enabled=True, mode="snapshot", day=day, checked=checked, sources=edition["sources"], items=items)
+
+
+def read_previous(path):
+    info = path.lstat()
+    require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and info.st_size <= LIMIT)
+    require(path.resolve(strict=True) == path.absolute())
+    with path.open("rb") as stream:
+        return stream.read(LIMIT + 1)
+
+
 def main():
     parser = argparse.ArgumentParser()
     actions = parser.add_mutually_exclusive_group(required=True)
     actions.add_argument("--prepare", action="store_true")
     actions.add_argument("--verify", metavar="SHA256")
+    actions.add_argument("--public-view", metavar="SHA256")
     parser.add_argument("--previous", nargs=2, metavar=("FILE", "SHA256"))
     args = parser.parse_args()
     now = datetime.now(UTC)
@@ -154,14 +182,13 @@ def main():
     if args.prepare:
         old = None
         if args.previous:
-            with open(args.previous[0], "rb") as stream:
-                old = approved(stream.read(LIMIT + 1), args.previous[1], now)
+            old = approved(read_previous(Path(args.previous[0])), args.previous[1], now)
         edition = refresh([load(line) for line in data.splitlines()], now, old)
     else:
         require(not args.previous)
-        edition = approved(data, args.verify, now)
-        require(now - stamp(edition["checked"], now) <= timedelta(hours=24))
-        require(any(stamp(i["time"], now) >= now - timedelta(days=7) for i in edition["items"]))
+        edition = for_build(data, args.verify or args.public_view, now)
+        if args.public_view:
+            edition = public_view(edition, now)
     result = encode(edition)
     print("SHA256", sha256(result).hexdigest(), file=sys.stderr)
     sys.stdout.buffer.write(result)

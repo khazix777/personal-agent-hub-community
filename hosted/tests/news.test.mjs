@@ -1,4 +1,6 @@
 import { test } from 'node:test'
+import { createHash } from 'node:crypto'
+import { stageNews } from '../stage-news.mjs'
 import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
@@ -251,4 +253,36 @@ test('news: stale timers, unexpected bindings and old editions fail closed befor
   // Raw code defaults off when build substitution is missing.
   const db = {prepare(){assert.fail('unexpected SQL')}}
   await worker.scheduled({cron:'0 23 * * *',scheduledTime:now},{DB:db,NEWS_RSS:'enabled'})
+})
+
+test('news: reviewed snapshot requires authentication and uses neither the news table nor publishers', async t => {
+  const fixture = execFileSync(process.platform === 'win32' ? 'python' : 'python3',
+    ['-I','-B','-S','../tools/news_research/test_snapshot.py','--fixture'])
+  const digest = createHash('sha256').update(fixture).digest('hex')
+  assert.throws(() => stageNews(fixture,'0'.repeat(64)))
+  const bundle = stageNews(fixture,digest)
+  t.after(() => rmSync(bundle,{recursive:true,force:true}))
+  let calls = 0
+  const {db,runtime} = await setup(t, () => { calls++; return new Response(null,{status:503}) }, bundle,'enabled',false)
+  const a = await account(db), b = await account(db)
+  const read = (headers, method = 'GET', suffix = '') => runtime.dispatchFetch(
+    origin + '/api/news' + suffix, {headers, method})
+  assert.equal((await read({})).status,401)
+  assert.equal((await read({...a,'X-Hub-Session':b['X-Hub-Session']})).status,401)
+  assert.equal((await read({...a,'Sec-Fetch-Site':'cross-site'})).status,403)
+  assert.equal((await read(a,'POST')).status,404)
+  assert.equal((await read(a,'GET','?url=example')).status,404)
+  assert.equal(await (await runtime.dispatchFetch(origin+'/')).text(),'ok')
+  const response = await read(a)
+  assert.equal(response.headers.get('cache-control'),'no-store')
+  const snapshot = await response.json()
+  assert.deepEqual(snapshot, await (await read(b)).json())
+  const definition = JSON.parse(readFileSync(bundle + '/news-define.json','utf8'))
+  assert.deepEqual(Object.keys(definition),['__HUB_REVIEWED_NEWS__'])
+  const value = JSON.parse(definition.__HUB_REVIEWED_NEWS__)
+  assert.deepEqual(JSON.parse(Buffer.from(value,'base64').toString('ascii')),snapshot)
+  assert.equal(snapshot.mode,'snapshot')
+  assert.equal(snapshot.items.length,3)
+  assert.deepEqual(snapshot.items.map(i => i.title),['AI demo 0','AI demo 1','AI demo 2'])
+  assert.equal(calls,0)
 })
