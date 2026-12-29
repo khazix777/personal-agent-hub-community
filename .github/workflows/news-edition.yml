@@ -1,48 +1,61 @@
 name: Check static news release
 on:
-  pull_request:
-    branches: [main]
-    types: [opened]
+  schedule:
+    - cron: '7 23 * * *'
+  workflow_dispatch:
+    inputs:
+      confirm_review:
+        description: I reviewed source access and terms. Arm the next scheduled build only after successful checks.
+        type: boolean
+        required: true
+        default: false
+
 permissions: {}
+concurrency:
+  group: static-news-build
+  cancel-in-progress: false
+
 jobs:
   compatibility:
     if: >-
       github.repository == 'khazix777/personal-agent-hub-community' &&
       github.repository_id == '1510849725' && !github.event.repository.private &&
-      github.event.pull_request.head.repo.id == 1510849725 &&
-      github.event.pull_request.base.sha == '62d1fc2c9e6bdd175619a722939c5ce573ed875d' &&
-      github.head_ref == 'feat/news-edition-check' && github.run_attempt == '1' &&
-      github.actor == 'khazix777' && github.triggering_actor == 'khazix777'
+      github.ref == 'refs/heads/main' && github.run_attempt == '1' &&
+      github.actor == 'khazix777' && github.triggering_actor == 'khazix777' &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Pin the public release adapter and its test suite
+      - name: Require explicit owner confirmation on manual runs
+        if: github.event_name == 'workflow_dispatch' && inputs.confirm_review != true
+        run: exit 1
+      - name: Verify the current public main without credentials
         shell: bash
         run: |
           set -euo pipefail
           git init -q
-          git fetch -q --depth=1 --no-tags https://github.com/khazix777/personal-agent-hub-community.git refs/heads/feat/news-edition-check
+          git fetch -q --depth=1 --no-tags https://github.com/khazix777/personal-agent-hub-community.git refs/heads/main
+          [[ "$(git rev-parse FETCH_HEAD)" == "$GITHUB_SHA" ]]
           git checkout -q FETCH_HEAD -- tools/news_research
-          sha256sum -c <<'PINS'
-          10829c25e8ce8e072fcdb33f22ad7a74b1492bc4dc3d8b79667a69ac1a73a386  tools/news_research/edition_build.py
-          f1bbbfc7958a09060aaae1eb2c4e4a218417eda8bf98244a59d79988218c8cb2  tools/news_research/probe.py
-          6ddd148aa1bba2fbec1adb229daa78552360a25911d99141b494065772aefcad  tools/news_research/snapshot.py
-          744bb126f1b5c814184d8d3ff294207ede26353265c7b94b7fd6b75c53c0d32b  tools/news_research/test_edition_build.py
-          c87c8ad4c318e85a2871a55ae2cb35e84464b8fe3ad73ae344f8dd705ca2d3cf  tools/news_research/test_probe.py
-          69874f584699e4abb595deb7d837c3c5329937c073f5bff41105655cdd36e678  tools/news_research/test_snapshot.py
-          2978289d8663d7d4627ca5d362a291b362e8cd5a90e299e69fdb98b5ee2dcc66  tools/news_research/edition.json
-          6cdac98fd33bf6f6c9c96abc1c05109fec09dd651d5dd04eb7b87e5c894c4108  tools/news_research/edition.sha256
-          PINS
       - name: Test release compatibility and validate the current static build
         shell: bash
         run: |
           set -euo pipefail
           cd tools/news_research
-          for file in test_probe.py test_snapshot.py test_edition_build.py; do
+          for file in test_probe.py test_snapshot.py test_edition_build.py test_edition_gate.py; do
             env -i /usr/bin/python3 -I -B -S "$file"
           done
           env -i /usr/bin/python3 -I -B -S snapshot.py --release-view > /dev/null
+      - name: Require previous success or owner approval after a stop
+        if: success() && github.event_name == 'schedule'
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --proto '=https' --max-time 15 --max-filesize 1048576 \
+            'https://api.github.com/repos/khazix777/personal-agent-hub-community/actions/workflows/news-edition.yml/runs?branch=main&per_page=5' |
+            env -i /usr/bin/python3 -I -B -S tools/news_research/edition_gate.py "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_ID"
       - name: Build and verify a review candidate only for new content
+        if: success() && github.event_name == 'schedule'
         shell: bash
         run: |
           set -euo pipefail
@@ -52,6 +65,5 @@ jobs:
             echo '### Public edition build'
             echo 'MIT News and GOV.UK · Headline metadata only. Contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).'
             echo
-            echo '    '
             sed 's/^/    /' "$RUNNER_TEMP/result.json"
           } >> "$GITHUB_STEP_SUMMARY"

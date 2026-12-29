@@ -1,76 +1,59 @@
-# AI 新闻角
+# 以静态版本更新 AI 新闻角
 
-普通用户登录后从应用中心进入「阅读新闻」或打开 `/apps/news`。内网和游客入口保持关闭。普通安装、构建和自动发布都不启用采集。启用前不请求外部订阅，不读取旧新闻表。**当前没有生产定时或模型摘要。** 仅展示原题、来源和日期。分类、近七天统计及突发或传闻标记均依据规则，可能误判。点击标题才会打开原文，采用 `noopener noreferrer`。
+登录后在应用中心打开「阅读新闻」。本机和在线版均读取同一份随版本审核的 [edition.json](../tools/news_research/edition.json)，没有外部读取接口。最近检查和来源时间按 JST 展示，GOV.UK 使用页面更新时间。规则分类可能误判，未使用 AI 摘要。超过 24 小时标记历史状态，超过 30 天的原题移除。
 
-## 当前发行版
+**每日检查、人工审核发布。** 读取新闻、点击「重新读取」或重建应用均不会采集。项目的 [构建检查](../.github/workflows/news-edition.yml) 不写仓库、不开部署环境、无授权令牌、无缓存和制品。仅维护者批准的标题更新会进入既有 main 发布流程。没有新增运行时依赖、站点轮询、D1 表、云端采集或模型绑定。关闭检查不影响已发布版本。
 
-本机正常启动和线上发布配置均使用随版本审核的 [原题索引](../tools/news_research/edition.json)。本期于 2026-12-29 15:26:50 JST 检查，三个公开来源各 3 条。页面标注「静态快照」「人工更新」，保留检查时间，超过 24 小时提示历史状态，逐条排除超过 30 天的内容。后续无关重建不会重置日期。线上仍按原流程从 main 运行 Deploy hub-friends，构建用 Python 3.11+ 离线核验，未新增凭据或工作流。单独使用 wrangler.json 预演不含发行版数据。本机需要禁用时可设置 HUB_NEWS=0 并重启。
+## 如何开始及停止
 
-[更新与核验步骤](../tools/news_research/README.md)供维护者每日按授权准备候选，经审核再发布。目前没有自动刷新。单源云端定时试验返回 HTTP 400，未取得新闻，未计入本期数据。不要从该路径重试或绕过来源限制。
+1. 合入前单独核对原有 main 的发布开关和生产审批。新工作流只使用公开仓库标准 Ubuntu 运行器。审核 MIT News 和 GOV.UK 的使用条件、例外及公开构建摘要。没有得到许可时不要启动。
+2. 经授权合入后，由维护者在 Actions → Check static news release → Run workflow 选择 main，勾选 `confirm_review`。这一次只做离线验证，不会访问新闻源或发布。没有上次成功记录时，定时检查不会读取订阅。
+3. 每天计划 UTC 23:07，即 JST 08:07。只处理 JST 08:00 至 10:00 内的计划事件。匿名核对本工作流在 main 上的上一轮结果，仅在上一轮为维护者确认或正常完成的定时检查时读取。检查失败、来源拒绝、历史不可读、迟到或权限不符时停止。修复并重新确认许可后，按第 2 步恢复。不要重跑旧作业或切换网络。
+4. 若要停止，在 Actions 中禁用该工作流。重新打开时先检查上次记录，许可或来源有变化须重新审核。定时事件可能延迟或丢失，公开仓库 60 天无活动也可能停用。不能保证每天准点运行或每天都有新文章。
 
-## 在线定时实验（停用）
+## 三种结果
 
-每次触发仅检查一个来源。默认配置没有定时器。编译计划与运行时的 `NEWS_DAILY` 必须同时匹配，开关名称、绑定或时间不符即不请求订阅。每项每天最多一次固定 HTTPS GET，4 秒超时，禁止凭据、重定向、自定义地址或编码不明的响应。时区为 JST (UTC+9)。
+- `unchanged` 表示未发现新内容。检查时间变化、顺序变化、截断或仅有旧条目都不构成新版。既有快照、采样时间与部署保持不变。
+- `insufficient` 表示至少一源没有合格样本。无候选时保持原版。异常状态、访问拒绝、非法内容及审核失败不能发布。
+- `review/1` 是待审核的单行 JSON。只含原题、出处、链接、时间、类别、旧版摘要和新版摘要。作业摘要可公开查看，禁止放入私有数据。不会写到默认分支或自动发版。未批准的候选不会改变站点。
 
-| 计划增量 | 触发 UTC | JST | 解析上限 | 时间含义 |
-| --- | --- | --- | --- | --- |
-| techxplore · TechXplore.com | 0 23 * * * | 08:00 | 8 KiB | 发布时间 |
-| pair 再加 GOV.UK | 3 23 * * * | 08:03 | 16 KiB | 页面更新时间 |
-| all 再加 MIT News | 7 23 * * * | 08:07 | 64 KiB | 发布时间 |
+## 仅有新内容时的维护者操作
 
-只取限定来源原题、原始链接、时间和来源 ID，不取文章页，不存订阅正文、图片或描述。最多 24 次分片读取，遇到 3 条合格标题即停止。只接收完整闭合的条目。字节上限用于处理前缀，传输层预读可能更大。标题必须命中 AI 主题规则，去重后每源最多 3 条。大篇幅订阅、编码、分片或栏目变更都可能造成漏收。来源许可、署名和固定端点见[订阅依据](../tools/news_research/README.md)。不能据此转载、翻译文章或移除署名。GOV.UK 条目保留 OGL v3.0 说明。
-
-`0006_daily.sql` 只新增独立表 `news_daily`，按来源最多 3 行。先按来源、JST 期日原子领取，再读取，写入时再次核对领取时间与状态。旧事件、并发重复、超过计划时间 15 分钟的迟到事件都不会发起采集。禁用重试。超时、无匹配、错误及中断保留上次成功时间和未过期的标题，分别标记。卡住的任务 15 分钟后显示失败。最后检查超过一天加 15 分钟提示过期。时间超过 30 天的标题从输出剔除，表内旧值在下次成功时替换。没有旧数据时可使用经过独立审核的静态快照，明确标记「静态回退」。快照不补记今日检查或成功。新闻表不可读时优先显示已核准快照，没有回退时返回 503。会话数据库本身不可用时仍拒绝访问。
-
-登录后的同源 `GET /api/news` 只读共享索引，拒绝查询参数、POST 刷新和异源请求。页面不会自动轮询。重新读取只读本站，浏览器本地处理筛选和过期。新闻流程不读取聊天、星图、个人 AI 设置或游戏存档。
-
-## 本机版与静态回退
-
-[静态候选说明](../tools/news_research/README.md)列出受信任读取、人工核对、摘要比对和两端预演方法。仅为本次本机启动设置 `HUB_NEWS_SNAPSHOT_SHA256`，只在启动时加载经核准的 `.cache/reviewed.json`。过期或校验失败即关闭，删除变量后重启恢复默认。切勿提交本机文件。旧本机 RSS 试验开关 `HUB_NEWS` 使用不同的来源，保持未设置，来源许可及兼容性未经本轮确认。在线配置已拒绝旧的 `--enable-news-rss`。原有解析器仅供隔离回归。
-
-## 离线复验
-
-需项目锁定的 Node 24、Python 3.12、依赖与 Chromium。先在社区根目录构建两个前端，再从 hosted 目录顺序执行。仅用临时 D1、合成账号和模拟响应。成本脚本需要 Linux 的 pgrep 和 /proc。模拟器监听仅本机，8793 端口不能与其他套件共用。
+1. 核实链接对应受信任仓库 main 的成功计划作业、提交、检查日期及来源。审核全部新增标题、时间、链接、许可及署名。拒绝任何来源不明的数据、额外字段、插入命令或未知链接。不要运行题名内容。将摘要代码块中的单行 JSON 原样存到仓库内 `.cache/review.json`，文件末尾为一个 LF，从同次作业的 `Candidate for review` 日志取得 64 位摘要。摘要能核对字节，不能证明内容或权利。
+2. 从最新 main 新建专用审核分支。确认当前基线没有未提交的版本变动。使用项目 Python 3.11+ 离线生成并复核候选。保留原版，不得将失败输出重定向至受控文件。
 
 ```sh
-npm --prefix frontend --ignore-scripts run build
-npm --prefix hosted --ignore-scripts run build
-cd hosted
-npm test
-node --test tests/workspace.mjs
-node --test tests/dailybrowser.mjs
-node tests/dailypilot.mjs
-node tests/dailycost.mjs
-node tests/dailycost.mjs --full-cap
+set -eu
+umask 077
+mkdir -p .cache
+dir=$(mktemp -d .cache/edition.XXXXXX)
+read -r digest
+python3 -I -B -S tools/news_research/edition_build.py --review "$digest" \
+  < .cache/review.json > "$dir/edition.json"
+python3 -I -B -S tools/news_research/snapshot.py --verify "$digest" \
+  < "$dir/edition.json" > "$dir/verified.json"
+cmp "$dir/edition.json" "$dir/verified.json"
+printf '%s\n' "$digest" > "$dir/edition.sha256"
+git diff --no-index tools/news_research/edition.json "$dir/edition.json" || test "$?" = 1
 ```
 
-已在本机单独核对公开元数据快照时可额外运行 `node tests/dailycost.mjs --reviewed`。它只用真实元数据重建模拟 XML，保持原题、链接、时间，不重放原始正文。不要从任何用户上传或外来日志生成待发布配置。
+3. 检查期间不执行订阅读取。核准后仅替换 `tools/news_research/edition.json` 和 `edition.sha256`。这两个数据文件是唯一需要更新的路径。运行下面的离线检查，人工核对差异后走原有 PR 和发布审批。若 main 中的原快照已变化、接近 24 小时或审核失效，放弃候选。只能基于最新的审核版本重做，不能回放旧版或改时间。
 
-### 实测边界
+```sh
+cp "$dir/edition.json" "$dir/edition.sha256" tools/news_research/
+python3 -I -B -S tools/news_research/snapshot.py --release-view
+git diff --check
+git diff --name-only
+```
 
-[一次性公开兼容性测试](https://github.com/khazix777/personal-agent-hub-community/actions/runs/52466765543)于 2026-12-29 06:44 UTC 使用标准 Ubuntu 运行器和 Node 24 的 fetch。三个固定端点各一次 HTTP 200。按前缀预算，TechXplore.com、GOV.UK、MIT News 依次返回 3、3、2 条，逐源 SHA-256 与先前审核的对应记录相同。没有上传产物。此后另加 24 次读取上限和 Worker 端字节流合并保护，真实网络分片与压缩协商仍需隔离验证。Actions 仅用于兼容性测试，临时工作流已移除。
+4. 沿用原有 Deploy hub-friends 的 main 校验、环境保护和身份限制。正常发布与后续重建均离线嵌入受审快照，页面不读取 GitHub 或外部存储。没有授权时勿提交、合并或部署。回退需要按原有流程审核对应版本，不能篡改检查日期。
 
-本机 workerd 主线程的 Linux schedstat 计时包含模拟流、RPC 与同进程的 D1 模拟开销，不含真实网络、登录和浏览器，也无法直接换算 Cloudflare 计费 CPU。分别记录启动、首次触发和预热 8 轮后的 60 轮，未丢弃慢样本。每个单元为毫秒 P50 / P95（超过 10 ms 次数）。
+## 数据、验收与预算
 
-| 测试场景 | TechXplore.com | GOV.UK | MIT News |
-| --- | --- | --- | --- |
-| 真实元数据重组，9 条 | 3.74 / 6.59 (0) | 3.51 / 6.54 (0) | 3.35 / 5.46 (0) |
-| 合成满字节上限，16 片，9 条 | 4.69 / 8.61 (2) | 4.34 / 6.94 (1) | 4.95 / 8.74 (3) |
-| 合成 128 片，提前停止，6 条 | 4.02 / 6.64 (0) | 4.10 / 5.62 (0) | 4.33 / 7.69 (2) |
+MIT News 与 GOV.UK 各最多一次固定 HTTPS GET，限定响应类型及 UTF-8，禁止重定向、凭据、任意 URL、DTD 和外部实体。每源最多解析前 96 KiB，12 秒时限，仅取 30 天内最多 3 条完整主题匹配；长文可能造成漏收。必须两源都有可用样本，检查相隔至多两分钟。独立审核限 24 小时，有效来源中至少一条近 7 天标题。新 URL 早于当前来源最新条目时保守略过，同 URL 同时刻的矛盾内容拒绝。旧来源仅作为明确标注的历史保留，按原日期到期。订阅依据见[来源说明](../tools/news_research/README.md)。
 
-优化前 128 片的三个 P95 为 16.20、14.72、19.12 ms。新上限以少读尾部换取有界开销，每源只读出前两条。真实元数据重组首次触发为 14.12、10.05、5.17 ms，顺序固定，首个来源还承担运行时初始化。满字节样本峰值分别为 13.80、10.73、11.40 ms。**不能据此证明免费档足够**。定时本身频率低，冷启动尤其重要。建议首先只进行单源隔离验证。
+[公开标准运行器的临时适配验收](https://github.com/khazix777/personal-agent-hub-community/actions/runs/52481798489)于 2026-12-29 17:28:21 JST 成功。MIT News 返回 HTTP 200，读取 98,304 字节，68 毫秒。GOV.UK 返回 HTTP 200，读取 12,806 字节，161 毫秒。各 3 条，与审核版一致，结果为 `unchanged`。23 项离线检查通过，作业用时约 4 秒。临时 PR 触发器已移除。正式定时、授权确认及真实新增发布尚未运行。受审快照的日期仍为 15:26:50 JST。
 
-## 资源与审批
+[标准公开运行器计费](https://docs.github.com/en/actions/concepts/billing-and-usage)与[使用条件](https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features)仅适用于本项目构建及验证，禁止作为网页后端、通用采集或 CDN。每次上限 5 分钟，30 天最多 60 次订阅 GET，处理前缀合计最多 5.625 MiB，另有匿名 Git 读取和每轮一次工作流状态查询。无新增站点请求、新闻数据库操作或推理。只有人工审核后的新版本才需要现有发布资源。实际账单与生产运行没有在本轮核验。
 
-[Workers Free](https://developers.cloudflare.com/workers/platform/limits/) 每次 Cron 10 ms CPU，等待网络时间单独计算；每日 100,000 请求。定时器数量也受账号上限约束。[D1 Free](https://developers.cloudflare.com/d1/platform/pricing/) 每日 500 万读行、10 万写行，与其他应用共享。模拟器按语句回放实测每源首次 5 读 / 3 写，换日 7 读 / 2 写，重复领取 4 读 / 0 写。三源时每次新闻查询 3 行，零写入。三源每日一次加 1,000 次阅读估计约 3,021 读、6 写、3 次外站请求，另有既有会话和平台开销。生产计费、账号计划与余量均未核实。
-
-### 历史单源试验设计（停用，请勿启动）
-
-1. 先由账户持有人核实 Workers Free、当前定时器数量、D1 及请求余量、来源许可、目标账号和审批范围。需批准创建一个临时 Worker、一个独立空 D1、一项 Cron 及删除权限。只授予目标账号必要的 Workers Scripts、定时器和 D1 编辑权限，不提供生产库或发布环境凭据。若令牌无法限制权限，使用独立空账号或由所有者在控制台操作。不得借用生产路由、域名、邀请码、用户、模型绑定或 D1。
-2. 运行 `node tests/dailypilot.mjs`。它以空环境文件、临时配置、禁止外联的本地预演和合成响应验证两个包。默认包无触发器。候选只允许 `src/daily-pilot.mjs` 的 scheduled 入口、TechXplore.com 和 `0 23 * * *`。不开放 HTTP 入口，关闭 workers_dev、预览地址、日志和源码映射。
-3. 获批后按该脚本中的候选结构另行审核临时配置，使用新建的隔离库，仅应用 `0006_daily.sql`。先无触发器发布并检查无域名、无其他绑定。分别核对编译值和运行时 `NEWS_DAILY_PILOT` 均为 techxplore，再单独启用一项 Cron。不要直接上传本地预演文件，不使用手工 HTTP 刷新。真实试验至少跨两个自然日，观察实际定时调用结果、CPU、超限、D1 行、状态及更新时间。缺少实际单次 CPU 指标时保留未验证结论。任何来源拒绝、超额或未知费用均应停试；先撤销定时，再撤销绑定，删除临时服务与数据库，核对资源清单，保留不含题名的汇总。
-4. 生产启用另行审批。须先确认现有 main 自动部署保护、每个相关来源独立验收、迁移、日志和回退。授权后维护者才可在已有离线配置生成命令追加 `--daily-news=techxplore`，可选 `--news-fallback=<审核过的规范快照 SHA256>`。检查编译常量、运行时计划、唯一触发器、快照摘要和发布包。pair/all 分别需要额外来源及定时器审批。现有自动发布不会选择任何计划。回退先移除定时器，再撤销运行绑定并审核默认包。禁止部署旧配置或把测试文件放入网页资源。
-
-### 免费模型仅为备选
-
-新闻没有 AI 绑定、推理路径或摘要输出。现有账户 AI 和个人 API 均不复用。[Workers AI 定价](https://developers.cloudflare.com/workers-ai/platform/pricing/)列出全账号每日共享 10,000 Neurons，UTC 00:00 重置。将来只有单独批准、核实免费档模型资格、共享余额、[数据处理条款](https://developers.cloudflare.com/workers-ai/platform/data-usage/)及每个来源许可后才可试验。独立服务只允许已获许可的标题和短来源 ID，每 UTC 日原子领取一次、最多 9 条、含模板输入最多 2,048 token、输出最多 256 token，失败不重试。按 [Gemma 4 26B A4B](https://developers.cloudflare.com/workers-ai/models/gemma-4-26b-a4b-it/) 每百万输入 9,091、输出 27,273 的示例费率估算约 25.60 Neurons。费率和资格需届时重核。不接受付费切换、额外网关或个人密钥。模型只能生成标明来源的标题导读，不得处理用户数据、请求指令、外部工具或虚构正文。任何失败、注入、未知引用、超限或授权不明都应回退到规则统计。
+[定时事件文档](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)说明了事件延迟及停用条件。若无法核实权限、许可、免费额度或审核记录，保持现状。
