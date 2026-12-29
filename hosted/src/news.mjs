@@ -1,3 +1,8 @@
+import { onCron, readEdition } from './daily.mjs'
+
+// Optional offline build input only. A stale RSS binding must never start a refresh.
+const snapshot = typeof __HUB_REVIEWED_NEWS__ === 'string' ? JSON.parse(atob(__HUB_REVIEWED_NEWS__)) : null
+
 // Only the scheduler contacts publishers. Readers receive the shared, prebuilt edition.
 const feeds = [
   { id: 'deepmind', url: 'https://deepmind.google/blog/rss.xml', prefix: 'https://deepmind.google/blog/' },
@@ -167,10 +172,21 @@ export async function collect(db, now, fetcher) {
 // Wrangler substitutes a literal boolean. A stale cron, binding or cached
 // snapshot cannot enable the default bundle. Unbundled source is off as well.
 function enabled(env) {
-  return typeof __HUB_RSS_BUILD__ !== 'undefined' && __HUB_RSS_BUILD__ === true && env.NEWS_RSS === 'enabled'
+  return typeof __HUB_RSS_BUILD__ !== 'undefined' && __HUB_RSS_BUILD__ === true && !snapshot && env.NEWS_RSS === 'enabled'
+}
+
+function dailyPlan(env) {
+  return typeof __HUB_DAILY_BUILD__ !== 'undefined' && __HUB_DAILY_BUILD__ &&
+    env.NEWS_DAILY === __HUB_DAILY_BUILD__ && __HUB_DAILY_BUILD__
 }
 
 export async function scheduled(event, env) {
+  const plan = dailyPlan(env)
+  if (plan) {
+    event.noRetry?.()
+    await onCron(event, env, plan)
+    return
+  }
   if (!enabled(env) || event.cron !== '0 23 * * *') return
   await collect(env.DB, event.scheduledTime, fetch)
 }
@@ -178,6 +194,20 @@ export async function scheduled(event, env) {
 // Only reached after the same-origin and account checks in the router.
 export async function getNews(request, env) {
   if (request.method !== 'GET' || new URL(request.url).search) return new Response(null, { status: 405 })
+  const plan = dailyPlan(env)
+  if (plan) {
+    try {
+      return Response.json(await readEdition(env.DB, Date.now(), snapshot, plan),
+        { headers: { 'Cache-Control': 'no-store' } })
+    } catch {
+      if (!snapshot) return new Response(null, {status:503,headers:{'Cache-Control':'no-store'}})
+    }
+  }
+  if (snapshot) {
+    const cutoff = Date.now() - 30 * dayMs
+    return Response.json({ ...snapshot, ...(plan ? {dailyUnavailable:true} : {}), items: snapshot.items.filter(i => Date.parse(i.time) >= cutoff) },
+      { headers: { 'Cache-Control': 'no-store' } })
+  }
   const active = enabled(env)
   const cache = active ? await env.DB.prepare('SELECT snapshot FROM news_cache WHERE id=1').first() : null
   const data = cache?.snapshot ? JSON.parse(cache.snapshot) : { day: null, checked: null, sources: [], items: [] }

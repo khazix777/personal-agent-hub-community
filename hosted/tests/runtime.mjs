@@ -55,6 +55,7 @@ export default {
 }`
 export async function start(dir, fresh = true, options = {}) {
   const cfg = JSON.parse(readFileSync('wrangler.json'))
+  if (options.dailyPlan) cfg.vars.NEWS_DAILY = options.dailyPlan
   if (options.bundle === '.cache/rss-browser/worker.js') cfg.vars.NEWS_RSS = 'enabled'
   const mf = new Miniflare(
     convertV4MiniflareOptions({
@@ -103,6 +104,7 @@ export async function start(dir, fresh = true, options = {}) {
       if (fresh === true) {
         await migrate(db,'0004_chat')
         await migrate(db,'0005_news')
+        if (options.dailyPlan) await migrate(db,'0006_daily')
       }
     }
     return { db, stop: () => mf.dispose(), dispatchFetch: (...args) => mf.dispatchFetch(...args) }

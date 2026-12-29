@@ -1,4 +1,7 @@
 import { test } from 'node:test'
+import { createHash } from 'node:crypto'
+import { stageNews } from '../stage-news.mjs'
+import { stageDaily } from './dailystage.mjs'
 import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
@@ -22,15 +25,20 @@ const item = (title, url, at = now) => '<item><title>' + title + '</title><link>
 const feed = body => '<?xml version="1.0"?><rss version="2.0"><channel>' + body + '</channel></rss>'
 const lookup = async db => JSON.parse((await db.prepare('SELECT snapshot FROM news_cache').first()).snapshot)
 
-async function setup(t, outboundService, bundle, binding = 'enabled', fresh = true) {
+async function setup(t, outboundService, bundle, binding = 'enabled', fresh = true, daily='disabled') {
   const runtime = new Miniflare(convertV4MiniflareOptions({
     host: '127.0.0.1', port: 0, cf: false, compatibilityDate: '2026-10-01',
     compatibilityFlags: ['nodejs_compat'],
-    bindings: { ORIGIN: origin, NEWS_RSS: binding },
+    bindings: { ORIGIN: origin, NEWS_RSS: binding, NEWS_DAILY:daily },
     modules: bundle ? [
       { type: 'ESModule', path: 'test.mjs', contents: `
         import worker from './worker.mjs'
-        export default {async fetch(req,env) {
+        export default {async scheduled(event,env) {
+          // Keep the fake clock confined to the scheduled test event.
+          const clock = Date.now
+          Date.now = () => event.scheduledTime
+          try { await worker.scheduled(event,env) } finally { Date.now = clock }
+        }, async fetch(req,env) {
           const path = new URL(req.url).pathname
           if (path.startsWith('/api/')) return worker.fetch(req,env)
           const cron = path === '/wrong' ? '1 23 * * *' : '0 23 * * *'
@@ -197,15 +205,26 @@ test('news: generated deployment config defaults off even with AI or ambient fla
       'example','--workers-free',...flags],{cwd,stdio:'pipe',env:{NEWS_RSS:'enabled',HUB_NEWS:'1'}})
     return JSON.parse(readFileSync(resolve(cwd,'wrangler.live.json')))
   }
-  const opt = generate('--enable-news-rss')
-  assert.equal(opt.define.__HUB_RSS_BUILD__, 'true')
-  assert.equal(opt.vars.NEWS_RSS, 'enabled')
+  assert.throws(()=>generate('--enable-news-rss'))
+  assert.throws(()=>generate('--daily-news=unknown'))
+  assert.throws(()=>generate('--daily-news=techxplore','--daily-news=all'))
+  assert.throws(()=>generate('--news-fallback=invalid'))
+  const opt = generate('--daily-news=techxplore')
+  assert.equal(opt.define.__HUB_RSS_BUILD__, 'false')
+  assert.equal(opt.vars.NEWS_RSS, 'disabled')
+  assert.equal(opt.define.__HUB_DAILY_BUILD__, '"techxplore"')
+  assert.equal(opt.vars.NEWS_DAILY, 'techxplore')
+  assert.deepEqual(generate('--daily-news=all').triggers.crons,['0 23 * * *','3 23 * * *','7 23 * * *'])
+  assert.deepEqual(generate('--daily-news=pair').triggers.crons,['0 23 * * *','3 23 * * *'])
   assert.deepEqual(opt.triggers, {crons:['0 23 * * *']})
   assert.equal(opt.ai, undefined)
   for (const output of [generate(),generate('--free-ai')]) {
     assert.equal(output.triggers, undefined)
     assert.equal(output.define.__HUB_RSS_BUILD__, 'false')
     assert.equal(output.vars.NEWS_RSS,'disabled')
+    assert.equal(output.vars.NEWS_DAILY,'disabled')
+    assert.equal(output.define.__HUB_REVIEWED_NEWS__,'null')
+    assert.equal(output.define.__HUB_DAILY_BUILD__,'false')
   }
   assert.throws(()=>generate('--enable-rss'))
   assert.throws(()=>generate('--enable-news-rss','--enable-news-rss'))
@@ -251,4 +270,90 @@ test('news: stale timers, unexpected bindings and old editions fail closed befor
   // Raw code defaults off when build substitution is missing.
   const db = {prepare(){assert.fail('unexpected SQL')}}
   await worker.scheduled({cron:'0 23 * * *',scheduledTime:now},{DB:db,NEWS_RSS:'enabled'})
+})
+
+test('news: reviewed snapshot requires authentication and uses neither the news table nor publishers', async t => {
+  const fixture = execFileSync(process.platform === 'win32' ? 'python' : 'python3',
+    ['-I','-B','-S','../tools/news_research/test_snapshot.py','--fixture'])
+  const digest = createHash('sha256').update(fixture).digest('hex')
+  assert.throws(() => stageNews(fixture,'0'.repeat(64)))
+  const bundle = stageNews(fixture,digest)
+  t.after(() => rmSync(bundle,{recursive:true,force:true}))
+  let calls = 0
+  const {db,runtime} = await setup(t, () => { calls++; return new Response(null,{status:503}) }, bundle,'enabled',false)
+  const a = await account(db), b = await account(db)
+  const read = (headers, method = 'GET', suffix = '') => runtime.dispatchFetch(
+    origin + '/api/news' + suffix, {headers, method})
+  assert.equal((await read({})).status,401)
+  assert.equal((await read({...a,'X-Hub-Session':b['X-Hub-Session']})).status,401)
+  assert.equal((await read({...a,'Sec-Fetch-Site':'cross-site'})).status,403)
+  assert.equal((await read(a,'POST')).status,404)
+  assert.equal((await read(a,'GET','?url=example')).status,404)
+  assert.equal(await (await runtime.dispatchFetch(origin+'/')).text(),'ok')
+  const response = await read(a)
+  assert.equal(response.headers.get('cache-control'),'no-store')
+  const snapshot = await response.json()
+  assert.deepEqual(snapshot, await (await read(b)).json())
+  const definition = JSON.parse(readFileSync(bundle + '/news-define.json','utf8'))
+  assert.deepEqual(Object.keys(definition),['__HUB_REVIEWED_NEWS__'])
+  const value = JSON.parse(definition.__HUB_REVIEWED_NEWS__)
+  assert.deepEqual(JSON.parse(Buffer.from(value,'base64').toString('ascii')),snapshot)
+  assert.equal(snapshot.mode,'snapshot')
+  assert.equal(snapshot.items.length,3)
+  assert.deepEqual(snapshot.items.map(i => i.title),['AI demo 0','AI demo 1','AI demo 2'])
+  assert.equal(calls,0)
+})
+
+test('news: packaged one-source scheduled event, static fallback, mismatch and database outage', async t => {
+  const bundle = stageDaily(t,'techxplore',true)
+  const urls = []
+  const scheduledTime = new Date()
+  scheduledTime.setUTCHours(23,0,0,0)
+  if (scheduledTime > new Date()) scheduledTime.setUTCDate(scheduledTime.getUTCDate()-1)
+  const fetcher = req => {
+    urls.push(req.url)
+    assert.equal(req.headers.get('Cookie'),null)
+    assert.equal(req.headers.get('Authorization'),null)
+    return xml(feed(item('AI synthetic latest','https://techxplore.com/news/2026-03-sample.html',scheduledTime.getTime())))
+  }
+  for (const daily of ['all','techxplore']) {
+    const {db,runtime} = await setup(t,fetcher,bundle,'disabled',true,daily)
+    const a = await account(db)
+    const read = async () => {
+      const response = await runtime.dispatchFetch(origin+'/api/news',{headers:a})
+      assert.equal(response.status,200)
+      assert.equal(response.headers.get('cache-control'),'no-store')
+      return response.json()
+    }
+    const missing = await read()
+    assert.equal(missing.mode,'snapshot')
+    assert.equal(Boolean(missing.dailyUnavailable),daily==='techxplore')
+    await migrate(db,'0006_daily')
+    const initial = await read()
+    if (daily==='techxplore') {
+      assert.equal(initial.sources[0].origin,'snapshot')
+      assert.equal(initial.sources[0].status,'waiting')
+      assert.equal(initial.items.length,1)
+    }
+    assert.equal(urls.length,0)
+    const scheduled = async cron => {
+      const result = await (await runtime.getWorker()).scheduled({cron,scheduledTime})
+      assert.equal(result.outcome,'ok')
+    }
+    await scheduled('3 23 * * *')
+    assert.equal(urls.length,0)
+    await scheduled('0 23 * * *')
+    await scheduled('0 23 * * *')
+    const result = await read()
+    if (daily==='all') {
+      assert.equal(result.mode,'snapshot')
+      assert.equal(urls.length,0)
+    } else {
+      assert.deepEqual(urls,['https://techxplore.com/rss-feed/machine-learning-ai-news/'])
+      assert.equal(result.mode,'daily')
+      assert.equal(result.sources[0].status,'ok')
+      assert.equal(result.items[0].title,'AI synthetic latest')
+      assert.equal(result.fallbackChecked,null)
+    }
+  }
 })

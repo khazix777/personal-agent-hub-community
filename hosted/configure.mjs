@@ -1,4 +1,6 @@
-// Generates a local deployment file. No logins, network requests or uploads.
+// Local configuration only. No logins, network requests or uploads.
+import { schedule } from './src/daily.mjs'
+import { readEdition, verifiedView } from './stage-news.mjs'
 import { readFileSync, writeFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 const [account, database, subdomain, plan, ...flags] = process.argv.slice(2)
@@ -9,7 +11,10 @@ assert(
   '请核对个人 workers.dev 子域名',
 )
 assert.equal(plan, '--workers-free', '只允许明确确认的个人 Workers Free 账户')
-assert(flags.every(f => f === '--free-ai' || f === '--enable-news-rss') && new Set(flags).size === flags.length)
+const daily = flags.filter(f => f.startsWith('--daily-news='))
+const backup = flags.filter(f => f.startsWith('--news-fallback='))
+assert(daily.length <= 1 && backup.length <= daily.length)
+assert(flags.every(f => f === '--free-ai' || daily.includes(f) || backup.includes(f)) && new Set(flags).size === flags.length)
 const ai = flags.includes('--free-ai')
 assert.equal(JSON.parse(readFileSync('../package.json')).name, 'personal-agent-hub-community')
 const cfg = JSON.parse(readFileSync('wrangler.json'))
@@ -17,10 +22,20 @@ const cfg = JSON.parse(readFileSync('wrangler.json'))
 assert.equal(cfg.triggers, undefined)
 assert.equal(cfg.define.__HUB_RSS_BUILD__, 'false')
 assert.equal(cfg.vars.NEWS_RSS, 'disabled')
-if (flags.includes('--enable-news-rss')) {
-  cfg.define.__HUB_RSS_BUILD__ = 'true'
-  cfg.vars.NEWS_RSS = 'enabled'
-  cfg.triggers = { crons: ['0 23 * * *'] }
+assert.equal(cfg.define.__HUB_DAILY_BUILD__, 'false')
+assert.equal(cfg.define.__HUB_REVIEWED_NEWS__, 'null')
+assert.equal(cfg.vars.NEWS_DAILY, 'disabled')
+if (daily.length) {
+  const plan = daily[0].slice('--daily-news='.length)
+  const crons = schedule(plan)
+  assert(crons.length, 'Unknown news plan')
+  cfg.define.__HUB_DAILY_BUILD__ = JSON.stringify(plan)
+  cfg.vars.NEWS_DAILY = plan
+  cfg.triggers = { crons }
+  if (backup.length) {
+    const digest = backup[0].slice('--news-fallback='.length)
+    cfg.define.__HUB_REVIEWED_NEWS__ = JSON.stringify(verifiedView(readEdition(), digest).toString('base64'))
+  }
 }
 cfg.account_id = account
 cfg.d1_databases[0].database_id = database
