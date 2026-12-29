@@ -16,7 +16,7 @@ jobs:
       github.event.repository.private == false &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.number == 18 &&
-      github.event.before == '2d7ac7e4b764291668c9405ca52a522e230cc58b' &&
+      github.event.before == '46a2e63acf02d673e0098241704b0c2947fb4ab1' &&
       github.head_ref == 'research/news-feed-readability' &&
       github.event.pull_request.base.sha == '5333efa956d5b5617ac365bccf6136ec6002fa20' &&
       github.actor == 'khazix777' && github.triggering_actor == 'khazix777' &&
@@ -38,8 +38,13 @@ jobs:
           git remote add origin https://github.com/khazix777/personal-agent-hub-community.git
           git -c credential.helper= fetch -q --no-tags --depth=1 --filter=blob:none origin "$REVISION"
           [[ "$(git rev-parse FETCH_HEAD)" == "$REVISION" ]]
-          for file in probe.py test_probe.py; do
+          for file in probe.py test_probe.py snapshot.py test_snapshot.py; do
             git -c credential.helper= show "FETCH_HEAD:tools/news_research/$file" > "$file"
           done
           python3 -I -B -S test_probe.py
-          python3 -I -B -S probe.py --check-specialist-feeds
+          python3 -I -B -S test_snapshot.py
+          python3 -I -B -S probe.py --check-specialist-feeds | tee samples.ndjson
+          python3 -I -B -S snapshot.py --prepare < samples.ndjson > reviewed.json
+          digest="$(sha256sum reviewed.json | cut -d' ' -f1)"
+          python3 -I -B -S snapshot.py --verify "$digest" < reviewed.json > /dev/null
+          python3 -I -B -S -c 'import json; rows=json.load(open("reviewed.json"))["items"]; print("Sources", len(set(i["source"] for i in rows)), "titles", len(rows)); raise SystemExit(len(set(i["source"] for i in rows)) < 2)'

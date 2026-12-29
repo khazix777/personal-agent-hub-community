@@ -66,10 +66,21 @@ class ProbeTests(unittest.TestCase):
 
     def test_specialist(self):
         url = "https://news.mit.edu/2026/example"
-        rows = parse(item("Synthetic study", url) * 5 + item(url=url + "-2"), "MIT News")["sample"]
+        self.assertEqual(parse(item("Synthetic study", url), "MIT News")["sample"], [])
+        rows = parse(item("Synthetic study on AI", url) * 5 + item(url=url + "-2"), "MIT News")["sample"]
         self.assertEqual([r["url"] for r in rows], [url, url + "-2"])
         self.assertEqual(rows[0]["kind"], "research-news")
         self.assertEqual(parse(item(url=url.replace("https:", "http:")), "MIT News")["sample"], [])
+
+    def test_news_index(self):
+        url = "https://techxplore.com/news/2026-03-example-ai.html"
+        title = "AI in new devices — a demo"
+        date = "Mon, 30 Mar 2026 02:15:00 EDT"
+        rows = parse(item(title, url, date), "TechXplore.com")["sample"]
+        self.assertEqual(rows, [dict(source="TechXplore.com", title=title, url=url,
+                                     time="2026-03-30T06:15:00Z", kind="technology-news")])
+        for link in [url.upper(), url + "?abc", url.replace("news", "partners")]:
+            self.assertFalse(parse(item(title, link), "TechXplore.com")["sample"])
 
     def test_atom(self):
         data = b"""<feed xmlns="http://www.w3.org/2005/Atom"><entry>

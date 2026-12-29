@@ -14,6 +14,8 @@ from xml.parsers import expat
 
 LIMIT = 96 * 1024
 TOPICS = {
+    "TechXplore.com": ("https://techxplore.com/rss-feed/machine-learning-ai-news/",
+                       r"https://techxplore\.com/news/[0-9]{4}-[0-9]{2}-[a-z0-9-]+\.html"),
     "MIT News": ("https://news.mit.edu/topic/mitartificial-intelligence2-rss.xml",
                  r"https://news\.mit\.edu/[0-9]{4}/[A-Za-z0-9_-]+/?"),
     "GOV.UK": ("https://www.gov.uk/search/news-and-communications.atom?keywords=artificial+intelligence",
@@ -29,7 +31,7 @@ GENERAL = {
 }
 SOURCES = {**GENERAL, **TOPICS}
 AI = re.compile(r"\b(?:ai|genai|artificial intelligence|machine learning|neural networks?|"
-                r"large language models?|llms?|deep learning)\b", re.I | re.ASCII)
+                r"large language models?|llms?|deep learning|openai|generative ai|chatgpt|ai-powered)\b", re.I | re.ASCII)
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -47,7 +49,7 @@ def utc(value):
 
 def metadata(source, item, now):
     """No guessed dates, redirects, markup, descriptions or links to third parties."""
-    title = " ".join(item["title"].split())
+    title = item["title"].strip()
     url = item["link"].strip()
     date = item["pubDate"].strip()
     if (not 1 <= len(title) <= 220 or len(url) > 370 or len(date) > 60
@@ -58,13 +60,13 @@ def metadata(source, item, now):
     if re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|[+-]\d\d:\d\d)", date):
         when = datetime.fromisoformat(date)
     else:
-        if not re.fullmatch(r"(?:[A-Za-z]{3}, )?\d{1,2} [A-Za-z]{3} \d{4} \d\d:\d\d:\d\d (?:[+-]\d{4}|UTC|GMT)", date):
+        if not re.fullmatch(r"(?:[A-Za-z]{3}, )?\d{1,2} [A-Za-z]{3} \d{4} \d\d:\d\d:\d\d (?:[+-]\d{4}|UTC|GMT|EDT|EST)", date):
             reject()
         when = parsedate_to_datetime(date)
     if when.tzinfo is None or when > now or when < now - timedelta(days=30):
         reject()
     kind = {"arXiv cs.AI": "preprint-announcement", "MIT News": "research-news",
-            "GOV.UK": "policy-update"}.get(source, "agency-news")
+            "GOV.UK": "policy-update", "TechXplore.com": "technology-news"}.get(source, "agency-news")
     return {"source": source, "title": title, "url": url, "time": utc(when),
             "kind": kind}
 
@@ -137,7 +139,7 @@ def parse(source, data, now, prefix=False):
                     pass
                 else:
                     valid += 1
-                    if ((source in ("arXiv cs.AI", "MIT News") or AI.search(row["title"]))
+                    if ((source == "arXiv cs.AI" or AI.search(row["title"]))
                             and len(rows) < (3 if source in TOPICS else 1)
                             and all(old["url"] != row["url"] for old in rows)):
                         rows.append(row)
