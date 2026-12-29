@@ -178,3 +178,37 @@ def test_general_google_feed_filters_unrelated_titles(tmp_path):
         assert next(row for row in snapshot["sources"] if row["id"] == "google")["status"] == "ok"
         assert [row["title"] for row in snapshot["items"]] == (
             ["Field research", "AI-powered tools", "Machine learning for maps"] if offset else [])
+
+
+def test_reviewed_snapshot_session_and_failure(tmp_path, monkeypatch):
+    from hashlib import sha256
+    from tools.news_research.test_snapshot import examples, snapshot
+    now = datetime.now(UTC)
+    raw = snapshot.encode(snapshot.refresh(examples(now), now))
+    reviewed = tmp_path / "reviewed.json"
+    reviewed.write_bytes(raw)
+    monkeypatch.setattr(bulletin, "REVIEWED", reviewed)
+    monkeypatch.setenv("HUB_NEWS", "1")  # Even a stale scheduler setting cannot start external reads.
+    monkeypatch.setenv("HUB_NEWS_SNAPSHOT_SHA256", sha256(raw).hexdigest())
+    database = tmp_path / "news.sqlite3"
+    service = Bulletin(database)
+    assert not service.enabled
+    asyncio.run(service.run(asyncio.Event()))
+    app = create_app(database)
+    assert local_client(app).get("/api/news").status_code == 401
+    a, b = register(app, "aaa"), register(app, "bbb")
+    edition = a.get("/api/news")
+    assert edition.headers["cache-control"] == "no-store"
+    assert edition.json() == b.get("/api/news").json()
+    assert edition.json()["mode"] == "snapshot" and len(edition.json()["items"]) == 3
+    assert a.get("/api/news", headers={"x-hub-session": b.headers["x-hub-session"]}).status_code == 401
+    assert a.get("/api/news?refresh=true").status_code >= 400
+    assert a.get("/api/news", headers={"sec-fetch-site": "cross-site"}).status_code == 403
+    assert not service.path.exists()
+    reviewed.write_bytes(raw + b" ")
+    rejected = Bulletin(database)
+    assert not rejected.enabled and rejected.snapshot is None
+    assert a.get("/api/news").json() == edition.json()  # no hot file reads
+    reviewed.unlink()
+    reviewed.symlink_to(tmp_path / "other")
+    assert Bulletin(database).snapshot is None
