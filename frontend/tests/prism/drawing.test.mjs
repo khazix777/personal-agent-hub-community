@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { buildSync } from 'esbuild'
-import { Animator, heightScale } from '../../src/modules/prism/animation.ts'
+import { Animator, heightScale, stagePositions } from '../../src/modules/prism/animation.ts'
 import { createBattle } from '../../src/modules/prism/battle.ts'
 import frames from '../../src/modules/prism/frames.json' with { type: 'json' }
 
@@ -25,31 +25,22 @@ function context(canvas={width:1600,height:840}) {
   }
 }
 
-function setup(t,cache=false) {
-  const surfaces=[]
+function setup(t) {
   const original=Object.getOwnPropertyDescriptor(globalThis,'OffscreenCanvas')
   t.after(()=>{
     if(original) Object.defineProperty(globalThis,'OffscreenCanvas',original)
     else delete globalThis.OffscreenCanvas
   })
-  class Surface extends EventTarget {
-    constructor(width,height) {
-      super()
-      this.width=width
-      this.height=height
-      this.ctx=context(this)
-      surfaces.push(this)
-    }
-    getContext(){return this.ctx}
+  globalThis.OffscreenCanvas=class {
+    constructor(){assert.fail('creating an intermediate surface during combat')}
   }
-  globalThis.OffscreenCanvas=cache?Surface:undefined
   const battle=createBattle(1,{kind:0,core:1,gear:-1,level:0})
   const actor=battle.left[0]
   const stage=new Theatre()
   const screen=context()
   const images=frames.map((_,kind)=>({kind}))
   const draw=(reduced=false,fall=0)=>stage.draw(screen,images,battle,reduced,fall)
-  return {stage,images,screen,battle,actor,draw,surfaces}
+  return {stage,images,screen,battle,actor,draw}
 }
 
 test('extra refreshes cannot insert idle poses between steps, but a blocked step stops',t=>{
@@ -114,57 +105,44 @@ test('recoil cannot mask a committed strike, recovery, guard, dash or knockout',
   assert.equal(pose(),69)
 })
 
-test('dash ghosts and repeated poses reuse a single scaled crop with the original foot anchor',t=>{
-  const {draw,actor,battle,screen,surfaces}=setup(t,true)
+test('dash ghosts keep the original source, fractional foot anchor and spacing',t=>{
+  const {draw,actor,images,screen}=setup(t)
   Object.assign(actor,{action:'dash',dashTime:.18,dashDir:1,progress:.5})
   draw()
-  battle.time=.01
-  draw()
-  assert.equal(surfaces.length,2)
-  assert.equal(screen.draws.length,10)
-  const sheet=screen.draws.at(-1)[0]
-  assert.equal(sheet.ctx.draws.length,1)
-  const [src,sx,sy,w,h,left,top,width,height]=sheet.ctx.draws[0]
-  assert.equal(src.kind,0)
-  const [x,y,cw,ch,ox,oy]=frames[0][50]
-  assert.deepEqual([sx,sy,w,h],[x,y,cw,ch])
+  const [x,y,w,h,ox,oy]=frames[0][50]
   const scale=heightScale(0)/180
-  assert.deepEqual([width,height],[cw*scale,ch*scale])
-  const main=screen.draws.at(-1)
-  assert.equal(main[5]+left,-ox*scale)
-  assert.equal(main[6]+top,-oy*scale)
-  assert.deepEqual(screen.draws.slice(-4).map(d=>d[5]-main[5]),[-108,-72,-36,0])
+  assert.equal(screen.draws.length,5)
+  for(const [index,shift] of [-108,-72,-36,0].entries()){
+    assert.deepEqual(screen.draws[index+1],[images[0],x,y,w,h,-ox*scale+shift,-oy*scale,w*scale,h*scale])
+  }
   draw(true)
-  assert.equal(screen.draws.length,12)
+  assert.equal(screen.draws.length,7)
+  assert.deepEqual(screen.draws.at(-1),screen.draws[4])
 })
 
-test('all poses fit the bounded pool and context loss falls back to direct drawing',t=>{
-  const {draw,actor,images,battle,screen,surfaces}=setup(t,true)
-  for(let kind=0;kind<frames.length;kind++) {
-    const scale=heightScale(kind)/180
-    for(const [,,w,h,x,y] of frames[kind]) {
-      assert.ok(Math.ceil(x*scale)+Math.ceil((w-x)*scale)<=400)
-      assert.ok(Math.ceil(y*scale)+Math.ceil((h-y)*scale)<=400)
-    }
-    actor.kind=kind
-    for(let i=0;i<14;i++) {
-      Object.assign(actor,{action:'skill',progress:i/13})
-      battle.time+=.01
+test('bow attack, skill and core draw every windup pose directly, even with OffscreenCanvas available',t=>{
+  const {draw,actor,images,battle,screen}=setup(t)
+  actor.kind=2
+  actor.x+=.375
+  const [hero]=stagePositions(actor.x,battle.right[0].x)
+  const scale=heightScale(2)/180
+  const translations=[]
+  screen.translate=(x,y)=>translations.push([x,y])
+  for(const [casting,first,last] of [['attack',16,22],['skill',28,35],['core',28,35]]){
+    for(let frame=first;frame<=last;frame++){
+      const progress=(frame-first)/(last-first)
+      Object.assign(actor,{action:casting==='attack'?'attack':'skill',casting,
+        progress:.58*progress,duration:.3,windup:.3*(1-progress)})
+      battle.time+=1/60
+      translations.length=screen.draws.length=0
       draw()
+      const [x,y,w,h,ox,oy]=frames[2][frame]
+      assert.equal(screen.draws.length,2)
+      assert.deepEqual(screen.draws[1],[images[2],x,y,w,h,-ox*scale,-oy*scale,w*scale,h*scale])
+      assert.deepEqual(translations[1],[hero,675])
+      assert.ok(translations[2].every(Number.isFinite))
     }
   }
-  assert.ok(surfaces.length>0 && surfaces.length<=20)
-  for(const cell of surfaces) {
-    assert.ok(cell.width<=400 && cell.height<=400)
-    for(const [, , , , ,x,y,w,h] of cell.ctx.draws) {
-      assert.ok(x>=0 && y>=0 && x+w<=cell.width && y+h<=cell.height)
-    }
-  }
-  assert.ok(screen.draws.every(draw=>surfaces.includes(draw[0])))
-  surfaces[0].dispatchEvent(new Event('contextlost'))
-  battle.time+=.01
-  draw()
-  assert.equal(screen.draws.at(-1)[0],images[actor.kind])
 })
 
 test('damage does not obscure a skill label over the same fighter or lift the other side',t=>{

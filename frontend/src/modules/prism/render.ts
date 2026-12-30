@@ -16,67 +16,6 @@ const limit = (x:number, low=0, high=1)=>Math.max(low,Math.min(high,x))
 const tau = Math.PI*2
 type Context = CanvasRenderingContext2D
 
-// One complete walking cycle for both fighters. Only cropped poses ever enter
-// this pool. 20 × 400 × 400 RGBA pixels cost at most 12.21 MiB per duel.
-const cellSize=400
-const cellCount=20
-interface Pose {
-  context: OffscreenCanvasRenderingContext2D
-  source: HTMLImageElement
-  x: number
-  y: number
-  width: number
-  height: number
-}
-
-class PoseCache {
-  private recent=new Map<number,Pose>()
-  private direct=typeof OffscreenCanvas==='undefined'
-
-  get(source:HTMLImageElement,kind:number,frame:number) {
-    if(this.direct) return
-    const key=kind*frames[0].length+frame
-    let pose=this.recent.get(key)
-    if(pose) {
-      this.recent.delete(key)
-      if(pose.source===source) {
-        this.recent.set(key,pose)
-        return pose
-      }
-    }
-    const [sx,sy,w,h,ox,oy]=frames[kind][frame]
-    const scale=heightScale(kind)/180
-    // Keep the exact scale and foot anchor, including their fractional parts.
-    const x=Math.ceil(ox*scale), y=Math.ceil(oy*scale)
-    const width=x+Math.ceil((w-ox)*scale), height=y+Math.ceil((h-oy)*scale)
-    if(width>cellSize || height>cellSize) return
-    if(!pose && this.recent.size===cellCount) {
-      const [old,slot]=this.recent.entries().next().value!
-      this.recent.delete(old)
-      pose=slot
-    }
-    if(!pose) {
-      const canvas=new OffscreenCanvas(cellSize,cellSize)
-      const context=canvas.getContext('2d')
-      if(!context) {
-        this.direct=true
-        return
-      }
-      canvas.addEventListener('contextlost',()=>{
-        this.direct=true
-        this.recent.clear()
-      },{once:true})
-      pose={context,source,x,y,width,height}
-    } else {
-      pose.context.clearRect(0,0,cellSize,cellSize)
-      Object.assign(pose,{source,x,y,width,height})
-    }
-    pose.context.drawImage(source,sx,sy,w,h,x-ox*scale,y-oy*scale,w*scale,h*scale)
-    this.recent.set(key,pose)
-    return pose
-  }
-}
-
 // Drawing-hand coordinates projected from the bow rig at each wind-up frame.
 // The arrow is a light effect, attached to the serving until the damage tick.
 const nocks=[
@@ -108,22 +47,15 @@ function arrow(c:Context,frame:number,color:string){
   c.restore()
 }
 
-function model(c:Context, cache:PoseCache, images:HTMLImageElement[], f:Fighter, x:number, frame:number, time:number, reduce:boolean) {
+// Draw each pose straight from the decoded sheet. Preparing an intermediate
+// surface on the first frame of a new pose stalls rapid bow attacks.
+function model(c:Context, images:HTMLImageElement[], f:Fighter, x:number, frame:number, time:number, reduce:boolean) {
   const dir=f.side?-1:1, color=colors[f.kind]
-  const cached=cache.get(images[f.kind],f.kind,frame)
   const [sx,sy,w,h,ox,oy]=frames[f.kind][frame]
   const scale=heightScale(f.kind)/180
-  const pose=(shift=0)=>{
-    if(cached) {
-      const {context,x,y,width,height}=cached
-      c.drawImage(context.canvas,0,0,width,height,shift-x,-y,width,height)
-    } else {
-      c.drawImage(images[f.kind],sx,sy,w,h,-ox*scale+shift,-oy*scale,w*scale,h*scale)
-    }
-  }
+  const pose=(shift=0)=>c.drawImage(images[f.kind],sx,sy,w,h,-ox*scale+shift,-oy*scale,w*scale,h*scale)
   c.save()
-  // A cached pose is already filtered. Blit it on a pixel boundary.
-  c.translate(cached?Math.round(x):x,foot)
+  c.translate(x,foot)
   c.scale(dir,1)
   c.fillStyle='#031020aa'
   c.beginPath()
@@ -202,7 +134,6 @@ const labelAnchor = (e:Effect) => e.type==='cast' ? e.from : e.x
 export class Theatre {
   private effects:Flash[]=[]
   private poses=new Animator()
-  private cache=new PoseCache()
   private lastBattle?:Battle
   private lastContext?:Context
   private lastTime=-1
@@ -259,8 +190,8 @@ export class Theatre {
     const gap=enemy.x-hero.x
     lane(c,hero,left,gap)
     lane(c,enemy,right,gap)
-    model(c,this.cache,images,enemy,right,this.poses.frame(enemy,right,time,reduced,fall,repaint),time,reduced)
-    model(c,this.cache,images,hero,left,this.poses.frame(hero,left,time,reduced,fall,repaint),time,reduced)
+    model(c,images,enemy,right,this.poses.frame(enemy,right,time,reduced,fall,repaint),time,reduced)
+    model(c,images,hero,left,this.poses.frame(hero,left,time,reduced,fall,repaint),time,reduced)
     const project=(x:number)=>x+(Math.abs(x-hero.x)<Math.abs(x-enemy.x)?left-hero.x:right-enemy.x)
     let keep=0
     for(const e of this.effects){
