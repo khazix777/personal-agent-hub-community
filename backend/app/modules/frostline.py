@@ -19,7 +19,26 @@ class Frostline(BaseModel):
     gear: list[Annotated[int, Field(ge=0, le=3)]] = Field(min_length=3, max_length=3)
     medals: list[Annotated[int, Field(ge=0, le=7)]] = Field(min_length=3, max_length=3)
     times: list[Leaderboard] = Field(min_length=6, max_length=6)
-    scores: list[Score] = Field(min_length=6, max_length=6)
+    scores: list[Score] = Field(min_length=6, max_length=42)
+
+    @field_validator("scores")
+    @classmethod
+    def challenge_records(cls, scores: list[int]) -> list[int]:
+        # Six classic boards, followed only on a challenge finish by six blocks
+        # of six boards each (three mountains x two difficulty levels).
+        if len(scores) == 6:
+            return scores
+        if len(scores) != 42:
+            raise ValueError("成绩必须为 6 或 42 项")
+        if any(n > 999 for n in scores[12:18]):
+            raise ValueError("连招次数超出范围")
+        if any(n > 3 for n in scores[18:24] + scores[36:42]):
+            raise ValueError("挑战星数超出范围")
+        if any(n > cap for n, cap in zip(scores[24:30], (12, 15, 15) * 2)):
+            raise ValueError("采晶数量超出赛道上限")
+        if any(ms != 0 and not 1000 <= ms <= 999_999 for ms in scores[30:36]):
+            raise ValueError("采晶用时超出范围")
+        return scores
 
     @field_validator("times")
     @classmethod

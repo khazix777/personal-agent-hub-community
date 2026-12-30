@@ -3,7 +3,8 @@ import { neutral } from './run.ts'
 
 const keys: Record<string,string> = {
   ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',
-  ArrowUp:'tuck',KeyW:'tuck',ArrowDown:'brake',KeyS:'brake',Space:'action'
+  ArrowUp:'tuck',KeyW:'tuck',ArrowDown:'brake',KeyS:'brake',Space:'action',
+  KeyQ:'spinLeft',KeyE:'spinRight',KeyZ:'grab',KeyX:'cross'
 }
 
 export function controls() {
@@ -14,7 +15,9 @@ export function controls() {
   let owner: number | undefined
   function sync() {
     let left=false, right=false, tuck=false, brake=false
+    delete value.pose
     function add(cmd:string) {
+      if(cmd==='grab' || cmd==='cross') value.pose=cmd
       if(cmd==='left') left=true
       if(cmd==='right') right=true
       if(cmd==='tuck') tuck=true
@@ -28,13 +31,16 @@ export function controls() {
   }
   // A jump and a flip may both arrive between two draws. Keep their order
   // without auto-repeating a held button or carrying taps to another run.
-  function pulse() {
+  function pulse(cmd:string) {
+    if(cmd==='spinLeft' || cmd==='spinRight') value.spin=cmd==='spinLeft'?-1:1
+    if(cmd!=='action') return
     queued=Math.min(2,queued+1)
     value.action=true
   }
   return {
     value,
     consume() {
+      if(value.spin) delete value.spin
       if(queued>0) value.action=--queued>0
     },
     key(e:KeyboardEvent) {
@@ -44,7 +50,7 @@ export function controls() {
         if(e.altKey || e.ctrlKey || e.metaKey) return
         e.preventDefault()
         if(e.repeat || keyboard.has(e.code)) return
-        if(cmd==='action') pulse()
+        pulse(cmd)
         keyboard.add(e.code)
       } else if(!keyboard.delete(e.code)) return
       sync()
@@ -54,7 +60,7 @@ export function controls() {
       const el = e.currentTarget as HTMLElement
       el.setPointerCapture(e.pointerId)
       if(cmd==='drag') { owner=e.pointerId; origin=e.clientX; drag=0 }
-      if(cmd==='action') pulse()
+      pulse(cmd)
       pointers.set(e.pointerId,cmd)
       sync()
     },
@@ -73,6 +79,7 @@ export function controls() {
       keyboard.clear()
       owner=undefined
       drag=queued=0
+      delete value.spin
       value.action=false
       sync()
     }

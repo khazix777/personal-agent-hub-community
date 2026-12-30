@@ -3,7 +3,7 @@ import { createRider } from './rider.ts'
 import { cacheAlpine, createAlpine } from './alpine.ts'
 import { createPowder } from './powder.ts'
 import { contact, terrain } from './terrain.ts'
-import { createMotion } from './motion.ts'
+import { createMotion, skiTangent } from './motion.ts'
 import { type Trail } from './trail.ts'
 import type { Run } from './run.ts'
 
@@ -45,8 +45,7 @@ export function createScene(canvas: HTMLCanvasElement, trail: Trail, low: boolea
     const {s,x,time,lean,tuck,brake,impact,crash,height,gap,speed} = r
     const lip = r.air ? 0 : r.lip
     const ground = trail.elevation(s)
-    const slope = -Math.atan(trail.grade(s))
-    const tangent = slope + .23*Math.sqrt(lip/1.28)
+    const tangent = skiTangent(r,lip)
     const pose = motion(r)
     const air = pose.air
     skier.root.position.set(pose.x,ground + lip + height + .036,-s)

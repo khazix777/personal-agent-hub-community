@@ -110,6 +110,9 @@ def restore(db, game, revision, base):
 
 def persist(db, game, revision, previous, profile):
     data = profile.model_dump(exclude_unset=True)
+    if game == "frostline" and previous and len(data["scores"]) == 6:
+        # A classic-only client cannot replace records it did not send.
+        data["scores"].extend(previous["scores"][6:])
     if game == "spark" and previous and "strategy" in previous:
         data.setdefault("strategy", previous["strategy"])
     if game in EXTENSIONS:

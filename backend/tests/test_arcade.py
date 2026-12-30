@@ -189,3 +189,33 @@ def test_new_campaign_authorization_and_restore(tmp_path, game, case):
     assert b.get(base).json() == {"revision": 0, "profile": None}
     reopened = local_client(create_app(path), cookies=a.cookies)
     assert reopened.get(base).json() == dict(payload, revision=1)
+
+
+def test_frostline_records_survive_restart_and_classic_clients(tmp_path):
+    fixtures = Path(__file__).resolve().parents[2] / "frontend/tests"
+    cases = json.loads((fixtures / "frostline/score-cases.json").read_text())
+    classic = json.loads((fixtures / "arcade/campaign-saves.json").read_text())["frostline"]["profile"]
+    extended = dict(classic, scores=cases["valid"])
+    path = tmp_path / "ski.sqlite3"
+    app = create_app(path)
+    a, b = register(app, "雪场甲"), register(app, "雪场乙")
+    url = "/api/arcade/frostline"
+    assert a.put(url, json=dict(revision=0, profile=classic)).json() == {"revision": 1}
+    assert a.get(url).json() == dict(revision=1, profile=classic)
+    assert a.put(url, json=dict(revision=1, profile=extended)).json() == {"revision": 2}
+    a = local_client(create_app(path), cookies=a.cookies)
+    assert a.get(url).json() == dict(revision=2, profile=extended)
+    assert b.get(url).json() == dict(revision=0, profile=None)
+    assert b.put(url, json=dict(revision=2, profile=classic)).status_code == 409
+    assert a.put(url, json=dict(revision=1, profile=classic)).status_code == 409
+    bad = [[0] * n for n in [*range(7, 42), 43, 84]]
+    for index, value in cases["invalidCells"]:
+        scores = cases["valid"].copy()
+        scores[index] = value
+        bad.append(scores)
+    for scores in bad:
+        payload = dict(revision=2, profile=dict(classic, scores=scores))
+        assert a.put(url, json=payload).status_code == 422
+    assert a.get(url).json() == dict(revision=2, profile=extended)
+    assert a.put(url, json=dict(revision=2, profile=dict(classic, sound=False))).json() == {"revision": 3}
+    assert a.get(url).json() == dict(revision=3, profile=dict(extended, sound=False))

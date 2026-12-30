@@ -18,10 +18,24 @@ const settings = { high: flag, sound: flag }
 const option = integer(2)
 const counter = integer(9_999_999_999)
 const victories = integer(999_999)
+// Each block covers three mountains on standard, then challenge difficulty.
+// The six classic scores stay unexpanded until a challenge is completed.
+function frostlineScores(scores) {
+  if (!Array.isArray(scores) || (scores.length !== 6 && scores.length !== 42)) return false
+  return scores.every((n, i) => {
+    if (!sparkScore(n)) return false
+    if (i < 12) return true
+    if (i < 18) return n <= 999
+    if (i < 24 || i >= 36) return n <= 3
+    if (i < 30) return n <= (i % 3 === 0 ? 12 : 15)
+    return n === 0 || (n >= 1000 && n <= 999_999)
+  })
+}
+
 const schemas = {
   frostline: {
     ...settings, hard: flag, calm: flag, xp: sparkScore,
-    gear: list(3, integer(3)), medals: list(3, integer(7)), scores: list(6, sparkScore),
+    gear: list(3, integer(3)), medals: list(3, integer(7)), scores: frostlineScores,
     times: list(6, (board) => Array.isArray(board) && board.length <= 5 &&
       board.every((ms, i) => integer(999_999, 1000)(ms) && (!i || ms >= board[i - 1]))),
   },
@@ -154,6 +168,9 @@ function load(game, row) {
 
 function split(game, incoming, previous, result) {
   const base = { ...incoming }
+  if (game === 'frostline' && base.scores.length === 6 && previous?.scores.length === 42) {
+    base.scores = base.scores.concat(previous.scores.slice(6))
+  }
   if (game === 'spark' && base.strategy === undefined && previous?.strategy !== undefined) {
     base.strategy = previous.strategy
   }
