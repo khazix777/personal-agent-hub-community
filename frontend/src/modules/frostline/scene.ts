@@ -45,7 +45,7 @@ export function createScene(canvas: HTMLCanvasElement, trail: Trail, low: boolea
     const {s,x,time,lean,tuck,brake,impact,crash,height,gap,speed} = r
     const lip = r.air ? 0 : r.lip
     const ground = trail.elevation(s)
-    const tangent = skiTangent(r)
+    const tangent = skiTangent(r,lip)
     const pose = motion(r)
     const air = pose.air
     skier.root.position.set(pose.x,ground + lip + height + .036,-s)

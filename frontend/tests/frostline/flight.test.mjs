@@ -125,3 +125,25 @@ test('launch pitch clears the lip without snapping the helmet at takeoff or land
   }
   assert.ok(landed>0 && r.hits===0)
 })
+
+test('classic steering and jumps need no challenge state or duplicate approach survey', () => {
+  const trail=new Trail(0), run=new Run(trail,false,[0,0,0]), motion=createMotion()
+  Object.defineProperty(run,'tricks',{get(){assert.fail('classic accessed a challenge scorecard')}})
+  const survey=trail.lip.bind(trail)
+  let reads=0
+  trail.lip=(...args)=>{ reads++; return survey(...args) }
+  for(let i=0;i<160;i++) {
+    run.step(dt,{...neutral(),action:i===0 || i===6})
+    motion(run)
+    skiTangent(run)
+  }
+  assert.equal(run.flips,1)
+  assert.equal(reads,0)
+  run.cursor=trail.features.findIndex(f=>f.kind==='jump')
+  run.s=run.next.s-3
+  run.x=trail.center(run.s)+run.next.offset
+  const lip=run.lip
+  assert.ok(lip>0)
+  assert.equal(skiTangent(run,lip),-Math.atan(trail.grade(run.s))+.23*Math.sqrt(lip/1.28))
+  assert.equal(reads,1)
+})

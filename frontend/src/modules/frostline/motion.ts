@@ -6,10 +6,11 @@ const smooth = (v:number) => v*v*(3-2*v)
 
 // Hold the tangent through takeoff. Dropping it in a single tick used
 // to kick the head and pole tips forward just as the boots left a lip.
-export function skiTangent(r:Run) {
+export function skiTangent(r:Run,lip=r.air ? 0 : r.lip) {
   const slope=-Math.atan(r.trail.grade(r.s))
   if(r.air) return slope + r.takeoffPitch*(1-smooth(clamp(r.flightAge/.18,0,1)))
-  return slope+(r.next?.kind==='launch' ? .29*Math.sqrt(r.lip/launchHeight) : .23*Math.sqrt(r.lip/1.28))
+  if (!lip) return slope
+  return slope+(r.next?.kind==='launch' ? .29*Math.sqrt(lip/launchHeight) : .23*Math.sqrt(lip/1.28))
 }
 
 // Kinematics for presentation only. The simulation owns scoring, hit tests,
@@ -33,9 +34,12 @@ export function createMotion() {
     frame.impact=Math.min(r.impact,(1-r.impact)*5)
     frame.crash=Math.min(r.crash,(1-r.crash)*7)
     const fraction=r.rotation/turn
+    const spin = r.freeride && r.air ? r.tricks.spin : 0
+    // Both axes use the same terrain prediction for this frame.
+    const airtime = fraction || spin ? r.airtime : 0
     frame.flip=0
     if(fraction>0) {
-      const remaining=r.airtime/r.flipDuration
+      const remaining=airtime/r.flipDuration
       if(previous===0 || fraction<previous) stalled=fraction+remaining<.94
       if(stalled) {
         // Throw the shoulders back but abandon the turn before hitting snow.
@@ -48,14 +52,14 @@ export function createMotion() {
     previous=fraction
     frame.spin=frame.grab=frame.cross=0
     if(r.freeride && r.air) {
-      const f=Math.abs(r.tricks.spin)/turn
+      const f=Math.abs(spin)/turn
       if(f>0) {
-        const remaining=r.airtime/spinPeriod
+        const remaining=airtime/spinPeriod
         if(!turning || f<turning) incomplete=f+remaining<.94
         const angle=incomplete ? 1.78*(f+remaining)*Math.sin(Math.PI*f/(f+remaining))**2
           : turn*smooth(Math.max(f,1-remaining*2))
         // A positive right turn faces +x from the downhill -z direction.
-        frame.spin=-Math.sign(r.tricks.spin)*angle
+        frame.spin=-Math.sign(spin)*angle
       }
       turning=f
       const lift=frame.air*smooth(clamp((r.height-.18)/.58,0,1))

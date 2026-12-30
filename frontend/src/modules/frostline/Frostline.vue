@@ -368,13 +368,14 @@ onUnmounted(()=>{
         <div v-if="r.freeride" class="fl-tip">Q / E 左右旋　按住 Z 抓板 · X 交叉板　空格 跳跃 / 翻转</div>
         <div v-else class="fl-tip">← → 压弯　↑ 蹲伏　↓ 刹车　空格 跳跃 / 翻转　P 暂停</div>
         <span class="fl-fps">{{ fps }} FPS</span>
-        <div v-if="r.freeride" class="fl-touch fl-airpad">
+        <!-- Button handlers read the stable input controller. Only the jump label changes in flight. -->
+        <div v-if="r.freeride" class="fl-touch fl-airpad" v-memo="[]">
           <button v-for="(label,cmd) in {spinLeft:'左旋',spinRight:'右旋',grab:'抓板',cross:'交叉'}" :key="cmd"
             :data-cmd="cmd" tabindex="-1" @pointerdown.prevent="input.down($event,cmd)">
             {{ label }}<small>{{ cmd==='grab'||cmd==='cross' ? '按住':'轻点' }}</small>
           </button>
         </div>
-        <div class="fl-touch">
+        <div class="fl-touch" v-memo="[r.air]">
           <button v-for="(label,cmd) in {left:'左',right:'右',brake:'刹车',tuck:'蹲伏',action:r.air?'翻转':'跳跃'}" :key="cmd"
             :data-cmd="cmd" tabindex="-1" @pointerdown.prevent="input.down($event,cmd)">{{ label }}</button>
         </div>

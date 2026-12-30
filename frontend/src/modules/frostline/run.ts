@@ -32,7 +32,9 @@ export class Run {
   flips = 0
   hits = 0
   cursor = 0
-  readonly tricks=new Routine()
+  readonly freeride: boolean
+  readonly stormSpeed: number
+  private routine?: Routine
   status: 'race' | 'finish' | 'caught' | 'timeout' = 'race'
   message = ''
   messageUntil = 0
@@ -54,6 +56,8 @@ export class Run {
 
   constructor(trail: Trail, hard: boolean, gear: number[], play: (name: Sound) => void = () => {}) {
     this.trail = trail
+    this.freeride = trail.mode !== 'race'
+    this.stormSpeed = [20.9,22.2,24.1][trail.id] + (hard ? 3.4 : 0)
     this.hard = hard
     this.gear = [...gear]
     this.play = play
@@ -61,7 +65,8 @@ export class Run {
     this.yaw = trail.yaw(0)
   }
 
-  get freeride() { return this.trail.mode!=='race' }
+  // A classic run never needs a challenge scorecard.
+  get tricks() { return this.routine ??= new Routine() }
   get remaining() {
     return Math.max(0,this.trail.info.par+(this.hard?-3:4)+this.tricks.bonusTime-this.time)
   }
@@ -72,7 +77,11 @@ export class Run {
   }
   get offset() { return this.x - this.trail.center(this.s) }
   get next() { return this.trail.features[this.cursor] }
-  get lip() { return this.trail.lip(this.s,this.offset,this.cursor) }
+  get lip() {
+    const kind = this.next?.kind
+    if (kind !== 'jump' && kind !== 'launch') return 0
+    return this.trail.lip(this.s,this.offset,this.cursor)
+  }
   get air() { return this.height > 0 }
   get flightAge() { return this.air ? this.time - this.takeoff : 0 }
   get flipDuration() { return .86 - this.gear[2] * .035 }
@@ -96,7 +105,6 @@ export class Run {
     return !this.rotating && !this.spoiled && this.airtime >= this.flipDuration
   }
   get closing() { return this.chase - this.speed*Math.cos(this.yaw) }
-  get stormSpeed() { return [20.9,22.2,24.1][this.trail.id] + (this.hard ? 3.4 : 0) }
   get win() { return this.status === 'finish' }
 
   private cue(text: string, sound: Sound, duration=1) {
@@ -198,7 +206,7 @@ export class Run {
   step(dt: number, input: Controls) {
     if (this.status !== 'race') return
     this.time += dt
-    if(this.freeride && this.time>this.tricks.chainUntil) this.tricks.combo=0
+    if (this.routine?.combo && this.time > this.routine.chainUntil) this.routine.combo = 0
     this.grace = Math.max(0,this.grace-dt)
     this.jumpLock = Math.max(0,this.jumpLock-dt)
     this.impact = Math.max(0,this.impact - dt*3)
@@ -248,8 +256,10 @@ export class Run {
     const rock=onLine && f?.kind==='rock'
     const spin=this.freeride ? input.spin : undefined
     this.rampPress = Math.max(0,this.rampPress-dt)
-    this.spinBuffer=Math.max(0,this.spinBuffer-dt)
-    if (!this.spinBuffer) this.rampSpin=undefined
+    if (this.spinBuffer > 0) {
+      this.spinBuffer = Math.max(0,this.spinBuffer-dt)
+      if (!this.spinBuffer) this.rampSpin = undefined
+    }
     if (this.air) this.fly(dt,input,rock || pillar)
     else if ((input.action || spin) && !this.crash && !this.jumpLock) {
       if (this.lip || ((f?.kind==='launch'||f?.kind==='jump') && onLine)) {
