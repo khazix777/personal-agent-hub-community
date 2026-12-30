@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { Trail } from './trail.ts'
+import { Trail, launchHeight, launchLength, threadEdge, threadHeight, type Feature } from './trail.ts'
 import { batchPiste, type Strip } from './pisteBatch.ts'
 
 type V = [number, number, number]
@@ -95,6 +95,97 @@ function groom() {
   return texture
 }
 
+type Surface = (s:number, x:number, height?:number) => V
+
+// A split arrow follows the local surface, including the changing slope of a lip.
+function chevron(g:Faces, surface:Surface, s:number, width:number, colour:number) {
+  for (const side of [-1,1]) {
+    const x = side * width
+    g.quad(surface(s,x,.028), surface(s+.48,x,.028),
+      surface(s+1.5,0,.028), surface(s+1,0,.028), colour)
+  }
+}
+
+function kicker(g:Faces, point:Surface, f:Feature) {
+  const {s, offset:x, radius:r} = f
+  const base = s-launchLength
+  const rise:Surface = (j,dx,h=0) => point(base+j,x+dx,.055+launchHeight*(j/launchLength)**2+h)
+  const approach:Surface = (j,dx,h=0) => point(base+j,x+dx,.055+h)
+  for (const j of [-11,-7,-3]) chevron(g,approach,j,r*.77,0xb71c80)
+  for (let j=0; j<launchLength; j++) {
+    g.quad(rise(j,-r),rise(j,r),rise(j+1,r),rise(j+1,-r),0x8235bc,.67+j*.045)
+    for (const side of [-1,1]) {
+      const edge = side*r, rail = side*(r-.21)
+      g.quad(rise(j,edge),rise(j+1,edge),point(base+j+1,x+edge),point(base+j,x+edge),0x512055)
+      g.quad(rise(j,rail,.014),rise(j,edge,.014),rise(j+1,edge,.014),rise(j+1,rail,.014),
+        j%4===0 ? 0xffebd3 : 0xff318c)
+    }
+  }
+  for (const j of [1,5,9]) {
+    chevron(g,rise,j,r*.78,0xff4b9e)
+    chevron(g,rise,j+.8,r*.78,0xfff5ed)
+  }
+  const end = launchLength
+  g.quad(rise(end-.32,-r,.027),rise(end-.32,r,.027),rise(end,r,.027),rise(end,-r,.027),0xffbd56)
+  g.quad(rise(end,-r),rise(end,r),point(s,x+r),point(s,x-r),0xb21968)
+}
+
+function crystalPass(g:Faces, point:Surface, f:Feature, previous:Feature) {
+  const {s, offset:x, radius:r} = f
+  const entry = previous.kind !== 'thread'
+  const start = entry ? Math.sign(x)*2.1 : previous.offset
+  const length = entry ? 17 : 12
+  const line:Surface = (j,dx,h=0) => point(s+j,x+(x-start)*j/length+dx,.064+h)
+  // Painted rails start early on the first approach, then join each pair.
+  for (const side of [-1,1]) {
+    for (let j=-length; j<0; j++) {
+      const edge = side*r, inner = side*(r-.105)
+      g.quad(line(j,edge),line(j,inner),line(j+1,inner),line(j+1,edge),0x008fa6)
+    }
+  }
+  for (let j=-length+1; j< -1.5; j+=4) chevron(g,line,j,.88,0x0e8398)
+
+  // Both rock shoulders meet the exact lateral contact bounds at the crossing
+  // plane. Their snow caps and the golden opening markers are visual details.
+  const local:Surface = (z,dx,y=0) => point(s+z,x+dx,y)
+  const ice = 0x61ffff, gold = 0xffbb38
+  for (const side of [-1,1]) {
+    const edge = side*r, rim = side*threadEdge
+    const mid = (edge+rim)/2
+    const shoulder = threadHeight-.31
+    const foot = [local(0,edge), local(-.51,edge+side*.18), local(-.63,mid+side*.21),
+      local(0,rim), local(.62,mid), local(.46,edge+side*.14)]
+    const ridge = [local(0,edge,shoulder), local(-.4,mid-side*.45,shoulder-.22),
+      local(-.41,mid+side*.22,shoulder+.21), local(0,rim,shoulder-.07),
+      local(.57,mid,shoulder+.19), local(.26,mid-side*.4,shoulder)]
+    const summit = local(.05,mid+side*.11,threadHeight+.36+.1*side)
+    const tones = [0x1e3e56,0x3d6480,0x253951,0x475a74,0x41587c,0x324557]
+    for (let i=0;i<foot.length;i++) {
+      const n=(i+1)%foot.length
+      g.quad(foot[i],foot[n],ridge[n],ridge[i],tones[i])
+      g.tri(ridge[i],ridge[n],summit,i%2 ? 0xc4dbee : 0xeffbff)
+    }
+    for (let j=0;j<4;j++) {
+      const y = .1+j*.32
+      g.quad(local(-.05,edge,y),local(-.49,edge+side*.17,y+.16),
+        local(-.49,edge+side*.17,y+.24),local(-.05,edge,y+.08),j===3?gold:ice)
+    }
+  }
+  // Six cut faces around a floating prism with a separate gold outline.
+  const bottom = local(0,0,.32), top = local(0,0,threadHeight-.15)
+  const cut = (i:number) => local(.25*cos(i*PI/3),.43*sin(i*PI/3),1.08)
+  for (let i=0; i<6; i++) {
+    const a = cut(i), b = cut(i+1)
+    g.tri(bottom,a,b,i%2 ? 0x0871ab : 0x09b7cf)
+    g.tri(top,b,a,i%2 ? ice : 0xe2ffff)
+  }
+  for (const side of [-1,1]) {
+    const a = local(0,side*.59,1.08), b = local(0,side*.51,1.08)
+    g.quad(local(0,0,.16),a,b,local(0,0,.27),gold)
+    g.quad(a,local(0,0,threadHeight),local(0,0,threadHeight-.1),b,gold)
+  }
+}
+
 export function terrain(trail: Trail,low: boolean) {
   const strips: Strip[]=[]
   const tree = fir(low), far = low ? undefined : fir(true), rock = stone()
@@ -184,7 +275,7 @@ export function terrain(trail: Trail,low: boolean) {
         if (s%6===0 && rand()<.6) place(stones,s,sign*(w+1.8+rand()*6),.7+rand()*3,1+rand())
       }
     }
-    for(const f of trail.features) {
+    for(const [index,f] of trail.features.entries()) {
       const {s,offset:x,radius:r}=f
       if(s<from||s>=from+size) continue
       if(f.kind==='rock') {
@@ -201,6 +292,10 @@ export function terrain(trail: Trail,low: boolean) {
           }
         }
         g.quad(point(s,x-r,.053),point(s,x+r,.053),point(s+.35,x+r,.053),point(s+.35,x-r,.053),0xff9a31)
+      } else if (f.kind==='launch') {
+        kicker(g,point,f)
+      } else if (f.kind==='thread') {
+        crystalPass(g,point,f,trail.features[index-1])
       } else {
         const ramp = (j:number,dx:number,h=0) => point(s-11+j,x+dx,.055+1.28*(j/11)**2+h)
         for (let j=0;j<11;j++) {

@@ -175,6 +175,8 @@ def test_seven_games_isolated_across_accounts_devices_and_restart(site, tmp_path
     }
     fixtures = Path(__file__).resolve().parents[2] / "frontend/tests/arcade/campaign-saves.json"
     games.update({game: case["profile"] for game, case in json.loads(fixtures.read_text()).items()})
+    records = fixtures.parent.parent / "frostline" / "score-cases.json"
+    games["frostline"]["scores"] = json.loads(records.read_text())["valid"]
     for game, profile in games.items():
         url = "/api/arcade/" + game
         save = dict(revision=0, profile=profile)

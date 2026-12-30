@@ -1,3 +1,5 @@
+import skiCases from '../frontend/tests/frostline/score-cases.json' with { type: 'json' }
+import * as frostline from '../frontend/src/modules/frostline/profile.ts'
 import assert from 'node:assert/strict'
 import { copyFileSync, mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
@@ -110,4 +112,24 @@ test('denied reads and quota errors do not pretend to persist a save', () => {
   storage.setItem = write
   player.save(player.initial)
   assert.equal(JSON.parse(storage.getItem('hub-guest:spark')).revision, 1)
+})
+
+test('frostline keeps guest challenge scores local, exact and revision-safe', () => {
+  const storage = memory()
+  const read = () => openSave(storage, 'frostline', frostline.fresh, frostline.parse)
+  const legacy = { ...frostline.fresh(), scores: skiCases.valid.slice(0, 6) }
+  read().save(legacy)
+  const tab = read()
+  assert.deepEqual(tab.initial, legacy)
+  const extended = { ...legacy, scores: skiCases.valid }
+  read().save(extended)
+  assert.throws(() => tab.save(legacy))
+  for (const scores of [
+    ...Array.from({ length: 35 }, (_, i) => Array(i + 7).fill(0)), Array(43).fill(0),
+    ...skiCases.invalidCells.map(([i, n]) => skiCases.valid.with(i, n)),
+  ]) assert.throws(() => read().save({ ...legacy, scores }))
+  assert.deepEqual(read().initial, extended)
+  assert.deepEqual(JSON.parse(storage.getItem('hub-guest:frostline')), {
+    version: 1, game: 'frostline', revision: 2, profile: extended,
+  })
 })

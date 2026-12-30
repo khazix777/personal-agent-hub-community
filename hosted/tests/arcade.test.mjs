@@ -1,3 +1,4 @@
+import skiCases from '../../frontend/tests/frostline/score-cases.json' with { type: 'json' }
 import newCampaigns from '../../frontend/tests/arcade/campaign-saves.json' with { type: 'json' }
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
@@ -556,3 +557,27 @@ for (const [game, { profile, invalid }] of Object.entries(newCampaigns)) {
     assert.equal((await call(a, path, { ...body, revision:1 })).status, 409)
   })
 }
+
+test('frostline accepts only complete score blocks and protects them from stale and classic clients', async () => {
+  const a = await account(), b = await account(), path = 'arcade/frostline'
+  const classic = newCampaigns.frostline.profile
+  const extended = { ...classic, scores: skiCases.valid }
+  assert.deepEqual((await call(a, path, { revision: 0, profile: classic })).data, { revision: 1 })
+  assert.deepEqual((await call(a, path)).data, { revision: 1, profile: classic })
+  assert.deepEqual((await call(a, path, { revision: 1, profile: extended })).data, { revision: 2 })
+  const body = { revision: 2, profile: classic }
+  assert.equal((await call(b, path, body, { 'X-Hub-Session': a.tag })).status, 401)
+  assert.equal((await call(b, path, body)).status, 409)
+  assert.deepEqual((await call(b, path)).data, initial)
+  assert.equal((await call(a, path, { ...body, revision: 1 })).status, 409)
+  const lengths = [...Array.from({ length: 35 }, (_, i) => i + 7), 43, 84]
+  for (const scores of [
+    ...lengths.map(n => Array(n).fill(0)),
+    ...skiCases.invalidCells.map(([i, n]) => skiCases.valid.with(i, n)),
+  ]) {
+    assert.equal((await call(a, path, { ...body, profile: { ...classic, scores } })).status, 422)
+  }
+  assert.deepEqual((await call(a, path)).data, { revision: 2, profile: extended })
+  assert.deepEqual((await call(a, path, { ...body, profile: { ...classic, sound: false } })).data, { revision: 3 })
+  assert.deepEqual((await call(a, path)).data, { revision: 3, profile: { ...extended, sound: false } })
+})

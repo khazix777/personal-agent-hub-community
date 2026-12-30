@@ -154,3 +154,52 @@ body:has(.fl-run) { overflow:hidden }
   .fl-card p { margin-bottom:6px }
   .fl-card button { margin-top:6px;min-height:44px;padding-block:6px }
 }
+
+/* The split diagram follows the same station and side as the rendered line. */
+.fl-events { display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:0 0 18px }
+.fl-events button { display:flex;align-items:center;justify-content:center;gap:9px;border-radius:8px;border-color:#3c5d70;background:#12354c;color:#cde0e8 }
+.fl-events button[aria-pressed=true] { color:#112d42;background:#def2ff;border-color:#def2ff }
+.fl-events button:nth-child(2)[aria-pressed=true] { background:#ffcaec;border-color:#ffcaec }
+.fl-events button:nth-child(3)[aria-pressed=true] { background:#9feef0;border-color:#9feef0 }
+.fl-survey { background:#0b273b;border-radius:9px;padding:12px 15px;margin-top:4px }
+.fl-survey div { display:flex;justify-content:space-between;gap:6px;font-size:14px }
+.fl-list .fl-survey b {color:#ffb8eb;font:700 1em/1.45 var(--hub-type,system-ui,sans-serif)}
+.fl-list .fl-survey b+b,.fl-countdown b,.fl-lift span {color:#8ff7f4}
+.fl-survey svg {width:100%;display:block;margin:3px auto}
+.fl-lesson {color:#bfe6fa!important;font-size:14px;line-height:1.65}
+.fl-fingers {display:none}
+@media (pointer:coarse) {
+  .fl-keys {display:none}
+  .fl-fingers {display:inline}
+}
+.fl-chain {position:absolute;bottom:1px;left:4%;width:92%;height:3px;background:#ffb8eb;transform-origin:left}
+.fl-free .fl-timer div:last-child b,.fl-lift .fl-drop {color:var(--gold)}
+.fl-hud .fl-airpad {bottom:calc(max(16px,env(safe-area-inset-bottom)) + clamp(58px,11vmin,80px) + 6px)}
+.fl-airpad button {background:#342348ef; border-color:#ffcaec;min-height:52px}
+.fl-airpad small {font-size:10px;display:block;color:#ffcaec}
+.fl-airpad [data-cmd=grab] {margin-left:auto}
+@media (pointer:coarse), (max-width:900px) {
+  .fl-free .fl-storm {bottom:calc(max(16px,env(safe-area-inset-bottom)) + clamp(58px,11vmin,80px) + 66px)}
+}
+@media (max-width:810px) {
+  .fl-events {margin-bottom:12px}
+  .fl-events button {padding:5px 1px;gap:5px;font-size:14px}
+  .fl-events svg {width:18px}
+  .fl-survey {padding:9px 12px}
+  .fl-survey div,.fl-survey small {font-size:12px}
+  .fl-survey svg {max-height:40px}
+  .fl-free .fl-cue {max-width:96%;font-size:13px;padding:4px 9px;gap:6px}
+}
+@media (max-height:530px) and (min-width:491px) {
+  .fl-free .fl-storm {bottom:16px;left:44%;transform:translateX(-50%);min-width:120px}
+  .fl-free .fl-storm small,.fl-free .fl-storm .fl-line {display:none}
+  .fl-free .fl-touch button {max-width:13vw;min-height:48px;font-size:14px}
+  .fl-free .fl-airpad {bottom:70px}
+}
+@media (max-height:530px) and (max-width:630px) {
+  .fl-free .fl-storm {left:8px;bottom:136px;transform:none}
+}
+@media (max-width:365px) {
+  .fl-events button {font-size:13px}
+  .fl-events svg {width:15px}
+}

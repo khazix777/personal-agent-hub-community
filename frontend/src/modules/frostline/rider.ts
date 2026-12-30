@@ -8,12 +8,16 @@ type Pose = {
   brake: number
   air: number
   flip: number
+  spin?: number
+  grab?: number
+  cross?: number
   impact: number
   crash: number
 }
 
 const down = new T.Vector3(0,-1,0)
 const side = new T.Vector3(1,0,0)
+const up = new T.Vector3(0,1,0)
 type Joint = keyof typeof bind
 
 // Two influences per vertex, shared bind pose. All vertex data, including
@@ -118,6 +122,7 @@ export function createRider(low=false) {
   const points = Object.values(rig)
   const joints = Object.values(bone)
   const delta=new T.Vector3(), bend=new T.Vector3(), roll=new T.Quaternion()
+  const target=new T.Vector3(), twist=new T.Quaternion()
   function link(segment:T.Bone,a:T.Vector3,b:T.Vector3) {
     segment.position.copy(a)
     segment.quaternion.setFromUnitVectors(down,delta.subVectors(b,a).normalize())
@@ -125,29 +130,43 @@ export function createRider(low=false) {
   function local(p:T.Vector3,b:T.Bone,x:number,y:number,z:number) {
     p.set(x,y,z).applyQuaternion(b.quaternion).add(b.position)
   }
-  function pose({time,lean,tuck,brake,air,flip,impact,crash}:Pose) {
+  function pose({time,lean,tuck,brake,air,flip,impact,crash,spin=0,grab=0,cross=0}:Pose) {
+    // A grab occupies the right ski. It cannot also be scissored across the left.
+    if (grab) cross=0
     const swing = Math.sin(time*7)
     const fold = Math.min(1,tuck*.93 + impact*.89 + air*.54 + crash*.37)
-    const turn = lean*(1-air*.48)*(1-crash*.3)
+    const turn = lean*(1-air*.48)*(1-crash*.3)*(1-grab)
     const shift = turn*.249 + crash*.045*swing
-    const pitch = -.32 - fold*.61 + brake*.11 + crash*.12
+    const pitch = (-.32 - fold*.61 + brake*.11 + crash*.12)*(1-grab) - .37*grab
     hip.set(shift,.976 - fold*.171 - .087*turn*turn - brake*.064
       + (1-air)*.005*Math.sin(time*11),.075 + fold*.151 + brake*.045)
+    if(grab) hip.lerp(target.set(.024,.817,.186),grab)
     bone.hip.position.copy(hip)
-    bone.hip.rotation.set(pitch,-turn*.12,-turn*.16,'ZXY')
+    bone.hip.rotation.set(pitch,-turn*.12-.68*grab,-turn*.16-.52*grab,'ZXY')
     bone.belt.position.copy(hip)
-    bone.belt.rotation.set(-.05,-turn*.12,-turn*.16,"ZXY")
+    bone.belt.rotation.set(-.05,-turn*.12-.18*grab,-turn*.16-.16*grab,"ZXY")
     local(neck,bone.hip,0,.558,-.032)
     // The neck reaches over the collar in a tuck but the visor looks ahead.
     neck.y += fold*.034
     neck.z -= fold*.02
     bone.neck.position.copy(neck)
-    bone.neck.rotation.set(pitch*.24,-lean*.27,-turn*.145,'ZXY')
+    bone.neck.rotation.set(pitch*.24,-lean*.27,-turn*.145-.26*grab,'ZXY')
     local(crown,bone.neck,0,.268,.008)
     for(const leg of sides) {
       const {sign:s,boot,ankle,knee,shoulder,elbow,hand,grip,poleTip}=leg
       boot.position.set(s*(.167+.104*brake+.022*air),Math.abs(turn)*.009+air*(.08+s*.036),-s*turn*.077)
       boot.rotation.set(air*(.051+s*.061),s*(.157*brake-.044*air),-turn*.139,'YXZ')
+      if (cross || (grab && s>0)) {
+        // Scissor the shovels at different heights, or tuck the right heel
+        // behind the knee. The leg solver follows the binding in both cases.
+        const amount=cross || grab
+        if(cross) target.set(s*.202,.206+s*.104,0)
+        else target.set(.308,.465,.372)
+        boot.position.lerp(target,amount)
+        const {x,y,z}=boot.rotation
+        boot.rotation.set(T.MathUtils.lerp(x,cross ? .095+s*.07 : -.74,amount),
+          T.MathUtils.lerp(y,cross ? s*.50 : .04,amount),z*(1-amount),'YXZ')
+      }
       local(ankle,boot,0,.15,0)
       local(leg.toe,boot,0,.069,-.189)
       local(leg.heel,boot,0,.069,.104)
@@ -173,6 +192,20 @@ export function createRider(low=false) {
         .normalize().multiplyScalar(.314).add(shoulder)
       hand.set(s*(.18-fold*.27+air*.66+brake*.34),-.34+fold*.73+air*.12+crash*swing*.32,-1)
         .normalize().multiplyScalar(.345).add(elbow)
+      if (grab && s>0) {
+        // Reach behind the heel binding. Solve the elbow on the shoulder/wrist
+        // intersection circle so neither sleeve stretches during the transfer.
+        local(target,boot,.100,.033,.224)
+        hand.lerp(target,grab)
+        delta.subVectors(hand,shoulder)
+        const reach=delta.length()
+        delta.divideScalar(reach)
+        const along=(reach*reach+.314**2-.345**2)/(2*reach)
+        const radius=Math.sqrt(Math.max(0,.314**2-along**2))
+        bend.subVectors(elbow,shoulder).lerp(target.set(.32,0,.08),grab)
+        bend.addScaledVector(delta,-bend.dot(delta)).normalize()
+        elbow.copy(shoulder).addScaledVector(delta,along).addScaledVector(bend,radius)
+      }
       link(leg.arm,shoulder,elbow)
       link(leg.fore,elbow,hand)
       grip.position.copy(hand)
@@ -180,11 +213,16 @@ export function createRider(low=false) {
       // height so the tip always clears the tangent plane and both skis.
       const tilt = Math.acos(T.MathUtils.clamp((hand.y-.067)/1.14,.09,.97))
       grip.rotation.set(-tilt-.16*fold-.13*air,s*(.26+.305*fold+.095*brake),s*.095,'YXZ')
+      if (grab && s>0) {
+        const {x,y,z}=grip.rotation
+        grip.rotation.set(T.MathUtils.lerp(x,-1.25,grab),T.MathUtils.lerp(y,.86,grab),z,'YXZ')
+      }
       local(poleTip,grip,0,-1.14,0)
     }
-    // Rotate the complete chain about its centre of mass, including both skis.
-    if(flip) {
+    // Spin around the vertical after the flip, about the same centre of mass.
+    if(flip || spin) {
       roll.setFromAxisAngle(side,flip)
+      if(spin) roll.premultiply(twist.setFromAxisAngle(up,spin))
       for(const p of points) { p.y-=.845; p.applyQuaternion(roll); p.y+=.845 }
       for(const b of joints) {
         b.position.y-=.845

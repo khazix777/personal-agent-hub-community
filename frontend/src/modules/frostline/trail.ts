@@ -9,22 +9,48 @@ export const routes = [
 export const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x))
 const { sin, cos } = Math
 
+export type Mode = 'race' | 'style' | 'hunt'
+export type Feature = {
+  kind: 'gate' | 'rock' | 'jump' | 'launch' | 'thread'
+  s: number
+  offset: number
+  radius: number
+}
+
+export const launchHeight = 2.1, launchLength = 14
+export const threadEdge = 2.45, threadHeight = 1.8
+
 export class Trail {
   readonly id: number
+  readonly mode: Mode
   readonly info: typeof routes[number]
-  readonly features: { s: number, offset: number, kind: 'gate' | 'rock' | 'jump', radius: number }[] = []
+  readonly features: Feature[] = []
   readonly gates: number
-  constructor(id: number) {
+  constructor(id: number, mode: Mode = 'race') {
     this.id = id
+    this.mode = mode
     this.info = routes[id]
-    let n = 0
+    let n = 0, rockIndex = 0
     for (let s = 48; s < this.info.length - 55; s += 94 - id * 8, n++) {
       const sign = (n % 2 ? 1 : -1)
       this.features.push({ kind:'gate', s, offset: sign * (1.8 + id * .7) * cos(n * 2.6), radius: 3.9 - .42 * id })
       if (n % (id === 2 ? 2 : 3) === 1) {
         this.features.push({ kind:'jump', s:s + 34, offset: -sign * (1 + id * .6), radius: 3.7 })
       } else {
-        this.features.push({ kind:'rock', s:s + 39, offset: sign * (5.6 - id * .95 + .55 * cos(n)), radius: 1.35 })
+        // The two freeride modes share a survey. Flip the optional lines
+        // independently of gate parity so even the tightest route uses both sides.
+        const choice = mode === 'race' ? 2 : rockIndex % 3
+        const side = Math.floor(rockIndex / 3) % 2 ? 1 : -1
+        if (choice === 0) {
+          this.features.push({kind:'launch', s:s + 39, offset:side * 4.55, radius:2.05})
+        } else if (choice === 1) {
+          for (let i=0; i<3; i++) {
+            this.features.push({kind:'thread', s:s + 27 + i*12, offset:-side * (i===1 ? 5.1 : 3.85), radius:1.15})
+          }
+        } else {
+          this.features.push({ kind:'rock', s:s + 39, offset: sign * (5.6 - id * .95 + .55 * cos(n)), radius: 1.35 })
+        }
+        rockIndex++
       }
     }
     this.gates = n
@@ -43,7 +69,9 @@ export class Trail {
   // Height of a sculpted snow kicker before its lip.
   lip(s: number, offset: number, index: number) {
     const f = this.features[index]
-    if (!f || f.kind !== 'jump' || Math.abs(f.offset - offset) > f.radius) return 0
-    return 1.28 * clamp(1 - (f.s - s) / 11, 0, 1) ** 2
+    if (!f || Math.abs(f.offset - offset) > f.radius) return 0
+    if (f.kind === 'launch') return launchHeight * clamp(1 - (f.s - s) / launchLength, 0, 1) ** 2
+    if (f.kind === 'jump') return 1.28 * clamp(1 - (f.s - s) / 11, 0, 1) ** 2
+    return 0
   }
 }

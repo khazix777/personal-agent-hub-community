@@ -1,17 +1,26 @@
-import type { Run } from './run.ts'
-import { clamp } from './trail.ts'
+import { spinPeriod, type Run } from './run.ts'
+import { clamp, launchHeight, threadEdge, threadHeight } from './trail.ts'
 
 const turn = Math.PI*2
 const smooth = (v:number) => v*v*(3-2*v)
+
+// Hold the tangent through takeoff. Dropping it in a single tick used
+// to kick the head and pole tips forward just as the boots left a lip.
+export function skiTangent(r:Run) {
+  const slope=-Math.atan(r.trail.grade(r.s))
+  if(r.air) return slope + r.takeoffPitch*(1-smooth(clamp(r.flightAge/.18,0,1)))
+  return slope+(r.next?.kind==='launch' ? .29*Math.sqrt(r.lip/launchHeight) : .23*Math.sqrt(r.lip/1.28))
+}
 
 // Kinematics for presentation only. The simulation owns scoring, hit tests,
 // spin duration and the consequences of a late attempt.
 export function createMotion() {
   let previous=0, stalled=false, rock=-1, side=0, lastTime=-1
-  const frame={time:0,lean:0,tuck:0,brake:0,air:0,flip:0,impact:0,crash:0,x:0}
+  let turning=0, incomplete=false, pillar=0
+  const frame={spin:0,grab:0,cross:0,time:0,lean:0,tuck:0,brake:0,air:0,flip:0,impact:0,crash:0,x:0}
   return (r:Run)=>{
     if (r.time<lastTime) {
-      previous=0
+      previous=turning=0
       rock=-1
     }
     lastTime=r.time
@@ -37,22 +46,42 @@ export function createMotion() {
       }
     }
     previous=fraction
+    frame.spin=frame.grab=frame.cross=0
+    if(r.freeride && r.air) {
+      const f=Math.abs(r.tricks.spin)/turn
+      if(f>0) {
+        const remaining=r.airtime/spinPeriod
+        if(!turning || f<turning) incomplete=f+remaining<.94
+        const angle=incomplete ? 1.78*(f+remaining)*Math.sin(Math.PI*f/(f+remaining))**2
+          : turn*smooth(Math.max(f,1-remaining*2))
+        // A positive right turn faces +x from the downhill -z direction.
+        frame.spin=-Math.sign(r.tricks.spin)*angle
+      }
+      turning=f
+      const lift=frame.air*smooth(clamp((r.height-.18)/.58,0,1))
+      frame.grab=lift*smooth(r.tricks.grab)
+      frame.cross=lift*smooth(r.tricks.cross)
+    } else turning=0
     frame.x=r.x
     // A central impact glances off the rock's outside face. Latch the side of
     // the skid as the skis approach, so turning cannot flip the pose across it.
     const next=r.next, passed=r.trail.features[r.cursor-1]
-    const f=next?.kind==='rock' && next.s-r.s<3 ? next : passed
-    if(f?.kind==='rock' && Math.abs(r.s-f.s)<3) {
-      const center=r.trail.center(f.s)+f.offset
-      const dx=r.x-center
+    const f=next && next.s-r.s<3 ? next : passed
+    if((f?.kind==='rock' || f?.kind==='thread') && Math.abs(r.s-f.s)<3) {
+      const narrow=f.kind==='thread'
+      const radius=narrow ? (threadEdge-f.radius)*.5 : f.radius
+      const midpoint=r.trail.center(f.s)+f.offset
       if(rock!==f.s) {
-        const approach=dx+(f.s-r.s)*Math.tan(r.yaw)
+        const projected=r.x-midpoint+(f.s-r.s)*Math.tan(r.yaw)
+        pillar=narrow ? (Math.sign(projected)||1)*(f.radius+radius) : 0
+        const approach=projected-pillar
         side=Math.abs(approach)<.14 ? -Math.sign(f.offset) : Math.sign(approach)
         rock=f.s
       }
+      const dx=r.x-midpoint-pillar
       const push=smooth(clamp((3-Math.abs(r.s-f.s))/2.2,0,1))
-      const contact=1-smooth(clamp(r.height/1.3,0,1))
-      frame.x+=side*push*contact*clamp(f.radius-side*dx,0,f.radius)*clamp(2.1-Math.abs(dx),0,1)
+      const contact=1-smooth(clamp(r.height/(narrow?threadHeight:1.3),0,1))
+      frame.x+=side*push*contact*clamp(radius-side*dx,0,radius)*clamp((radius+.75-Math.abs(dx))/.75,0,1)
     } else rock=-1
     return frame
   }
