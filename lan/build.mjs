@@ -1,4 +1,4 @@
-import { campaignFiles, inlineSvg, imagePath, checkImage } from '../frontend/arcadeFiles.mjs'
+import { windChunk, campaignFiles, inlineSvg, assetFileNames, imagePath, checkImage } from '../frontend/arcadeFiles.mjs'
 // Build only the public, single-player apps. Nothing in the source tree,
 // dependency directories or this temporary staging directory is served.
 import assert from 'node:assert/strict'
@@ -137,7 +137,7 @@ function inspect(dir) {
   for (const file of ['index.html', ...files.map((name) => 'assets/' + name)]) {
     const image = imagePath.exec(file)
     if (image) {
-      checkImage(image[1] + '.webp', readFileSync(resolve(dir, file)))
+      checkImage(image[1] + '.webp', readFileSync(resolve(dir, file)), file)
       continue
     }
     const text = read(resolve(dir, file))
@@ -176,8 +176,8 @@ try {
     envFile: false,
     envPrefix: [],
     publicDir: false,
-    plugins: [vue()],
-    build: { assetsInlineLimit: inlineSvg, sourcemap: false, rollupOptions: { output: { chunkFileNames: chunk => chunk.name === 'three.module' ? 'assets/engine-[hash].js' : 'assets/[name]-[hash].js' } } },
+    plugins: [vue(), windChunk],
+    build: { assetsInlineLimit: inlineSvg, sourcemap: false, rollupOptions: { output: { assetFileNames, chunkFileNames: chunk => chunk.name === 'three.module' ? 'assets/engine-[hash].js' : 'assets/[name]-[hash].js' } } },
   })
   const output = resolve(root, 'dist')
   inspect(output)

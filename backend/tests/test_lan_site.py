@@ -1,5 +1,6 @@
 """Policy tests only. All peer addresses are synthetic ASGI values."""
 import json
+from pathlib import Path
 import socket
 import ssl
 from types import SimpleNamespace
@@ -123,6 +124,29 @@ def test_static_snapshot_independent_of_disk(tmp_path):
         with pytest.raises(ValueError):
             assets(tmp_path)
         p.unlink()
+
+
+def test_wind_images_have_exact_names_sizes_and_digests(tmp_path):
+    folder = tmp_path / "assets"
+    folder.mkdir()
+    (tmp_path / "index.html").write_bytes(b"ok")
+    (folder / "App-12345678.js").write_bytes(b"ok")
+    src = Path(__file__).resolve().parents[2] / "frontend"
+    data = (src / "src/modules/prism/wind/f0.webp").read_bytes()
+    sha = json.loads((src / "windImages.json").read_text())["f0.webp"]["sha256"]
+    name = f"f0-{sha[:8]}.webp"
+    original = folder / name
+    original.write_bytes(data)
+    assert assets(tmp_path)["/assets/" + name] == (data, "image/webp")
+    original.unlink()
+    for filename, body in [
+        ("figure0-12345678.webp", data), ("f6-12345678.webp", data), ("f0-deadbeef.webp", data),
+        (name, data[:-1]), (name, data[:-1] + bytes([data[-1] ^ 1])),
+    ]:
+        (folder / filename).write_bytes(body)
+        with pytest.raises(ValueError):
+            assets(tmp_path)
+        (folder / filename).unlink()
 
 
 def test_direct_https_only(tmp_path):

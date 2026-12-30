@@ -1,0 +1,26 @@
+// [first frame, frame count, contact index relative to start]. Feet anchor each crop.
+// Idle and walk loop. Hold the last frame of crouch, guards and knockdown.
+export const clips: Record<string, [number, number, number]> = {
+  idle: [0, 7, 0],
+  walk: [7, 10, 0],
+  crouch: [17, 4, 3],
+  jump: [21, 7, 3],
+  lp: [28, 6, 2],
+  lk: [34, 7, 3],
+  hp: [41, 9, 4],
+  hk: [50, 10, 5],
+  clp: [60, 6, 2],
+  clk: [66, 7, 3],
+  chp: [73, 8, 4],
+  chk: [81, 9, 4],
+  jp: [90, 7, 3],
+  jk: [97, 8, 4],
+  guard: [105, 4, 3],
+  lowGuard: [109, 4, 3],
+  hurt: [113, 6, 2],
+  down: [119, 10, 9],
+  roll: [129, 13, 6],
+  throw: [142, 9, 4],
+  rise: [151, 10, 5],
+  spin: [161, 12, 6],
+}

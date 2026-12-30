@@ -7,6 +7,12 @@ import { ask } from './ai.mjs'
 import { personal } from './personal.mjs'
 import { getNews, scheduled } from './news.mjs'
 import { eligibility } from './eligibility.mjs'
+import wind from '../../frontend/windImages.json' with { type: 'json' }
+
+// Full digests are checked at build time. Stream only the pinned paths
+// without buffering or hashing a multi-megabyte body on each Worker request.
+const windPaths = new Map(Object.entries(wind).map(([name, info]) =>
+  ['/assets/' + name.slice(0, -5) + '-' + info.sha256.slice(0, 8) + '.webp', info.bytes]))
 
 const security = {
   'Content-Security-Policy':
@@ -86,10 +92,13 @@ async function handle(request, env) {
       /^\/(apps(\/(japanese|bridge|spark|aero|dew|frostline|ebbwatch|prism|tidebound|atlas|news|poker(\/friends|\/rooms(\/(pine|lake|hill))?)?))?|settings\/ai)?$/.test(
         pathname,
       )
-    const art = /^\/assets\/(?:figure[0-4]|portraits|faces|outfits)-[\w-]{8}\.webp$/.test(pathname) && !search
+    const art = !search && (windPaths.has(pathname) || /^\/assets\/(?:figure[0-4]|portraits|faces|outfits)-[\w-]{8}\.webp$/.test(pathname))
     check(!post && (page || art || /^\/assets\/[\w.-]+\.(css|js)$/.test(pathname)), 404, '无此页面')
     const asset = await env.ASSETS.fetch(new Request(origin + (page ? '/index.html' : pathname)))
     check(asset.ok, 404, '无此文件')
+    if (windPaths.has(pathname) && asset.headers.has('content-length')) {
+      check(Number(asset.headers.get('content-length')) === windPaths.get(pathname), 404, '无此图片')
+    }
     if (art) check(asset.headers.get('content-type')?.split(';')[0] === 'image/webp', 404, '无此图片')
     return new Response(asset.body, { headers: asset.headers })
   }

@@ -3,7 +3,7 @@ import { once } from 'node:events'
 import { request } from 'node:http'
 import { test } from 'node:test'
 import { guestServer, selectSite } from './server.mjs'
-import { campaignFiles } from '../frontend/arcadeFiles.mjs'
+import { campaignFiles, checkImage, assetFileNames, windChunk } from '../frontend/arcadeFiles.mjs'
 import { inspect } from './build.mjs'
 
 const config = { bind: '192.168.1.20', subnet: '192.168.1.0/24', port: 8443 }
@@ -34,16 +34,48 @@ test('source scope must be canonical, directly connected and include the host', 
   assert(allows('192.168.1.23'))
 })
 
+test('the arena cannot leak into an eager entry or exceed its script budget', () => {
+  const chunk = {
+    name: 'Crosswind', type: 'chunk', isDynamicEntry: true, isEntry: false,
+    modules: { '/src/modules/prism/wind/Crosswind.vue': {} }, code: 'export default {}',
+  }
+  const verify = bundle => windChunk.generateBundle({}, bundle)
+  verify({ arena: chunk })
+  assert.throws(() => verify({}))
+  assert.throws(() => verify({ arena: { ...chunk, isDynamicEntry: false } }))
+  assert.throws(() => verify({ arena: { ...chunk, code: 'x'.repeat(128 * 1024 + 1) } }))
+  assert.throws(() => verify({ arena: chunk, main: {
+    ...chunk, name: 'main', isEntry: true, modules: { '/src/modules/prism/wind/fight.ts': {} },
+  } }))
+})
+
 test('production inspection requires exact scripts, reviewed art and no extra transport', () => {
   const output = [
     { fileName: 'index.html', source: '<div></div>' }, { fileName: 'assets/games.css', source: 'body{}' },
     { type: 'chunk', fileName: 'assets/games.js', code: '霆芽荒野 星隼航线 露庭守望 霜线疾降 潮碑守夜 星炉对决 潮痕 hub-guest:' },
-    ...['engine', 'athlete'].map(name => ({ type:'chunk', fileName:'assets/' + name + '.js', code:'const ok = true' })),
+    ...['engine', 'athlete', 'Crosswind'].map(name => ({ type:'chunk', fileName:'assets/' + name + '.js', code:'const ok = true' })),
     ...[...campaignFiles()].filter(([name]) => name.endsWith('.webp')).map(([name, source]) =>
       ({ fileName:'assets/' + name.split('/').pop(), source })),
 
   ]
-  assert.equal(inspect(output).size, 13)
+  assert.equal(inspect(output).size, 27)
+  const replaced = (file, change) => output.map(o => o.fileName === file ? { ...o, ...change } : o)
+  for (const name of ['f6.webp', '../f0.webp', 'f0.webp.js', '%2ef0.webp', 'f0.WEBP']) {
+    assert.throws(() => inspect(replaced('assets/f0.webp', { fileName: 'assets/' + name })))
+  }
+  const fake = Buffer.from(output.find(o => o.fileName === 'assets/f0.webp').source)
+  fake[fake.length - 1] ^= 1
+  assert.throws(() => inspect(replaced('assets/f0.webp', { source: fake })))
+  assert.throws(() => inspect(replaced('assets/f0.webp', { source: fake.subarray(1) })))
+  assert.throws(() => checkImage('figure0.webp', fake))
+  assert.throws(() => checkImage('wind/f0.webp', fake))
+  const real = output.find(o => o.fileName === 'assets/f0.webp').source
+  checkImage('f0.webp', real, assetFileNames({ names: ['f0.webp'] }))
+  assert.throws(() => checkImage('f0.webp', real, 'assets/f0-deadbeef.webp'))
+  for (const code of ['fetch("/api/test")', 'x'.repeat(128 * 1024 + 1)]) {
+    assert.throws(() => inspect(replaced('assets/Crosswind.js', { code })))
+  }
+  assert.throws(() => inspect(replaced('assets/games.js', { code: output[2].code + 'x'.repeat(1024 * 1024) })))
   assert.throws(() => inspect([...output.slice(0,-1), {...output.at(-1),source:'fake'}]))
   assert.throws(() => inspect([{...output[0],source:'x'.repeat(1024*1024+1)}, ...output.slice(1)]))
   assert.throws(() => inspect(output.slice(1)))
@@ -105,6 +137,7 @@ test('only static GET and HEAD work, with no cookies, CORS, network or caching',
     assert.equal((await get(site, '/', {}, method)).code, 403)
   }
   for (const path of ['/extra', '/index.html', '/?', '//', '/.git/config', '/.env', '/data/hub.sqlite3',
+    '/assets/f0.webp?x=1', '/assets/f6.webp', '/assets/wind/f0.webp', '/assets/unknown.js',
     '/api/health', '/api/auth/login', '/api/arcade/spark', '/@vite/client', '/src/main.ts', '/assets/games.js.map',
     '/assets/../', '/%2e%2e/', '/assets%2fgames.js', '/assets\\games.js', 'http://example.invalid/']) {
     assert.equal((await get(site, path)).code, 403, path)

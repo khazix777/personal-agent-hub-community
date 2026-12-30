@@ -14,7 +14,7 @@ const games = {
 import { campaigns } from '../frontend/tests/arcade/campaigns.mjs'
 import { images } from '../frontend/arcadeFiles.mjs'
 const entry = ['/', '/assets/games.js', '/assets/games.css', '/assets/engine.js', '/assets/athlete.js']
-const assets = [...entry, ...images.map(i => '/assets/' + i)]
+const assets = [...entry, '/assets/Crosswind.js', ...images.map(i => '/assets/' + i)]
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const faults = []
 let stage = 'launch'
@@ -77,6 +77,8 @@ async function player(browser, mobile) {
   assert.match(response.headers()['content-security-policy'] || '', /connect-src 'none'/)
   await home(page)
   for (const path of entry) assert(seen.has(path), path)
+  assert(!seen.has('/assets/Crosswind.js'))
+  assert(![...seen].some(s => /\/assets\/(?:[pf][0-5]|moon)\.webp$/.test(s)))
   assert.equal(await page.evaluate(() => localStorage.length), 0)
   const user = { page, device, hit: (target, options) => mobile ? target.tap(options) : target.click(options) }
   await shot(user, 'home')

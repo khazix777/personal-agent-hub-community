@@ -58,6 +58,23 @@ export async function campaigns(page, { guest, mobile, shots }) {
   await shot('catalog')
   for (const id of ['ebbwatch', 'prism', 'tidebound', 'frostline']) {
     await hit(card(id))
+    if (id === 'prism') {
+      await expect(page.locator('.cw-lobby')).toBeVisible()
+      await checkWidth('wind')
+      await shot('wind')
+      if (guest) {
+        await hit(button(/连招训练/))
+        await hit(button(/开始训练/))
+        await expect(page.locator('.cw-arena')).toHaveAttribute('data-state', 'live', {timeout: 15000})
+        await hit(page.locator('.wind-buttons [data-key=lp]'))
+        await expect(page.locator('.cw-readout')).toContainText('伤害 38')
+        await checkWidth('wind training')
+        await hit(button(/^暂停$/))
+        await hit(button(/^返回选人$/))
+      }
+      await hit(button(/^合成竞技$/))
+      await expect(page.locator('.cw-lobby')).toHaveCount(0)
+    }
     const setting = id === 'ebbwatch' ? button('简化动态') : id === 'tidebound'
       ? page.locator(".tb-row").filter({ hasText: "音效" }).getByRole("button") : button(/^音效/)
     const open = async () => {
