@@ -1,6 +1,6 @@
 import {
-  BufferGeometry, Color, DirectionalLight, DoubleSide, Float32BufferAttribute, Fog, Group,
-  HemisphereLight, Mesh, ShaderMaterial, type PerspectiveCamera, type Scene, type Texture
+  Box3, BufferGeometry, Color, DirectionalLight, DoubleSide, Float32BufferAttribute, Fog, Frustum, Group, Matrix4,
+  HemisphereLight, Mesh, RawShaderMaterial, type PerspectiveCamera, type Scene, type Texture
 } from 'three'
 import { circle, crowns, horizon, pigment, shale } from './landscapeArt'
 
@@ -33,9 +33,13 @@ class Layer {
 function headlands() {
   const r = pigment(8821)
   const cliffs = new Layer(), trees = new Layer(), falls = new Layer()
+  const layers = [cliffs, trees, falls]
+  const bounds: Box3[] = []
+  const offsets: number[][] = []
   // Keep a channel clear on each compass heading for the bridges.
   for (let k = 0; k < 4; k++) {
     for (const offset of [-.59, -.34, .32, .59, .79]) {
+      offsets.push(layers.map(l => l.positions.length / 3))
       const angle = k * circle / 4 + offset
       const distance = (Math.abs(offset) < .45 ? 84 : 61) + r() * 7
       const h = (Math.abs(offset) < .45 ? 8 : 17) + r() * 11
@@ -80,10 +84,25 @@ function headlands() {
       }
     }
   }
-  return { cliffs, trees, falls }
+  offsets.push(layers.map(l => l.positions.length / 3))
+  for (let k = 0; k < offsets.length - 1; k++) {
+    const box = new Box3()
+    layers.forEach((layer, i) => {
+      const start = offsets[k][i] * 3, end = offsets[k + 1][i] * 3
+      if (start !== end) box.union(new Box3().setFromArray(layer.positions.slice(start, end)))
+    })
+    bounds.push(box.expandByScalar(.16)) // includes animated canopy sway
+  }
+  return { cliffs, trees, falls, bounds, offsets }
 }
 
+// These layers already write display RGB in both the offscreen bake and
+// the live view. Explicit shader inputs let Three reuse the same program
+// when a turn switches render targets, without five first-bank links.
 const common = `
+  precision highp float;
+  precision highp int;
+  precision highp sampler2D;
   varying vec3 brush;
   varying vec3 pos;
   uniform float time;
@@ -91,7 +110,7 @@ const common = `
 `
 // The matte, gradients and vertex palette are authored in display sRGB.
 // Apply the same color grade to every background layer before presentation.
-const grade = `
+export const grade = `
   vec3 dusk = mat3(0.62,0.40,0.17, 0.88,0.39,0.14, -0.35,0.05,0.43) * color;
   dusk += vec3(0.05,0.04,0.10);
   vec3 dawn = mat3(.47,.21,.09, .17,.38,.35, .10,.20,.56) * color;
@@ -108,11 +127,12 @@ export function createLandscape(scene: Scene) {
   scene.add(sky, sun, land)
   const time = { value: 0 }, season = { value: [0, 0] }
   function paint(label: string, layer: Layer, fragment: string, vertex = '', texture?: Texture) {
-    const material = new ShaderMaterial({
+    const material = new RawShaderMaterial({
       side: DoubleSide,
       uniforms: { time, season, paper: { value: texture } },
       vertexShader: common + `
-        attribute vec3 ink;
+        attribute vec3 position, ink;
+        uniform mat4 projectionMatrix, modelViewMatrix;
         void main() {
           brush = ink;
           pos = position;
@@ -120,6 +140,7 @@ export function createLandscape(scene: Scene) {
           gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.);
         }`,
       fragmentShader: common + `
+        uniform vec3 cameraPosition;
         uniform sampler2D paper;
         void main() {
           ${fragment}
@@ -155,8 +176,8 @@ export function createLandscape(scene: Scene) {
     float light = 1.-smoothstep(.0, .53, abs(pos.x/d-.14));
     color += (.047*swell + sparkle*(.1+light*.52)) * (1.-smoothstep(35.,85.,d));
   `)
-  const { cliffs, trees, falls } = headlands()
-  paint('海崖', cliffs, `
+  const { cliffs, trees, falls, bounds, offsets } = headlands()
+  const rockMesh = paint('海崖', cliffs, `
     float moss = step(1.7,brush.z);
     vec3 rock = mix(vec3(.085,.19,.24),vec3(.53,.56,.47),min(1.,brush.z));
     vec3 stain = texture2D(paper,vec2(brush.x,brush.y*(.83+.14*brush.z))).rgb;
@@ -166,13 +187,13 @@ export function createLandscape(scene: Scene) {
     float mist = .092 + .3*smoothstep(60.,90.,length(pos.xz)) + .43*smoothstep(.45,1.,brush.y);
     color = mix(color,vec3(.67,.86,.82),mist);
   `, '', shale())
-  paint('林冠', trees, `
+  const canopyMesh = paint('林冠', trees, `
     vec4 leaf = texture2D(paper,brush.xy);
     if (leaf.a < .45) discard;
     vec3 color = leaf.rgb * (.66+brush.z*.51);
     color = mix(color,vec3(.76,.90,.81),.15+.25*smoothstep(59.,90.,length(pos.xz)));
   `, 'pos.x += .15*(1.-ink.y)*sin(time*1.4+pos.z);', crowns())
-  paint('白瀑', falls, `
+  const streamMesh = paint('白瀑', falls, `
     float uv = brush.x*9.+brush.z*18.;
     float pulse = sin(uv + sin(brush.y*14.-time*4.)) + sin(uv*2.4+brush.y*6.-time*3.);
     if (brush.z > 3.) {
@@ -186,6 +207,34 @@ export function createLandscape(scene: Scene) {
     color += .09*smoothstep(.74,1.,brush.y);
     if (brush.z > 3.) color = mix(color,vec3(.25,.77,.81),brush.y*.78);
   `)
+  // Islands are authored in azimuth order. Duplicate indices, never vertex
+  // buffers, so a single draw can wrap past north. Omit only the longest
+  // contiguous run of fully off-screen bounds, including during camera banks.
+  const terrain = [rockMesh, canopyMesh, streamMesh]
+  for (const mesh of terrain) {
+    const n = mesh.geometry.attributes.position.count
+    mesh.geometry.setIndex(Array.from({length:2*n}, (_,i)=>i%n))
+  }
+  const clip = new Matrix4(), translation = new Matrix4(), view = new Frustum()
+  const count = bounds.length
+  const visible = new Uint8Array(count)
+  function cull(camera:PerspectiveCamera) {
+    translation.makeTranslation(land.position.x,0,land.position.z)
+    clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(translation)
+    view.setFromProjectionMatrix(clip)
+    for(let i=0;i<count;i++) visible[i]=Number(view.intersectsBox(bounds[i]))
+    let gap=0, largest=0, first=0
+    for(let i=0;i<count*2;i++) {
+      gap=visible[i%count]?0:Math.min(count,gap+1)
+      if(gap>largest) { largest=gap; first=(i+1)%count }
+    }
+    const last=first+count-largest
+    for(let i=0;i<terrain.length;i++) {
+      const start=offsets[first][i]
+      const end=last<=count?offsets[last][i]:offsets[count][i]+offsets[last-count][i]
+      terrain[i].geometry.setDrawRange(start,end-start)
+    }
+  }
   const birds = new Layer(), leaves = new Layer()
   const r = pigment(623)
   for (let i = 0; i < 24; i++) {
@@ -217,7 +266,7 @@ export function createLandscape(scene: Scene) {
   const beams = [0xffe4ad,0xffb568,0xffd5dc].map(v => new Color(v))
   const blues = [0xd8f6ff,0xffe6de,0xbfc9ff].map(v => new Color(v))
   return {
-    land, sun, sky, fog,
+    land, sun, sky, fog, season, cull,
     update(camera: PerspectiveCamera, t: number, zone: number, quality: number) {
       land.position.set(camera.position.x, 0, camera.position.z)
       const a = Math.floor(zone) % 3, b = (a + 1) % 3, w = zone % 1

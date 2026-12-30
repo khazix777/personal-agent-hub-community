@@ -207,6 +207,9 @@ function sound() {
   else {audio.unlock();audio.play('loot')}
 }
 onMounted(()=>{
+  // Some browsers align pointermove to the next RAF. Accept the earliest
+  // uncoalesced sample when available. move() consumes the pointer only once.
+  canvas.value?.addEventListener('pointerrawupdate',move as EventListener,{passive:true})
   window.addEventListener('keydown',keyboard)
   window.addEventListener('resize',resize)
   window.addEventListener('blur',pause)
@@ -215,6 +218,7 @@ onMounted(()=>{
 })
 onUnmounted(()=>{
   halt()
+  canvas.value?.removeEventListener('pointerrawupdate',move as EventListener)
   window.removeEventListener('keydown',keyboard)
   window.removeEventListener('resize',resize)
   window.removeEventListener('blur',pause)
@@ -269,6 +273,7 @@ onUnmounted(()=>{
         </div>
         <div v-if="run.feedback" class="tb-feedback" role="status">{{ run.feedback }}</div>
         <div class="tb-boost">
+          <span v-if="run.queued">{{ run.queued==='up'?'已接跳跃':'已接滑铲' }}</span>
           <span v-if="run.magnet">引潮 · {{ Math.ceil(run.magnet) }}s</span>
           <span v-if="run.shield">护盾 · {{ Math.ceil(run.shield) }}s</span>
           <span v-if="run.dash">冲刺 · {{ Math.ceil(run.dash) }}s</span>
@@ -347,8 +352,8 @@ onUnmounted(()=>{
           <div class="tb-row"><b>↑ 跳　↓ 滑</b><span>越过浪槛，滑过垂闸</span></div>
           <div class="tb-row"><b>← → 横移</b><span>在直桥上躲开礁塔</span></div>
           <div class="tb-row"><b>« » 转向</b><span>转弯提示出现后按方向锁定</span></div>
-          <div class="tb-row"><b>岔路二选一</b><span>左路双倍日铢，右路得盾</span></div>
-          <p>手机向相应方向轻扫一次。键盘用方向键或 WASD，空格跳跃，Esc 或 P 暂停。</p>
+          <div class="tb-row"><b>岔路二选一</b><span>主动选左日铢翻倍，选右跨道得盾</span></div>
+          <p>手机向相应方向轻扫一次。跳跃或滑铲将结束时，可提前输入下一个动作。键盘用方向键或 WASD，空格跳跃，Esc 或 P 暂停。</p>
           <small>提示变金色时行动。首个错过的转弯可紧急救回，此后请用护盾或冲刺化解。连续完美闪避可加分。</small>
           <button class="tb-primary" style="margin-top:16px" @click="page='';begin(false,true)">开始跟练</button>
           <small>在四个动作前停下等你操作，跟练不计成绩。</small>
