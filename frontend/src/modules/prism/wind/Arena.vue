@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import type { SoundBank } from '../../arcade/sound'
-import { Cast, portraits } from './media'
+import { fighters, portraits } from './media'
+import { Cast } from './cast'
 import type { Controls } from './input'
 import { getMove, roster } from './moves'
 import { HP, LIMIT } from './fight'
-import { Match, guards, command, history, modes, type Setup } from './play'
+import { Match, guards, command, keys, history, modes, type Setup } from './play'
 import { difficulties } from './rival'
 import { Scene } from './scene'
 import Manual from './Manual.vue'
@@ -16,11 +17,13 @@ const props=defineProps<{setup:Setup;controls:Controls;sound:SoundBank;audio:boo
 defineEmits<{leave:[]}>()
 let game=new Match(props.setup)
 let scene=new Scene()
-const cast=new Cast()
+const cast=new Cast(fighters)
+const bench=ref<string[]>([])
+const standby=ref('')
 const training=props.setup.mode===2
 const view=ref<HTMLCanvasElement>()
 let c:CanvasRenderingContext2D
-let sheets:HTMLImageElement[]=[]
+let sheets:CanvasImageSource[]=[]
 let handle=0,previous=0,carry=0,burst=0,count=0,since=0,serial=0
 const interval=1000/60
 const phase=ref<'loading'|'failed'|'ready'|'live'|'ko'|'next'|'result'>('loading')
@@ -46,6 +49,10 @@ const hint=ref('')
 const success=ref(false)
 const stepIndex=ref(0)
 const face=ref(1)
+const nextKeys=computed(()=>{
+  const m=stepMoves.value[stepIndex.value]
+  return m && !props.controls.strict?keys(m,face.value,props.controls):''
+})
 const last=shallowRef<typeof game.coach.last>()
 const damage=ref(0)
 const status=ref('')
@@ -104,7 +111,6 @@ function tick(){
       bannerUntil[i]=f.frame+(special?61:40)
     }
   }
-  refresh()
   if(f.winner!==-1){
     phase.value='ko'
     props.controls.clear()
@@ -115,10 +121,23 @@ function tick(){
 function render(alpha=1,end=0){
   scene.draw(c,game.f,sheets,alpha,props.reduce,boxes.value,end)
 }
+// Freeze the finished canvas before retiring the outgoing sheet. This does
+// not advance the match or start the next countdown on the player's behalf.
+function warmNext(){
+  const id=serial
+  const pair=props.setup.order.map((team,s)=>team[game.index[s]+Number(game.f.winner!==s)])
+  const names=pair.map(i=>roster[i].name).join(' 对 ')
+  sheets=[]
+  standby.value=names+' · 准备中'
+  void cast.load(pair).then(()=>{
+    if(id===serial)standby.value=names+' · 已就绪'
+  },()=>{if(id===serial)standby.value='点击下一场重新载入'})
+}
 function animate(now:number){
   handle=0
   if(panel.value)return
-  const dt=previous?Math.min(100,now-previous):0
+  const elapsed=previous?now-previous:0
+  const dt=Math.min(100,elapsed)
   previous=now
   if(phase.value==='ready'){
     burst+=dt
@@ -132,11 +151,16 @@ function animate(now:number){
       since=now
     }
     carry+=dt
-    while(carry>=interval && active.value){tick();carry-=interval}
+    if(carry>=interval){
+      do{tick();carry-=interval}while(carry>=interval && active.value)
+      refresh()
+    }
     render(carry/interval)
   }else if(phase.value==='ko'){
-    burst+=dt
+    // Only the still intermission uses wall time. Combat stays at 60 Hz.
+    burst+=burst<460?dt:elapsed
     if(burst<460)render(1,Math.min(1,Math.max(0,(burst-150)/260)))
+    else if(game.result===-1 && !standby.value)warmNext()
     if(burst>=1300){
       phase.value=game.result===-1?'next':'result'
       if(phase.value==='result' && props.audio)props.sound.play(game.result===0?'win':'lose')
@@ -201,6 +225,8 @@ async function prepare(){
   phase.value='loading'
   round.value=game.rounds.length+1
   kinds.value=game.f.players.map(p=>p.kind)
+  standby.value=''
+  bench.value=props.setup.order.map((team,s)=>team.slice(game.index[s]+1).map(i=>roster[i].name).join(' · '))
   hits.value=[0,0]
   banners.value=['','']
   carry=burst=0
@@ -235,6 +261,7 @@ onMounted(()=>{
 })
 onBeforeUnmount(()=>{
   serial++
+  cast.clear()
   if(handle)cancelAnimationFrame(handle)
   props.controls.clear()
   window.removeEventListener('keydown',shortcuts)
@@ -259,10 +286,10 @@ onBeforeUnmount(()=>{
     </header>
     <div class="cw-field">
       <canvas ref="view" width="1600" height="840" tabindex="-1" aria-label="月门擂台"/>
-      <div v-for="(k,s) of kinds" :key="s" class="cw-hud" :class="{cpu:s}" :data-hp="hp[s]" :data-meter="meter[s]">
+      <div v-for="(k,s) of kinds" :key="s" v-memo="[k,hp[s],guard[s],meter[s],banners[s],hits[s],bench[s]]" class="cw-hud" :class="{cpu:s}" :data-hp="hp[s]" :data-meter="meter[s]">
         <div class="cw-face"><img :src="portraits[k]" alt=""></div>
         <div class="cw-name">{{ sideLabel[s] }}　{{ roster[k].name }}
-          <small v-if="setup.mode===1">{{ setup.order[s].slice(game.index[s]+1).map(i=>roster[i].name).join(' · ') }}</small>
+          <small v-if="setup.mode===1">{{ bench[s] }}</small>
           <b>{{ hp[s] }}</b>
         </div>
         <div class="cw-bar health"><i :style="{transform:'scaleX('+hp[s]/HP+')'}"></i></div>
@@ -279,9 +306,9 @@ onBeforeUnmount(()=>{
     </div>
     <div v-if="training" class="cw-lab">
       <div class="cw-row cw-sequence">
-        <button :disabled="!active" @click="cycle">{{ course.name }} {{ lesson+1 }}/3 ⇢</button>
+        <button :disabled="!active" @click="cycle">{{ course.name }} {{ lesson+1 }}/{{ me.combos.length }} ⇢</button>
         <span v-for="(m,i) in stepMoves" :key="m.id" :class="{done:i<stepIndex,now:i===stepIndex}"><Notation :text="command(m,face)"/> <small>{{ m.name }}</small></span>
-        <b class="cw-hint" :class="{done:success}" role="status">{{ hint||course.tip }}</b>
+        <b class="cw-hint" :class="{done:success}" role="status"><kbd v-if="nextKeys">{{ nextKeys }}</kbd>{{ hint||course.tip }}</b>
       </div>
       <div class="cw-readout">
         <b><Notation v-if="input" :text="input"/><template v-else>方向履历 · A 轻拳 B 轻脚 C 重拳 D 重脚</template></b>
@@ -313,6 +340,7 @@ onBeforeUnmount(()=>{
             <small>第 {{ i+1 }} 场</small>
             <span :class="{done:r.winner===1}">{{ r.hp[1] }}　{{ roster[r.kinds[1]].name }}</span>
           </div>
+          <small v-if="phase==='next'" role="status">{{ standby }}</small>
           <button v-if="phase==='next'" class="cw-primary" @click="next">下一场</button>
           <button v-else class="cw-primary" @click="restart">再战一局</button>
         </template>

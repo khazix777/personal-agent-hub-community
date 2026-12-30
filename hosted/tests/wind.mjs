@@ -1,6 +1,6 @@
 // Run after npm run build from hosted: node --test tests/wind.mjs
-// The training drills step the display clock. Inputs still go through Chromium
-// and the unmodified production component. Verify impacts by HP and combo damage.
+// Keep the original frame-stepped keyboard regression. New keyboard drills
+// and touch gestures run on Chromium's normal clock against the production build.
 import assert from 'node:assert/strict'
 import { rmSync } from 'node:fs'
 import { join } from 'node:path'
@@ -94,21 +94,102 @@ async function keyboard(p) {
   assert.ok(await advance(p, 20) < 1000)
 }
 
+const liveImpact = (p, value) => p.waitForFunction(n =>
+  Number(document.querySelector('.cw-hud.cpu')?.dataset.hp) === n, value, {polling: 10, timeout: 2500})
+
+// Use the browser's regular clock in a fresh training round. The only
+// feedback for the next press is the opponent's visible HP.
+async function shortcuts(p, button) {
+  const press = code => p.keyboard.press(code)
+  const hp = value => liveImpact(p, value)
+  const motion = async (dirs, code) => {
+    // Release each direction before the next. No diagonal or numpad.
+    for (const key of dirs.slice(0, -1)) await press('Key' + key)
+    const last = 'Key' + dirs.at(-1)
+    await p.keyboard.down(last)
+    await press('Key' + code)
+    await p.keyboard.up(last)
+  }
+  const drill = async () => {
+    await button(/开始训练/)
+    await expect(p.locator('.cw-arena')).toHaveAttribute('data-state', 'live', {timeout: 15000})
+  }
+  const leave = async () => {
+    await button('暂停')
+    await button('返回选人')
+  }
+  await drill()
+  for (const [dirs, key, move, health] of [
+    ['SD','J','燧火',888], ['SA','K','霞落',872], ['DSD','J','冲天焰',855],
+    ['SDSD','U','朱雀穿云',696], ['SD','K','截腿',952], ['D','J','探拳',962],
+  ]) {
+    await button('重置')
+    await motion(dirs, key)
+    await hp(health)
+    await expect(p.locator('.cw-readout')).toContainText(move + ' · 命中')
+  }
+  await button('重置')
+  await press('Space')
+  await expect(p.locator('.cw-sequence')).toContainText('↓↙←')
+  await motion('SA', 'J')
+  await hp(888)
+  await expect(p.locator('.cw-readout')).toContainText('燧火 · 命中')
+
+  for (let i = 0; i < 3; i++) await p.locator('.cw-sequence button').click()
+  await expect(p.locator('.cw-sequence')).toContainText('燎原 4/4')
+  for (const [code, health] of [['KeyJ',962], ['KeyK',920], ['KeyU',856]]) {
+    await press(code)
+    await hp(health)
+  }
+  await motion('SD', 'J')
+  await hp(784)
+  await expect(p.locator('.cw-hint.done')).toContainText('216')
+  await shot(p, 'wind-four')
+  await leave()
+
+  await button('设置')
+  await button(/键盘辅助/)
+  await expect(p.getByRole('button', {name:/严格搓招/})).toHaveAttribute('aria-pressed', 'true')
+  await button('完成')
+  await drill()
+  await motion('SD', 'J')
+  await hp(962)
+  await expect(p.locator('.cw-readout')).toContainText('探拳 · 命中')
+  await button('重置')
+  await p.keyboard.down('KeyS')
+  await p.keyboard.down('KeyD')
+  await p.keyboard.up('KeyS')
+  await press('KeyJ')
+  await p.keyboard.up('KeyD')
+  await hp(888)
+  await expect(p.locator('.cw-readout')).toContainText('燧火 · 命中')
+  await leave()
+}
+
 async function touch(p) {
   const cdp = await p.context().newCDPSession(p)
   const dial = await p.locator('[data-stick]').boundingBox()
   const lp = await p.locator('.wind-buttons [data-key=lp]').boundingBox()
   const point = (x, y) => ({ x: dial.x + dial.width * (.5 + x), y: dial.y + dial.height * (.5 + y), id: 1 })
   const move = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
+  const punch = async () => {
+    await move('touchStart', point(.38, 0), { x:lp.x + lp.width / 2, y:lp.y + lp.height / 2, id:2 })
+    await move('touchEnd')
+  }
+  // Two separate cardinal taps must not get keyboard assistance.
   await move('touchStart', point(0, .38))
-  await advance(p, 1)
-  await move('touchMove', point(.26, .26))
-  await advance(p, 1)
-  await move('touchMove', point(.38, 0))
-  await move('touchStart', point(.38, 0), { x:lp.x + lp.width / 2, y:lp.y + lp.height / 2, id:2 })
   await move('touchEnd')
-  await impact(p, 888)
-  await expect(p.locator('.cw-readout')).toContainText('燧火')
+  await move('touchStart', point(.38, 0))
+  await punch()
+  await liveImpact(p, 962)
+  await expect(p.locator('.cw-readout')).toContainText('探拳 · 命中')
+  await p.getByRole('button', {name:'重置', exact:true}).tap()
+  await move('touchStart', point(0, .38))
+  await move('touchMove', point(.26, .26))
+  await move('touchMove', point(.38, 0))
+  await punch()
+  await liveImpact(p, 888)
+  await expect(p.locator('.cw-readout')).toContainText('燧火 · 命中')
   await expect(p.locator('.cw-readout')).toContainText('112')
   await shot(p, 'wind-touch')
   await cdp.detach()
@@ -151,16 +232,24 @@ test('Wind uses two active atlases, preserves the forge and separates local cont
       await expect(p.getByRole('button',{name:level})).toHaveAttribute('aria-pressed','true')
     }
     await button(/连招训练/)
-    await p.evaluate(clock)
+    if (!mobile) await p.evaluate(clock)
     await button(/开始训练/)
     await p.waitForFunction(() => document.querySelector('.cw-arena')?.dataset.state === 'live', null, {polling:30})
     assert.deepEqual(load.slice().sort(), ['f0','f3'])
-    assert.equal(await advance(p, 1), 1000)
     if (mobile) await touch(p)
-    else await keyboard(p)
-    await p.evaluate(() => window.restoreClock())
+    else {
+      assert.equal(await advance(p, 1), 1000)
+      await keyboard(p)
+      await p.evaluate(() => window.restoreClock())
+    }
     await button('暂停')
     await button('返回选人')
+    if (!mobile) {
+      // A new document also resets any clock cached by the automation driver.
+      await p.reload()
+      await button(/连招训练/)
+      await shortcuts(p, button)
+    }
     await button('设置')
     const key = p.locator('[data-bind=lp]')
     await expect(key).toContainText('J')

@@ -170,3 +170,96 @@ test('remapping swaps conflicting keys, preserves arrows and never writes malfor
   assert.equal(controls.binding('hp'),'2')
   assert.equal(controls.persistent,false)
 })
+
+test('subframe release before the attack preserves taps, even across queued edges',()=>{
+  for(const face of [1,-1]){
+    const c=new Controls(),r=new Reader()
+    c.press(1,'hp')
+    c.point(2,0,1)
+    c.release(2)
+    c.press(3,'lk')
+    assert.equal(c.read().button,'hp')
+    assert.deepEqual(c.read(),{x:0,y:1,button:'lk'})
+    for(const n of '236'){
+      const {x,y}=pad(n,face)
+      c.point(4,x,y)
+    }
+    c.release(4)
+    c.press(5,'lp')
+    assert.equal(r.read(c.read(),face).motion,'236')
+    assert.deepEqual(c.read(),{x:0,y:0})
+    c.press(6,'left')
+    c.press(7,'right')
+    c.press(8,'throw')
+    assert.equal(c.read().x,0)
+    assert.equal(c.action('constructor'),undefined)
+    assert.equal(c.bind('unknown','KeyA'),false)
+  }
+})
+
+function keys(path,{face=1,strict=false,button='lp',batch=false,touch=false}={}){
+  const c=new Controls(),r=new Reader()
+  c.strict=strict
+  let result
+  for(let i=0;i<path.length;i++){
+    const {x,y}=pad(path[i],face)
+    const dirs=[['KeyA','left',x<0],['KeyD','right',x>0],['KeyS','down',y>0]]
+    if(touch)c.point(1,x,y)
+    else {
+      for(const [code,,held] of dirs)if(!held)c.release(code)
+      for(const [code,action,held] of dirs)if(held)c.press(code,action)
+    }
+    const end=i===path.length-1
+    if(end)c.press(touch===true?2:button==='lp'?'KeyJ':'KeyK',button)
+    if(end||!batch)result=r.read(c.read(),face)
+  }
+  return result.motion
+}
+
+test('keyboard shortcuts require real keyboard directions and the matching button, with mirrored priorities',()=>{
+  for(const face of [1,-1])for(const batch of [false,true]){
+    for(const [path,want] of [['26','236'],['23','236'],['24','214'],['21','214'],['626','623'],
+      ['2626','236236'],['26236','236236'],['23626','236236']]){
+      const button=want==='214'?'lk':'lp'
+      const opts={face,batch,button}
+      assert.equal(keys(path,opts),want,path)
+      for(const mode of [{strict:true},{touch:true},{touch:'mixed'}]){
+        assert.equal(keys(path,{...opts,...mode}),motion(new Reader(),path,face,button),path)
+      }
+    }
+    for(const path of ['236','214','623','6236','6323','236236','2363236']){
+      const button=path==='214'?'lk':'lp'
+      assert.equal(keys(path,{button,face,batch}),motion(new Reader(),path,face,button))
+    }
+    for(const path of ['6','2','4','3','62','24','21'])assert.equal(keys(path,{face,batch}),undefined)
+    assert.equal(keys('26',{face,batch,button:'lk'}),undefined)
+  }
+})
+
+test('keyboard grace windows expire, while walking into a quarter never forces a dragon',()=>{
+  assert.equal(keys('2'.repeat(25)+'6'),'236')
+  assert.equal(keys('2'.repeat(26)+'6'),undefined)
+  assert.equal(keys('2'.repeat(39)+'626'),'236236')
+  assert.notEqual(keys('2'.repeat(40)+'626'),'236236')
+  assert.equal(keys('6'.repeat(8)+'26'),'623')
+  assert.equal(keys('6'.repeat(9)+'26'),'236')
+  assert.equal(keys('2'.repeat(24)+'36'),'236')
+  assert.equal(keys('2'.repeat(24)+'36',{strict:true}),undefined)
+  assert.equal(keys('2'.repeat(60)+'36'),undefined)
+})
+
+test('a normal, a crossover or a touch direction cannot supply a shortcut prefix',()=>{
+  for(const mode of ['normal','crossing','touch']){
+    const c=new Controls(),r=new Reader()
+    const down=mode==='touch'?1:'ArrowDown'
+    c.press(down,'down')
+    if(mode==='normal')c.press('KeyJ','lp')
+    r.read(c.read(),1)
+    c.release(down)
+    c.release('KeyJ')
+    const flip=mode==='crossing'
+    c.press(flip?'ArrowLeft':'ArrowRight',flip?'left':'right')
+    c.press('KeyU','hp')
+    assert.equal(r.read(c.read(),flip?-1:1).motion,undefined)
+  }
+})

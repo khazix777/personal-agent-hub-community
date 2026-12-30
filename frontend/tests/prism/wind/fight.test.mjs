@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createFight, step, hitbox, hurtbox, HP, LIMIT, METER, GAP } from '../../../src/modules/prism/wind/fight.ts'
 import { getMove, roster } from '../../../src/modules/prism/wind/moves.ts'
+import { Controls } from '../../../src/modules/prism/wind/input.ts'
 
 const neutral={x:0,y:0}
 const pad=(dir=5,button,face=1)=>({x:((dir-1)%3-1)*face,y:1-Math.floor((dir-1)/3),button})
@@ -464,4 +465,127 @@ test('crossovers progressively restore floor separation without teleporting the 
       assert.ok(!p.roll && !p.y && Math.abs(p.x-q.x)>=GAP-1e-5)
     }
   }
+})
+
+test('crossover roll turns on the first free tick and drops old-side motions',()=>{
+  const d=duel()
+  d.advance(pad(6,'roll'))
+  d.wait(()=>d.p.roll===4)
+  d.motion('236','lp')
+  assert.ok(d.p.x>d.q.x && d.p.pending?.motion==='236')
+  d.advance()
+  assert.equal(d.p.face,-1)
+  assert.ok(!d.p.move && !d.p.pending)
+  d.motion('236','lp')
+  assert.equal(d.p.move.id,'wave')
+})
+
+test('a buffered back roll retains its direction after releasing the stick',()=>{
+  const d=duel(0,0,500)
+  d.advance(pad(5,'lp'))
+  d.wait(()=>d.p.age===11)
+  d.advance(pad(4,'roll'))
+  d.wait(()=>d.p.roll)
+  assert.equal(d.p.rollingDir,-1)
+})
+
+test('repeat tap in hit stop preserves a special without granting airborne knockdown cancels',()=>{
+  for(const air of [false,true]){
+    const d=duel()
+    d.advance(pad(5,'hp'),air?pad(8):neutral)
+    d.wait(()=>d.saw('hit'))
+    assert.equal(!!d.q.down,air)
+    d.motion('236','lp')
+    d.advance(pad(5,'lp'))
+    d.advance(neutral,neutral,10)
+    assert.deepEqual(d.events.filter(e=>e.type==='start').map(e=>e.move.id),air?['nearHp']:['nearHp','wave'])
+  }
+})
+
+test('landing buffer requires a descending hit and cannot erase landing recovery',()=>{
+  for(const guard of [back,low]){
+    const d=duel(5,0)
+    d.f.training=d.f.stationary=true
+    d.advance(pad(8),guard)
+    d.advance(neutral,guard,12)
+    d.advance(pad(5,'hk'),guard)
+    d.wait(()=>d.f.stop,neutral,guard)
+    d.advance(pad(5,'lp'),guard)
+    d.advance(neutral,guard,24)
+    const second=d.events.find(e=>e.type==='start' && e.move.id==='lp')
+    if(guard===back)assert.ok(!second && d.saw('block') && d.saw('reject'))
+    else assert.equal(second.elapsed,d.saw('land').elapsed+4)
+  }
+})
+
+test('malformed buttons, axes and direction histories are inert on either side',()=>{
+  const f=createFight(0,1),control=createFight(0,1)
+  for(const fields of [{button:'bogus'},{button:'constructor'},{x:1000},{x:NaN},{y:.5},
+    {trail:[null]},{trail:new Array(4)},{trail:[pad(3),{x:1,y:Infinity}]},{trail:Array(13).fill(pad(8))}]){
+    const bad={...pad(5,'hp'),...fields}
+    step(f,bad,bad)
+    step(control,neutral,neutral)
+    assert.deepEqual(f,control)
+  }
+})
+
+test('keyboard stores nine ticks, while strict and touch store five; none can skip recovery',()=>{
+  for(const mode of ['keyboard','strict','touch'])for(const extra of [0,1]){
+    const c=new Controls(),d=duel(0,0,500)
+    c.strict=mode==='strict'
+    d.advance(pad(5,'lp'))
+    const window=mode==='keyboard'?9:5
+    d.wait(()=>d.p.age===15-window-extra)
+    c.press(mode==='touch'?1:'KeyU','hp')
+    d.advance(c.read())
+    d.advance(neutral,neutral,9)
+    const heavy=d.events.find(e=>e.type==='start' && e.move.id==='hp')
+    if(extra)assert.ok(!heavy && d.saw('reject'))
+    else assert.equal(heavy.elapsed,15)
+  }
+})
+
+test('hit cancels end on exactly tick 12 or 15 and cannot reappear as a late special',()=>{
+  for(const special of [false,true])for(const late of [0,1]){
+    const d=duel(1,0)
+    if(special)d.motion('236','lp')
+    else d.advance(pad(5,'hp'))
+    d.wait(()=>d.saw('hit'))
+    assert.equal(d.p.cancelUntil-d.f.elapsed,special?15:12)
+    const path=special?'236236':'236'
+    d.wait(()=>!d.f.stop && d.f.elapsed===d.p.cancelUntil-path.length+late)
+    d.motion(path,'hp')
+    d.advance(neutral,neutral,12)
+    const starts=d.events.filter(e=>e.type==='start')
+    assert.equal(starts.length,late?1:2)
+    if(late)assert.ok(d.saw('reject'))
+    else assert.equal(starts[1].move.id,special?'super':'wave')
+  }
+})
+
+test('separate keyboard quarters may feed one confirmed super; a failed attempt recovers',()=>{
+  const c=new Controls(),d=duel()
+  function quarter(code,action){
+    c.press('KeyS','down')
+    c.release('KeyS')
+    c.press('KeyD','right')
+    c.press(code,action)
+    c.release(code)
+    c.release('KeyD')
+    d.advance(c.read())
+  }
+  d.p.meter=0
+  quarter('KeyJ','lp')
+  d.wait(()=>d.saw('hit'))
+  quarter('KeyU','hp')
+  d.wait(()=>d.saw('reject'))
+  assert.equal(d.saw('reject').text,'需要一格气')
+  d.wait(()=>!d.p.move)
+  d.p.meter=100
+  quarter('KeyJ','lp')
+  d.wait(()=>d.events.filter(e=>e.type==='hit').length===2)
+  quarter('KeyU','hp')
+  d.wait(()=>d.p.move?.id==='super')
+  assert.equal(d.p.meter,20)
+  assert.equal(d.events.filter(e=>e.type==='start' && e.move.id==='super').length,1)
 })

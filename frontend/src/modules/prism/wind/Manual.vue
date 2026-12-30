@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { labels, type Controls, type Button } from './input'
-import { command, levels, symbols } from './play'
+import { command, keys, levels, symbols } from './play'
 import { getMove, roster, type Move } from './moves'
 import { NEAR } from './fight'
 import Notation from './Notation.vue'
@@ -60,7 +60,7 @@ function stats(m:Move) {
     <p>指令中 <b>P</b> 为任一拳（A 或 C），<b>K</b> 为任一脚（B 或 D）。按键对应上表。换边后左右相反。</p>
 
     <template v-if="view===0">
-      <p class="wm-help">每秒 60 帧。起手为首次生效帧，飞行道具另算飞行时间。受击、防御为对手的基础硬直帧数。</p>
+      <p class="wm-help">{{ controls.strict?'严格搓招 · 须按完整方向':'键盘辅助 · › 表示松开再按，+ 表示一起按。无需斜按' }}。设置中可切换。每秒 60 帧，起手为首次生效帧，飞行道具另计。</p>
       <div v-for="group in sections" :key="group.title">
         <h3>{{ group.title }}</h3>
         <div class="wm-grid">
@@ -69,6 +69,9 @@ function stats(m:Move) {
               <strong>{{ m.name }}</strong>
               <span>{{ m.type==='super'?'一格气':levels[m.level] }}</span>
               <b><Notation :text="command(m,face)" /></b>
+            </div>
+            <div v-if="!controls.strict && (m.type==='special'||m.type==='super')" class="wm-keys">
+              键盘 <kbd>{{ keys(m,face,controls) }}</kbd>
             </div>
             <dl>
               <div v-for="[label,val] in stats(m)" :key="label"><dt>{{ label }}</dt><dd>{{ val }}</dd></div>
@@ -81,22 +84,24 @@ function stats(m:Move) {
 
     <template v-else-if="view===1">
       <h3>{{ fighter.name }} · 贴身起手</h3>
-      <p>先在连招训练中选木桩，重置站位。第一击命中停顿时就输入下一招，等动作播完容易断连。</p>
+      <p>练跳攻先选蹲防，其余用木桩，重置站位。第一击命中停顿时就输入下一招，等动作播完容易断连。</p>
       <article v-for="(combo,index) in fighter.combos" :key="combo.name" class="wm-chain">
         <strong>0{{ index+1 }}　{{ combo.name }}</strong>
         <ol>
           <li v-for="id in combo.ids" :key="id">
             <b><Notation :text="command(getMove(selected,id),face)" /></b>
             <span>{{ getMove(selected,id).name }}</span>
+            <kbd v-if="!controls.strict">{{ keys(getMove(selected,id),face,controls) }}</kbd>
           </li>
         </ol>
         <p>{{ combo.tip }}</p>
       </article>
       <h3>取消与衔接</h3>
-      <p>击中才可取消收招。普通技命中后有 8 帧，必杀有 11 帧，命中停顿不占用窗口。提前输入可缓存 5 帧，后按的招式会覆盖前一招。被挡或打空都要收招。</p>
+      <p>击中才可取消收招。对手仍在受击硬直时，普通技命中后有 12 帧，必杀有 15 帧，命中停顿不占用窗口。被挡或打空都要收招。</p>
+      <p>键盘辅助可提前 9 帧输入，严格和触屏为 5 帧。下落跳攻命中后，可预存地面普通技至命中后第 11 帧，落地硬直结束才出招。命中停顿中连点同一按键会保留已缓存的搓招。</p>
       <p>轻拳可接轻脚或重击，轻脚可接重击。站姿和蹲姿能交替，不能同级连按。地面普通技可接必杀或超必杀，扫堂腿除外。跳攻要等落地再接。</p>
       <p>能让对方继续站着的必杀，命中后可接超必杀。击倒技和反制技不能取消。每多一击，伤害倍率降低 12 个百分点，最低 36%。第 7 击强制击倒。</p>
-      <p>前搓拳接超必杀可共用第一圈。第一圈出拳后立即再搓一圈，等命中时补拳。两圈仍须在 30 帧内完成。</p>
+      <p>前搓拳接超必杀可共用第一圈。第一圈出拳后立即再搓一圈，等命中时补拳。两圈须在键盘辅助 42 帧、标准 30 帧内完成。</p>
     </template>
 
     <template v-else>
@@ -108,9 +113,10 @@ function stats(m:Move) {
         <div class="wm-move"><strong>试一招 · {{ getMove(selected,'wave').name }}</strong>
           <b><Notation :text="command(getMove(selected,'wave'),face)" /></b>
         </div>
-        <p>按住 {{ downKey }}，再按 {{ forwardKey }}，松开 {{ downKey }} 的同时按 {{ controls.binding('lp') }}。
+        <p>标准搓法先按住 {{ downKey }}，再按 {{ forwardKey }}，松开 {{ downKey }} 的同时按 {{ controls.binding('lp') }}。
           触屏从正下方沿外圈滑到正{{ face===1?'右':'左' }}，另一手按轻拳。</p>
-        <p>从第一个方向到出拳或出脚，单次指令限 18 帧，双前搓限 30 帧。出升龙方向时要停在斜下方，继续滑到正前会变成前搓。</p>
+        <p>标准单搓 18 帧，双搓 30 帧。升龙 623 停在斜下，继续滑到正前会变成前搓。</p>
+        <p>键盘辅助可依次按 <kbd>{{ keys(getMove(selected,'wave'),face,controls) }}</kbd>。单搓 26 帧，双搓 42 帧。先判双前搓，再判升龙（前 → 8 帧内按下方向 → 前加拳），最后判单搓。只按一个方向加攻击仍是普通技。前搓也可从下滑到斜前下就按拳，后搓则滑到斜后下按脚。</p>
       </article>
       <h3>步法与近身</h3>
       <p><b>{{ forward }}{{ forward }}</b> 连点前并按住奔跑，<b>{{ back }}{{ back }}</b> 连点后撤步。贴近至间距 {{ NEAR }} 内，站姿 C 和 D 自动变为近身重击。</p>
@@ -162,6 +168,7 @@ function stats(m:Move) {
 .wind-manual p {margin:7px 0 0;color:#c3d3e7}
 .wind-manual b {color:var(--gold,#ffdc95)}
 .wind-manual h3 {color:var(--fighter);font-size:16px;margin:15px 0 6px}
+.wm-keys {margin-top:6px;color:var(--ice)}
 .wm-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .wind-manual article {
   border:1px solid #2c4b65;border-radius:8px;
@@ -191,6 +198,7 @@ function stats(m:Move) {
   .wind-manual header span {display:block;font-size:13px}
   .wind-manual article {padding:8px}
   .wm-tabs button:last-child {flex:0 0 54px}
+  .wm-chain ol {flex-wrap:wrap}
   .wm-chain li {flex:auto;padding:0 3px}
   .wm-chain b {font-size:15px;letter-spacing:0}
   .wm-move b {font-size:16px;letter-spacing:0}

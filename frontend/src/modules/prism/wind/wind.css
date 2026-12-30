@@ -206,6 +206,10 @@ body:has(.cw) .hub-header {display:none}
   font:900 7.5cqw/1.35 var(--serif); color:#ffedc2; text-shadow:0 .4cqw .24cqw #842e22,0 0 1.8cqw #120718;
 }
 .cw-pad {width:100%; z-index:1; flex:none}
+.cw-input {font-size:14px; color:#bcd3ea; margin:10px 0}
+.cw-input button {margin-right:6px}
+.cw-hint kbd {color:var(--gold); margin-right:8px; white-space:nowrap}
+@media(max-width:1000px),(max-height:550px) {.cw-hint kbd {display:none}}
 .cw-lab {
   z-index:1; width:min(100%,1450px); padding:7px 14px; display:grid; gap:5px; min-height:80px;
   background:#0d192bed; border-block:1px solid var(--line); font-size:14px;

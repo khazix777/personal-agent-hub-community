@@ -1,4 +1,4 @@
-import { Reader, type Button, type Motion, type Pad } from './input.ts'
+import { assisted, Reader, type Button, type Motion, type Pad } from './input.ts'
 import { getMove, roster, type Move } from './moves.ts'
 
 export const HP=1000, METER=300, GUARD=100, LIMIT=60*75
@@ -16,7 +16,7 @@ export interface Event {
   move?:Move
   damage?:number
 }
-interface Intent { button:Button; motion?:Motion; low:boolean; until:number }
+interface Intent { button:Button; motion?:Motion; low:boolean; until:number; rollDir?:number }
 export interface Fighter {
   side:Side
   kind:number
@@ -156,9 +156,17 @@ function direction(f:Fight,p:Fighter,x:number,y:number) {
 }
 
 function read(f:Fight,p:Fighter,q:Fighter,input:Pad) {
-  if(!p.move && !p.roll && !p.retreat && !p.stun && !p.down) {
+  // Turn before reading the first actionable tick, including the end of
+  // a crossover roll. cool() consumes that last tick after the reader.
+  const end=f.stop?0:1
+  if((!p.move || end && p.age>=length(p.move)) &&
+      p.roll<=end && p.retreat<=end && p.stun<=end && p.down<=end) {
     const face=toward(p,q)
-    if(face!==p.face)p.tapDir=0
+    if(face!==p.face){
+      p.tapDir=p.dash=0
+      // Don't carry a completed directional command through a crossover.
+      if(p.pending?.motion)p.pending=undefined
+    }
     p.face=face
   }
   // A training dummy's held back direction follows a side switch before
@@ -167,7 +175,23 @@ function read(f:Fight,p:Fighter,q:Fighter,input:Pad) {
     input={...input,x:p.face===1?-1:1}
   const {dir,motion}=p.reader.read(input,p.face)
   p.dir=dir
-  if(input.button)p.pending={button:input.button,motion,low:input.y>0,until:f.elapsed+BUFFER}
+  const button=input.button
+  if(button){
+    const punch=button==='lp'||button==='hp'
+    const special=motion && (motion==='214'?!punch:punch) ? motion : undefined
+    // A descending jump-in may queue a ground normal through landing lag.
+    // No extra time on block, whiff, throw, roll or special.
+    const link=p.y>0 && p.vy<0 && p.contact==='hit' && !special && button!=='throw' && button!=='roll'
+    let until=f.elapsed+(assisted(input)?9:BUFFER)
+    if(link)until=Math.max(until,p.cancelUntil+3)
+    // Don't defer an expired hit cancel into a fresh post-recovery special.
+    if(special && p.contact==='hit' && p.move && p.age<length(p.move))until=Math.min(until,p.cancelUntil)
+    // During hit stop a repeated tap must not erase the buffered command.
+    if(!f.stop || special || !p.pending?.motion || p.pending.until<=f.elapsed || p.pending.button!==button){
+      p.pending={button,motion:special,low:input.y>0,until}
+      if(button==='roll')p.pending.rollDir=input.x||p.face
+    }
+  }
   if(input.trail)for(const d of input.trail)direction(f,p,d.x,d.y)
   direction(f,p,input.x,input.y)
   if(dir<=3)p.crouchAt=f.frame
@@ -195,6 +219,7 @@ function choose(p:Fighter,gap:number,input:Intent) {
 function canCancel(f:Fight,p:Fighter,next:Move) {
   const last=p.move
   if(!last || p.combo>=7 || p.contact!=='hit' || f.elapsed>p.cancelUntil || swept(p) || p.y>0)return false
+  if(!f.players[1-p.side].stun)return false
   if(last.type==='special')return next.type==='super'
   if(last.type!=='normal')return false
   if(next.type==='special'||next.type==='super')return true
@@ -207,7 +232,7 @@ function reject(f:Fight,p:Fighter,text:string,move?:Move) {
   notify(f,'reject',p,text,move)
 }
 
-function action(f:Fight,p:Fighter,gap:number,input:Pad) {
+function action(f:Fight,p:Fighter,gap:number) {
   const intent=p.pending
   if(!intent)return
   const id=choose(p,gap,intent)
@@ -215,7 +240,7 @@ function action(f:Fight,p:Fighter,gap:number,input:Pad) {
     if(p.move || p.y>0)return
     p.pending=undefined
     p.roll=ROLL
-    p.rollingDir=input.x||p.face
+    p.rollingDir=intent.rollDir??p.face
     p.run=false
     notify(f,'roll',p,'回避')
     return
@@ -343,7 +368,7 @@ function advance(f:Fight,p:Fighter,gap:number,input:Pad) {
     launch(f,p,input)
     flight(f,p,input)
   }
-  if(!p.roll && !p.retreat)action(f,p,gap,input)
+  if(!p.roll && !p.retreat)action(f,p,gap)
   if(p.move){
     animateAttack(f,p,gap)
     return
@@ -498,7 +523,7 @@ function impact(f:Fight,i:Impact) {
   // Only its own animation may gain a hit cancel.
   if(p.move && p.serial===i.serial){
     p.contact=i.guarded?'block':'hit'
-    p.cancelUntil=f.elapsed+(m.type==='special'?11:8)
+    p.cancelUntil=f.elapsed+(p.y>0?8:m.type==='special'?15:12)
   }
   const normal=m.type==='normal'
   const superMove=m.type==='super'
@@ -590,8 +615,25 @@ function resolve(f:Fight,a:Fighter,b:Fighter) {
   f.shots.length=count
 }
 
+const idle:Pad={x:0,y:0}
+const axis=(n:number)=>n===0 || n===1 || n===-1
+const valid=(v:Pad)=>v && axis(v.x) && axis(v.y)
+const buttons:Button[]=['lp','lk','hp','hk','roll','throw']
+function checked(input:Pad){
+  if(!valid(input))return idle
+  const {button,trail}=input
+  if(button!==undefined && !buttons.includes(button))return idle
+  if(trail!==undefined){
+    if(!Array.isArray(trail) || trail.length>12)return idle
+    for(const d of trail)if(!valid(d))return idle
+  }
+  return input
+}
+
 export function step(f:Fight,a:Pad,b:Pad):void {
   if(f.winner!==-1)return
+  a=checked(a)
+  b=checked(b)
   f.frame++
   f.events.length=0
   const [left,right]=f.players

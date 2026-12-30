@@ -7,6 +7,11 @@ export interface Reading { dir: number; motion?: Motion }
 export interface Entry extends Reading { frame: number; button?: Button }
 export type Action = Button | 'up' | 'down' | 'left' | 'right'
 
+// Provenance stays local to Controls. Raw AI pads and touch edges cannot
+// opt in by setting a field on a packet or by finishing a keyboard gesture.
+const keyboard=new WeakSet<Direction>()
+export const assisted=(pad:Pad)=>keyboard.has(pad)
+
 // All windows count actual game ticks at 60 Hz. Facing changes never mirror
 // older directional samples. The display history is separate from recognition.
 export class Reader {
@@ -16,11 +21,12 @@ export class Reader {
   private trail: {dir: number; frame: number}[] = []
   private log: Entry[] = []
   private consumed = -1
+  private keys=0
 
   get history(): readonly Entry[] { return this.log }
 
   reset() {
-    this.frame = this.face = 0
+    this.frame = this.face = this.keys = 0
     this.last = 5
     this.consumed = -1
     this.trail.length = this.log.length = 0
@@ -34,11 +40,11 @@ export class Reader {
     this.face = sign
     for (const d of pad.trail ?? []) {
       const dir=5 + sign * d.x - 3 * d.y
-      if (this.track(dir,turned)) this.record({frame,dir})
+      if (this.track(dir,turned,d)) this.record({frame,dir})
       turned=false
     }
     const dir = 5 + sign * pad.x - 3 * pad.y
-    const changed = this.track(dir,turned)
+    const changed = this.track(dir,turned,pad)
     const button = pad.button
     let motion: Motion | undefined
     if (button === 'roll' || button === 'throw') {
@@ -46,15 +52,25 @@ export class Reader {
     } else if (button) {
       // A fresh 236 can reuse a confirmed 236 only as the first half of a
       // super. Retapping any button on the same direction never repeats it.
-      if (this.matches('236236',30) || this.matches('2363236',30)) motion = '236236'
-      else if (this.matches('623',18) || this.matches('6323',18)) motion = '623'
-      else if (this.matches('236',18)) motion = '236'
-      else if (this.matches('214',18)) motion = '214'
+      const key=assisted(pad)
+      const punch=button==='lp'||button==='hp'
+      const match=(path:string,last=0,shortcut=false)=>{
+        const easy=key && this.keys>=path.length
+        return (!shortcut||easy) && this.matches(path,last?(easy?42:30):(easy?26:18),last)
+      }
+      // Prefer a second quarter, then a dragon, then a single quarter.
+      // A held walk followed by 26 is a wave, not a dragon.
+      if (match('236236',3) || match('2363236',3) ||
+          punch && (match('2626',2,true)||match('23626',2,true)||match('26236',3,true))) motion='236236'
+      else if (match('623') || match('6323') || punch && match('626',0,true) &&
+        this.trail.at(-2)!.frame-this.trail.at(-3)!.frame<=8) motion='623'
+      else if (match('236') || punch && (match('23',0,true)||match('26',0,true))) motion='236'
+      else if (match('214') || !punch && (match('21',0,true)||match('24',0,true))) motion='214'
       if (motion) {
         this.consumed = frame
         if (motion === '236') this.trail = this.trail.slice(-3)
         else this.trail.length = 0
-      }
+      } else if(key)this.trail.length=0
     }
     const reading: Reading = motion ? {dir,motion} : {dir}
     if (changed || button) this.record({frame,...reading,button})
@@ -66,11 +82,12 @@ export class Reader {
     if (this.log.length>16) this.log.shift()
   }
 
-  private track(dir:number,turned:boolean) {
+  private track(dir:number,turned:boolean,source:Direction) {
     const changed=dir!==this.last
     // A side switch mirrors the old direction without a physical edge.
     const previous=turned ? this.last + (1 - (this.last - 1)%3)*2 : this.last
     if (dir!==5 && dir!==previous) {
+      this.keys=keyboard.has(source)?this.keys+1:0
       this.trail.push({dir,frame:this.frame})
       if (this.trail.length>7) this.trail.shift()
     }
@@ -78,10 +95,10 @@ export class Reader {
     return changed
   }
 
-  private matches(path: string, window: number) {
+  private matches(path: string, window: number, last:number) {
     const start = this.trail.length - path.length
     if (start < 0 || this.frame - this.trail[start].frame >= window) return false
-    const fresh = path.length > 4 ? this.trail.length - 3 : start
+    const fresh = last ? this.trail.length - last : start
     if (this.trail[fresh].frame <= this.consumed) return false
     for (let i=0;i<path.length;i++) {
       if (this.trail[start+i].dir !== path.charCodeAt(i)-48) return false
@@ -109,6 +126,7 @@ const vectors: Partial<Record<Action,Direction>> = {
 }
 const storageKey = 'prism.wind.keymap.v1'
 const assignable = (code:string) => /^(Key[A-OQ-Z]|Digit[0-9]|Space)$/.test(code)
+const physical=(id:Token)=>typeof id==='string' && (assignable(id)||Object.hasOwn(arrows,id)||/^Numpad[1-9]$/.test(id))
 function load():Bindings {
   try {
     const raw=JSON.parse(localStorage.getItem(storageKey)||'null')
@@ -130,6 +148,7 @@ export class Controls {
   private edges:Pad[]=[]
   private wasNeutral=true
   persistent=true
+  strict=false
 
   binding(action:Action) {
     const key=this.keys[action]
@@ -137,11 +156,11 @@ export class Controls {
   }
 
   action(code:string):Action | undefined {
-    return arrows[code] ?? actions.find(a=>this.keys[a]===code)
+    return Object.hasOwn(arrows,code)?arrows[code]:actions.find(a=>this.keys[a]===code)
   }
 
   bind(action:Action,code:string) {
-    if (!assignable(code)) return false
+    if (!actions.includes(action) || !assignable(code)) return false
     const other=this.action(code)
     if (other) this.keys[other]=this.keys[action]
     this.keys[action]=code
@@ -161,10 +180,10 @@ export class Controls {
   }
 
   press(token:Token,action:Action) {
-    if (this.held.has(token)) return
+    if (this.held.has(token) || !actions.includes(action)) return
     this.held.set(token,action)
     if (vectors[action]) this.update()
-    else if (this.edges.length<4) this.edges.push(this.packet(action as Button))
+    else if (this.edges.length<4) this.edges.push(this.packet(action as Button,token))
   }
 
   point(token:Token,x:Axis,y:Axis) {
@@ -189,9 +208,11 @@ export class Controls {
 
   private update() {
     let up=false,down=false,left=false,right=false
-    for (const value of this.held.values()) {
+    let key=!this.strict
+    for (const [token,value] of this.held) {
       const v=typeof value==='string'?vectors[value]:value
       if (!v) continue
+      if ((v.x||v.y) && !physical(token))key=false
       if (v.x>0) right=true
       if (v.x<0) left=true
       if (v.y>0) down=true
@@ -199,22 +220,26 @@ export class Controls {
     }
     const x=(Number(right)-Number(left)) as Axis
     const y=(Number(down)-Number(up)) as Axis
-    if (this.vector.x===x && this.vector.y===y) return
+    if (this.vector.x===x && this.vector.y===y && (!x&&!y || keyboard.has(this.vector)===key)) return
     this.vector={x,y}
+    if(key && (x||y))keyboard.add(this.vector)
     this.path.push(this.vector)
     if (this.path.length>12) this.path.shift()
   }
 
-  private packet(button?:Button):Pad {
+  private packet(button?:Button,token?:Token):Pad {
     let v=this.vector
-    // A direction tapped and released before a tick still moves for one frame.
-    // Opposing held directions, by contrast, cancel on the current tick.
-    if (!v.x && !v.y && this.wasNeutral && this.path.length>1 && !button && !this.held.size) {
+    // Keep a short tap even if its release and the button arrive between
+    // ticks. A held attack is irrelevant, opposing directions still cancel.
+    if (!v.x && !v.y && this.path.length>1 &&
+        (this.wasNeutral || this.path.some((d,i)=>i<this.path.length-1 && !d.x && !d.y)) &&
+        !Array.from(this.held.values()).some(a=>typeof a==='string'?vectors[a]:a.x||a.y)) {
       this.path.pop()
       v=this.path.at(-1)!
     }
     this.wasNeutral=!v.x&&!v.y
     const result:Pad={...v}
+    if(!this.strict && (keyboard.has(v)||!v.x&&!v.y&&button) && (token===undefined||physical(token)))keyboard.add(result)
     if (button) result.button=button
     if (this.path.length>1) result.trail=this.path.slice(0,-1)
     this.path.length=0

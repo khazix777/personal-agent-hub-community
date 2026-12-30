@@ -1,7 +1,7 @@
 import { createFight, HP, step, type Fight, type Side } from './fight.ts'
 import { Rival, observe, type Difficulty } from './rival.ts'
 import { roster, getMove, type Move } from './moves.ts'
-import type { Button, Pad, Entry } from './input.ts'
+import type { Button, Pad, Entry, Controls } from './input.ts'
 
 export const modes=['单人对决','三人街机','连招训练'] as const
 export const guards=['木桩','站防','蹲防','随机防'] as const
@@ -12,6 +12,22 @@ export const symbols:Record<Button,string>={lp:'A',lk:'B',hp:'C',hk:'D',throw:'�
 const arrows='·↙↓↘←·→↖↑↗'
 export function command(move:Move,face=1){
   return move.command.replace(/[1-9]/g,d=>arrows[face===1?+d:+d+(1-(+d-1)%3)*2])
+}
+// One concrete example per move, using the player's actual key bindings.
+export function keys(move:Move,face:number,c:Controls){
+  const down=c.binding('down')
+  const front=c.binding(face===1?'right':'left')
+  const back=c.binding(face===1?'left':'right')
+  const punch=' + '+c.binding('lp')
+  const wave=down+' › '+front
+  switch(move.id){
+    case 'wave':return wave+punch
+    case 'moon':return down+' › '+back+' + '+c.binding('lk')
+    case 'rise':return front+' › '+wave+punch
+    case 'super':return wave+' › '+wave+punch
+  }
+  return move.command.replace('跳',c.binding('up')+' › ').replace('2',down+' + ')
+    .replace(/[ABCD]$/,k=>c.binding((['lp','lk','hp','hk'] as const)['ABCD'.indexOf(k)]))
 }
 export function history(entry:Entry){
   return arrows[entry.dir]+(entry.button?symbols[entry.button]:'')
@@ -66,7 +82,12 @@ export class Coach {
         }
         this.confirmed++
         this.success=this.confirmed===combo.ids.length
-        this.hint=this.success?'连段完成 · '+this.damage+' 伤害':'已命中，接「'+getMove(p.kind,combo.ids[this.confirmed]).name+'」'
+        if(this.success)this.hint='连段完成 · '+this.damage+' 伤害'
+        else {
+          const next=getMove(p.kind,combo.ids[this.confirmed])
+          const cue=p.y>0?'落地接招，可提前按':next.type==='super'?'再前搓拳接':'已命中，接'
+          this.hint=cue+'「'+next.name+'」'
+        }
       }
     }
   }

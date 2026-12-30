@@ -9,9 +9,13 @@ const setup=(mode,kind=0)=>({mode,difficulty:1,order:[[kind,1,2],[3,5,4]],seed:1
 const pass={x:0,y:0}
 const actions={
   lp:['5','lp'],lk:['5','lk'],clp:['2','lp'],clk:['2','lk'],chp:['2','hp'],nearHp:['5','hp'],
-  nearHk:['5','hk'],wave:['236','lp'],moon:['214','lk'],rise:['623','hp'],super:['236','hp']
+  nearHk:['5','hk'],wave:['236','lp'],moon:['214','lk'],rise:['623','hp'],super:['236','hp'],jhk:['5','hk']
 }
 function perform(g,id){
+  if(id==='jhk'){
+    g.tick({x:0,y:-1})
+    for(let i=0;i<12;i++)g.tick(pass)
+  }
   const [motion,key]=actions[id]
   for(let i=0;i<motion.length;i++){
     const d=Number(motion[i])
@@ -23,7 +27,7 @@ function perform(g,id){
   }
   assert.fail('no impact '+id)
 }
-test('practice coach awards only a complete unbroken string for each of 18 drills',()=>{
+test('practice coach awards only a complete unbroken string for each of 24 drills',()=>{
   for(const [i,kit] of roster.entries()) {
     const g=new Match(setup(2,i))
     for(const [n,combo] of kit.combos.entries()){
@@ -102,6 +106,7 @@ test('AI decisions ignore pending controls, future directions, input history and
 test('difficulty changes reaction delay and tactics without changing the rules or fighter stats',()=>{
   const wins=[0,0,0]
   for(const rank of [0,1,2]){
+    let read=false,reflected=false
     const g=new Match({...setup(0),difficulty:rank})
     const snapshot=createFight(0,3)
     assert.deepEqual(g.f,snapshot)
@@ -112,9 +117,14 @@ test('difficulty changes reaction delay and tactics without changing the rules o
       while(f.winner===-1 && f.frame<6000){
         const pad={x:f.players[0].face,y:0,button:f.frame%7===0?'hp':undefined}
         step(f,pad,cpu.act(observe(f,1)))
+        read ||= cpu.plan==='读招返照'
+        reflected ||= f.events.some(e=>e.side===1 && e.type==='counter' && e.move?.effect==='counter')
       }
+      assert.notEqual(f.winner,-1)
       if(f.winner===0)wins[rank]++
     }
+    assert.equal(read,rank>0)
+    if(rank>0)assert.ok(reflected)
   }
   assert(wins[0]>wins[1] && wins[1]>wins[2] && wins[2]>0,JSON.stringify(wins))
 })
@@ -129,5 +139,22 @@ test('close-up projection keeps ordering and every hitbox overlap, including cro
     if(Math.abs(gap)===152)assert(distance>=205 && distance<=215)
     const points=[750,750+gap,750-42,750+42,750+gap-42,750+gap+42]
     for(const a of points)for(const b of points)assert.equal(a<=b,project(a)<=project(b))
+  }
+})
+
+test('four-hit lessons punish the indicated guards and fail against the correct defense',()=>{
+  for(const [kind,guard] of [[1,1],[3,2],[5,2]]){
+    const g=new Match(setup(2,kind))
+    const ids=roster[kind].combos[3].ids
+    g.reset(3)
+    g.guard=3-guard
+    perform(g,ids[0])
+    assert.equal(g.coach.confirmed,0)
+    assert.match(g.coach.hint,/防住/)
+    g.reset(3)
+    g.guard=guard
+    for(const id of ids)perform(g,id)
+    assert.ok(g.coach.success)
+    assert.equal(g.coach.confirmed,4)
   }
 })

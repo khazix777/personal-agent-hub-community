@@ -6,7 +6,7 @@ import { roster, getMove } from '../../../src/modules/prism/wind/moves.ts'
 const neutral={x:0,y:0}
 const motions={
   lp:['5','lp'],lk:['5','lk'],clp:['2','lp'],clk:['2','lk'],chp:['2','hp'],
-  nearHp:['5','hp'],nearHk:['5','hk'],wave:['236','lp'],moon:['214','lk'],
+  nearHp:['5','hp'],nearHk:['5','hk'],wave:['236','lp'],moon:['214','lk'],jhk:['5','hk'],
   rise:['623','hp'],super:['236236','hp'],
 }
 
@@ -33,6 +33,10 @@ function perform(kind,side,ids,delay,halfSuper=false) {
   }
   for(const id of ids) {
     const count=hits.length
+    if(id==='jhk'){
+      frame(8)
+      for(let i=0;i<12;i++)frame()
+    }
     const [code,button]=motions[id]
     const directions=halfSuper && id==='super'?'236':code
     for(let i=0;i<directions.length;i++)frame(Number(directions[i]),i===directions.length-1?button:undefined)
@@ -51,14 +55,15 @@ function perform(kind,side,ids,delay,halfSuper=false) {
 }
 
 for(const [kind,kit] of roster.entries()){
-  test(kit.name+' · all three drills connect facing either way with early or late inputs',()=>{
-    assert.equal(kit.combos.length,3)
+  test(kit.name+' · all four drills connect facing either way with early or late inputs',()=>{
+    assert.equal(kit.combos.length,4)
+    assert.equal(kit.moves.length,19)
     assert.equal(new Set(kit.moves.map(m=>m.id)).size,kit.moves.length)
     assert.equal(kit.moves.filter(m=>m.type==='special').length,3)
     assert.equal(kit.moves.filter(m=>m.type==='super').length,1)
-    for(const combo of kit.combos){
+    for(const [index,combo] of kit.combos.entries()){
       const ids=combo.ids
-      assert.equal(ids.length,3)
+      assert.equal(ids.length,index===3?4:3)
       assert.equal(getMove(kind,ids[0]).type,'normal')
       const original=perform(kind,0,ids,1)
       const mirrored=perform(kind,1,ids,1)

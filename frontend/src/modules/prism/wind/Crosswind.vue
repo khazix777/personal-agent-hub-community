@@ -14,6 +14,11 @@ import './wind.css'
 const props=defineProps<{reduced:boolean;audio:boolean}>()
 defineEmits<{legacy:[]}>()
 const controls=new Controls()
+const strict=ref(false)
+function toggleInput(){
+  controls.clear()
+  controls.strict=strict.value=!strict.value
+}
 const sound=new SoundBank()
 const audible=ref(props.audio)
 const quiet=ref(false)
@@ -126,6 +131,10 @@ onBeforeUnmount(()=>{
               <button :aria-pressed="reduced||quiet" :disabled="reduced" @click="quiet=!quiet">减少动态</button>
               <button class="cw-primary" @click="panel=''">完成</button>
             </div>
+            <p class="cw-input">
+              <button :aria-pressed="strict" @click="toggleInput">{{ strict?'严格搓招':'键盘辅助' }} ⇄</button>
+              {{ strict?'按标准方向出招，含斜向。':'依次按下、前、拳即可前搓。' }} 仅本次键盘操作，触屏仍按标准。
+            </p>
             <Stick :controls="controls" mode="settings" active/>
           </template>
         </div>
