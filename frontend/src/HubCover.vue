@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import ArcadeCover from './modules/arcade/Cover.vue'
 import DewCover from './modules/dew/Cover.vue'
+import CampaignCover from './modules/arcade/CampaignCover.vue'
 defineProps<{ app: string }>()
 </script>
 <template>
@@ -26,6 +27,7 @@ defineProps<{ app: string }>()
       <path d="M26 -21h48" stroke-width="5"/><path v-for="i in 5" :key="i" :d="'M26 '+(-17+i*10)+'h'+(i===5?36:64)" stroke-width="2"/></g>
     </g>
     <DewCover v-else-if="app === 'dew'" />
+    <CampaignCover v-else-if="['frostline', 'ebbwatch', 'prism', 'tidebound'].includes(app)" :app="app" />
     <g v-else-if="app==='poker'" stroke="currentColor">
       <g transform="rotate(-16 170 140)">
         <rect x="109" y="36" width="82" height="113" rx="9" fill="#153b66" stroke-width="1.4"/>

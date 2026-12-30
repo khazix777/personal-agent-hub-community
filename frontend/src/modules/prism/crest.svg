@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 340" fill="none">
+ <defs>
+  <linearGradient id="gold" x2=".8" y2=".8"><stop stop-color="#fff9d0"/><stop offset=".26" stop-color="#dfa85c"/><stop offset=".43" stop-color="#ffde99"/><stop offset=".67" stop-color="#995832"/><stop offset=".83" stop-color="#fed997"/><stop offset="1" stop-color="#9f5335"/></linearGradient>
+  <linearGradient id="steel" x2=".34" y2="1"><stop stop-color="#b9f9ff"/><stop offset=".4" stop-color="#346294"/><stop offset=".48" stop-color="#173a61"/><stop offset=".81" stop-color="#182442"/><stop offset="1" stop-color="#090f23"/></linearGradient>
+  <linearGradient id="silk" x2="1" y2=".2"><stop stop-color="#79232c"/><stop offset=".6" stop-color="#fc5235"/><stop offset="1" stop-color="#ffbd79"/></linearGradient>
+  <radialGradient id="eye"><stop stop-color="#ffefba"/><stop offset=".52" stop-color="#ff8a36"/><stop offset="1" stop-color="#ff3c14" stop-opacity="0"/></radialGradient>
+  <g id="wing">
+   <path d="M178 120C225 80 250 96 299 21Q287 95 216 119L250 95Q279 89 323 44Q311 94 258 116L311 88Q288 134 227 149Q289 122 327 160Q277 144 235 177L209 161Z" fill="url(#silk)"/>
+   <path d="M201 108Q280 96 299 21Q294 98 221 113ZM237 130Q302 109 323 44Q311 101 259 118ZM226 162Q276 122 327 160Q296 131 226 162Z" fill="#ffe188"/>
+   <path d="M183 104Q248 92 266 30Q268 105 224 119L209 165 181 145Z" fill="url(#gold)"/>
+   <path d="M185 117 250 79 214 118 196 145Z" fill="url(#steel)"/>
+   <path d="M184 255 193 268 245 231 234 284 320 302 296 272 322 283 281 236 320 251 292 215 239 196Z" fill="url(#steel)" stroke="#c88d5c" stroke-width="2"/>
+   <path d="M207 234 267 180 313 230 267 204Z" fill="url(#gold)"/>
+   <path d="M272 234 305 288 249 276Z" fill="#090d22" stroke="#616880"/>
+   <path d="M195 97 233 132 222 193 204 225 170 257V86Z" fill="url(#steel)" stroke="#d4924d"/>
+   <path d="M170 225 206 205 200 242 170 265Z" fill="#101425" stroke="#a9683b"/>
+   <path d="M170 233 198 216 176 238 170 256Z" fill="url(#gold)"/>
+   <path d="M170 117 212 135 211 160 248 136 226 180 208 208 170 225Z" fill="#081020"/>
+   <path d="M170 182 222 157 194 187Z" fill="#ffb163"/><ellipse cx="198" cy="175" rx="37" ry="15" transform="rotate(-24 198 175)" fill="url(#eye)"/>
+   <path d="M181 184 218 164 198 179Z" fill="#fff8df"/>
+   <path d="M176 179 204 148 266 113 236 159 208 163 231 146Z" fill="url(#gold)"/>
+   <path d="M222 174 269 140 240 201 192 237Z" fill="url(#steel)" stroke="#ffcf88" stroke-width="2"/>
+   <path d="M196 229 242 171 229 204ZM178 164 199 128 190 113 174 116Z" fill="url(#gold)"/>
+   <path d="M228 220Q289 177 321 206Q270 195 242 230Z" fill="url(#silk)"/>
+   <path d="M235 242 264 214 256 240 290 229 272 254 227 290 191 307Z" fill="url(#gold)"/>
+   <path d="M188 286 244 235 228 275Z" fill="url(#silk)"/>
+  </g>
+ </defs>
+ <circle cx="170" cy="163" r="130" stroke="#ad8253" stroke-width="2"/>
+ <circle cx="170" cy="163" r="116" fill="#08162b" stroke="#ffd48c" stroke-dasharray="1 6"/>
+ <use href="#wing"/><use href="#wing" transform="translate(340 0) scale(-1 1)"/>
+ <path d="M170 4 189 84 181 119 170 177 159 119 151 84Z" fill="url(#gold)"/>
+ <path d="M170 4 170 156 187 81Z" fill="#ffd8a4"/><path d="M170 57 159 94 170 133 181 94Z" fill="#752331"/>
+ <path d="M170 70 164 95 170 113 176 95Z" fill="#ffda8c"/>
+ <path d="M170 157 187 207 170 229 153 207Z" fill="url(#gold)"/>
+ <path d="M170 173 182 205 170 222Z" fill="#593136"/>
+ <path d="M72 231Q149 289 274 254Q207 284 184 318L170 337 150 305Z" fill="url(#silk)" stroke="#f1a563"/>
+ <path d="M97 249Q154 290 252 262L166 294Z" fill="#44182b"/>
+</svg>

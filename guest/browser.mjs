@@ -11,7 +11,10 @@ const games = {
   aero: ['开始出击', '返回基地'],
   dew: ['出战准备', '返回花园'],
 }
-const assets = ['/', '/assets/games.js', '/assets/games.css']
+import { campaigns } from '../frontend/tests/arcade/campaigns.mjs'
+import { images } from '../frontend/arcadeFiles.mjs'
+const entry = ['/', '/assets/games.js', '/assets/games.css', '/assets/engine.js', '/assets/athlete.js']
+const assets = [...entry, ...images.map(i => '/assets/' + i)]
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const faults = []
 let stage = 'launch'
@@ -27,8 +30,8 @@ async function shot({ page, device }, name) {
 
 async function home(page) {
   const cards = page.locator('[data-app]')
-  await expect(cards).toHaveCount(3)
-  assert.deepEqual(await cards.evaluateAll(els => els.map(el => el.dataset.app).sort()), ['aero', 'dew', 'spark'])
+  await expect(cards).toHaveCount(7)
+  assert.deepEqual(await cards.evaluateAll(els => els.map(el => el.dataset.app).sort()), ['aero', 'dew', 'ebbwatch', 'frostline', 'prism', 'spark', 'tidebound'])
   await expect(page.locator('input, form, iframe, a[href*="/api/"]')).toHaveCount(0)
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
 }
@@ -57,7 +60,7 @@ async function player(browser, mobile) {
     const headers = await request.allHeaders()
     const url = new URL(request.url())
     if (request.method() !== 'GET' || url.origin !== origin || url.search || !assets.includes(url.pathname)
-      || !['document', 'stylesheet', 'script'].includes(request.resourceType())
+      || !(url.pathname.endsWith('.webp') ? ['image'] : ['document', 'stylesheet', 'script']).includes(request.resourceType())
       || headers.authorization || headers.cookie) {
       faults.push('unexpected request')
       return route.abort()
@@ -73,7 +76,7 @@ async function player(browser, mobile) {
   assert.equal(response.status(), 200)
   assert.match(response.headers()['content-security-policy'] || '', /connect-src 'none'/)
   await home(page)
-  assert.deepEqual(seen, new Set(assets))
+  for (const path of entry) assert(seen.has(path), path)
   assert.equal(await page.evaluate(() => localStorage.length), 0)
   const user = { page, device, hit: (target, options) => mobile ? target.tap(options) : target.click(options) }
   await shot(user, 'home')
@@ -162,11 +165,11 @@ async function verify(user, saves) {
 
 async function run() {
   assert(/^http:\/\/127\.0\.0\.1:[1-9]\d{3,4}$/.test(origin) && new URL(origin).origin === origin)
-  const browser = await chromium.launch({ executablePath: process.env.HUB_CHROMIUM || undefined })
+  const browser = await chromium.launch({ executablePath: process.env.HUB_CHROMIUM || undefined, args: ['--enable-unsafe-swiftshader'] })
   try {
     const desktop = await player(browser, false)
     const phone = await player(browser, true)
-    console.log('PASS desktop and mobile guest homepages, only three apps')
+    console.log('PASS desktop and mobile guest homepages, only seven games')
     const a = {}, b = {}
     for (const id of Object.keys(games)) {
       a['hub-guest:' + id] = await saveAndPlay(desktop, id, 1)
@@ -175,6 +178,12 @@ async function run() {
     }
     await verify(desktop, a)
     await verify(phone, b)
+    for (const user of [desktop, phone]) {
+      stage = user.device + ' new campaigns'
+      await campaigns(user.page, {guest:true, mobile:user === phone, shots:process.env.GUEST_SHOTS})
+      assert.equal(await user.page.evaluate(() => localStorage.length), 7)
+      assert.deepEqual(await user.page.context().cookies(), [])
+    }
     assert.deepEqual(faults, [])
     console.log('PASS isolated local saves, only static assets, no credentials, external requests or page errors')
   } finally {

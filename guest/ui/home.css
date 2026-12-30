@@ -47,6 +47,10 @@ body:has(.aero) { background: #d9eff8 }
 }
 .ticket[data-app="spark"] { --tint: #ffa37f }
 .ticket[data-app="aero"] { --tint: #8dd9ff }
+.ticket[data-app="frostline"] { --tint: #a6e1ff }
+.ticket[data-app="ebbwatch"] { --tint: #78d6c9 }
+.ticket[data-app="prism"] { --tint: #ffbc78 }
+.ticket[data-app="tidebound"] { --tint: #99e7ef }
 .ticket[data-app="dew"] { --tint: #b6e880 }
 .ticket .guest-art { display: block; width: 100%; aspect-ratio: 340 / 165; border-bottom: 3px solid var(--navy) }
 .details { flex: 1; padding: clamp(16px, 1.7vw, 24px) }

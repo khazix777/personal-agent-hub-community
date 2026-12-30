@@ -78,6 +78,10 @@ li { gap:1rem; border:1px solid var(--hub-border); border-radius:16px; padding:1
 [data-app=bridge] .glyph { color:#046b67; background:#cdf1ec; }
 [data-app=spark] .glyph { color:#096652; background:#bfefdf; }
 [data-app=aero] .glyph { color:#264fb3; background:#c7e0ff; }
+[data-app=frostline] .glyph { color:#086584; background:#beeaff; }
+[data-app=ebbwatch] .glyph { color:#165d65; background:#a2eee1; }
+[data-app=prism] .glyph { color:#873c26; background:#ffda95; }
+[data-app=tidebound] .glyph { color:#12646e; background:#b5f0e5; }
 [data-app=dew] .glyph { color:#44701b; background:#ddf3c4; }
 [data-app=japanese] .glyph { color:#6349b2; background:#e6e1ff; }
 small { margin-left:auto; color:var(--hub-muted); font-weight:400; white-space:nowrap; }

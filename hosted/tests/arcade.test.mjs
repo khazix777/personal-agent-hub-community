@@ -1,3 +1,4 @@
+import newCampaigns from '../../frontend/tests/arcade/campaign-saves.json' with { type: 'json' }
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
@@ -69,15 +70,15 @@ async function call(user, path, body, extra = {}, method = body ? 'PUT' : 'GET')
   return { status: response.status, data: await response.json() }
 }
 
-test('session advertises three playable routes after the existing applications', async () => {
+test('session advertises seven playable routes after the existing applications', async () => {
   const { data } = await call(await account(), 'auth/session')
-  const ids = ['poker', 'bridge', 'japanese', 'spark', 'aero', 'dew', 'news', 'atlas']
+  const ids = ['poker', 'bridge', 'japanese', 'spark', 'aero', 'dew', 'frostline', 'ebbwatch', 'prism', 'tidebound', 'news', 'atlas']
   assert.deepEqual(data.permissions, ids)
   assert.deepEqual(
     data.applications.map((a) => a.id),
     ids,
   )
-  for (const app of data.applications.slice(3, 6)) {
+  for (const app of data.applications.slice(3, 10)) {
     assert.equal(app.status, '可玩')
     assert.equal(app.route, '/apps/' + app.id)
     const response = await worker.fetch(new Request(origin + app.route), {
@@ -88,12 +89,30 @@ test('session advertises three playable routes after the existing applications',
   }
 })
 
-test('all three games require live session, matching tag, allowed methods and same-origin access', async () => {
+test('only approved image names and content types are served', async () => {
+  let calls = 0
+  const get = (path, type = 'image/webp') => worker.fetch(new Request(origin + '/assets/' + path), {
+    ORIGIN: origin,
+    ASSETS: { fetch: () => {
+      calls++
+      return new Response('', { headers: { 'Content-Type': type } })
+    } },
+  })
+  for (const path of ['figure5-12345678.webp', 'faces-12345678.webp?a=1', 'figure0.webp',
+    'unknown-12345678.webp', 'faces-12345678.svg', 'a%2f..%2ffaces-12345678.webp']) {
+    assert.equal((await get(path)).status, 404)
+  }
+  assert.equal(calls, 0)
+  assert.equal((await get('figure4-12345678.webp', 'text/html')).status, 404)
+  assert.equal((await get('figure4-12345678.webp')).status, 200)
+})
+
+test('all seven games require live session, matching tag, allowed methods and same-origin access', async () => {
   const a = await account(),
     b = await account()
-  for (const game of Object.keys(campaigns)) {
+  for (const game of [...Object.keys(campaigns), ...Object.keys(newCampaigns)]) {
     const path = 'arcade/' + game
-    const save = { revision: 0, profile: campaigns[game] }
+    const save = { revision: 0, profile: campaigns[game] ?? newCampaigns[game].profile }
     for (const body of [undefined, save]) {
       assert.equal((await call({}, path, body, { Origin: origin })).status, 401)
       assert.equal((await call(a, path, body, { 'X-Hub-Session': b.tag })).status, 401)
@@ -517,3 +536,23 @@ test('an interrupted D1 batch rolls back the limit, base and extension together'
     await db.prepare('DROP TRIGGER stop_save').run()
   }
 })
+
+for (const [game, { profile, invalid }] of Object.entries(newCampaigns)) {
+  test(game + ' profile validation, session boundary and competing first save', async () => {
+    const a = await account(), b = await account()
+    const path = 'arcade/' + game, body = { profile, revision: 0 }
+    assert.equal((await call(a, path, body, { 'X-Hub-Session': null })).status, 401)
+    assert.equal((await call(a, path, body, { Origin: 'https://example.invalid' })).status, 403)
+    for (const change of [...invalid, { other: 1 }]) {
+      const result = await call(a, path, { ...body, profile: { ...profile, ...change } })
+      assert.equal(result.status, 422)
+    }
+    const writes = await Promise.all([call(a, path, body), call(a, path, body)])
+    assert.deepEqual(writes.map(r => r.status).sort(), [200, 409])
+    assert.deepEqual((await call(a, path)).data, { revision: 1, profile })
+    assert.deepEqual((await call(b, path)).data, initial)
+    await sql("UPDATE saves SET state='{}' WHERE uid=? AND app=?", a.uid, game).run()
+    assert.equal((await call(a, path)).status, 409)
+    assert.equal((await call(a, path, { ...body, revision:1 })).status, 409)
+  })
+}

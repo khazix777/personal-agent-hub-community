@@ -38,6 +38,10 @@ const applications = [
     '/apps/dew',
     '可玩',
   ],
+  ['frostline', '霜线疾降', '穿越三条雪道，掠过旗门、腾空翻转，挑战个人最佳用时。', '/apps/frostline', '可玩'],
+  ['ebbwatch', '潮碑守夜', '率领三位守灯人远航，在六章海岛战棋中利用地形与队友配合。', '/apps/ebbwatch', '可玩'],
+  ['prism', '星炉对决', '合成星器，选择职业和接力伙伴，挑战九关竞技场。', '/apps/prism', '可玩'],
+  ['tidebound', '潮痕', '在海岛遗迹间奔跑，转弯、跳跃和滑铲，摆脱身后的追逐。', '/apps/tidebound', '可玩'],
   ['news', 'AI 新闻角', '查看采集状态。启用后可按日期和分类查找官方 AI 新闻原题。', '/apps/news', '可查看'],
   ['atlas', 'Code Atlas', '在隔离的浏览器页面查看代码关系、风险和差异。只导入获准公开的报告。', '/apps/atlas', '可分析'],
 ].map(([id, name, description, route, status]) => ({ id, name, description, route, status }))

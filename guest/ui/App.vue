@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useRoute } from 'vue-router'
 import ArcadeCover from './modules/arcade/Cover.vue'
+import CampaignCover from './modules/arcade/CampaignCover.vue'
 import DewCover from './modules/dew/Cover.vue'
 
 const route = useRoute()
@@ -8,6 +9,10 @@ const games = [
   { id: 'spark', title: '霆芽荒野', kind: '生存割草', levels: '8 章', pitch: '穿过怪潮，让闪电在敌群间跳跃。' },
   { id: 'aero', title: '星隼航线', kind: '弹幕飞行', levels: '7 条航线', pitch: '驾驶星隼，穿越弹幕迎战旗舰。' },
   { id: 'dew', title: '露庭守望', kind: '花园塔防', levels: '25 关', pitch: '种下奇花，守住最后一道花篱。' },
+  { id: 'frostline', title: '霜线疾降', kind: '滑雪竞速', levels: '3 条雪道', pitch: '掠过旗门，腾空翻转冲向终点。' },
+  { id: 'ebbwatch', title: '潮碑守夜', kind: '海岛战棋', levels: '6 章', pitch: '三位守灯人，携手解开潮碑之谜。' },
+  { id: 'prism', title: '星炉对决', kind: '合成对战', levels: '每轮 9 关', pitch: '合成星器，携手伙伴挑战强敌。' },
+  { id: 'tidebound', title: '潮痕', kind: '遗迹跑酷', levels: '3 种风景', pitch: '跨过浪槛，穿越云桥逃离追逐。' },
 ] as const
 </script>
 
@@ -38,7 +43,8 @@ const games = [
       <RouterLink v-for="game in games" :key="game.id" :data-app="game.id" :to="'/' + game.id" class="ticket">
         <svg class="guest-art" viewBox="0 0 340 165" preserveAspectRatio="xMidYMid slice" fill="none" aria-hidden="true">
           <DewCover v-if="game.id === 'dew'" />
-          <ArcadeCover v-else :app="game.id" />
+          <ArcadeCover v-else-if="game.id === 'spark' || game.id === 'aero'" :app="game.id" />
+          <CampaignCover v-else :app="game.id" />
         </svg>
         <div class="details">
           <div class="genre">{{ game.kind }}<span>{{ game.levels }}</span></div>

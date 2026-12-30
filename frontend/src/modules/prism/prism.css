@@ -1,0 +1,276 @@
+body:has(.prism) { overflow:hidden }
+body:has(.prism) .hub-header { display:none }
+.prism {
+  --ink:#e7f3f8; --muted:#accaDA; --gold:#f8d18b; --line:#345369; --serif:"Noto Serif CJK SC","Songti SC",STSong,serif;
+  position:fixed; inset:0; z-index:12; overflow:auto; isolation:isolate;
+  background:radial-gradient(ellipse at 20% 25%,#19415a,transparent 59%),radial-gradient(at 75% 87%,#122d44,transparent 65%),#070f21;
+  color:var(--ink); font:15px/1.6 "Noto Sans CJK SC","Microsoft YaHei",sans-serif; color-scheme:dark;
+  padding:0 max(16px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+}
+.prism *, .prism *::before, .prism *::after {box-sizing:border-box}
+.prism h1,.prism h2,.prism h3,.prism p {margin:0}
+.prism p {color:var(--muted);line-height:1.72}
+.prism b,.prism strong {font-weight:650}
+.prism h1,.prism h2,.prism h3 {font-family:var(--serif);font-weight:700;color:#fff0ce;letter-spacing:.09em}
+.prism h2 {font-size:clamp(24px,3vw,38px)}
+.prism button,.prism a{
+  display:inline-flex;align-items:center;justify-content:center;min-height:42px;gap:8px;cursor:pointer;
+  background:#13304788;border:1px solid var(--line);padding:8px 15px;color:var(--ink);
+  font:inherit;font-size:14px;font-weight:550;line-height:1.4;text-decoration:none;
+  border-radius:5px;touch-action:manipulation;-webkit-tap-highlight-color:transparent
+}
+.prism button[aria-pressed=true],.prism button.held {color:var(--gold);border-color:#e3b574;background:linear-gradient(115deg,#523c2e,#2c3546)}
+@media (hover:hover) { .prism button:not(:disabled):hover,.prism a:hover {border-color:var(--gold);filter:brightness(1.16)} }
+.prism button:disabled {opacity:.5;cursor:default}
+.prism button:focus-visible,.prism a:focus-visible {outline:3px solid #75ffda;outline-offset:2px}
+.prism [data-focus]:focus {outline:0}
+.prism .pf-gold {font-size:16px;color:#271c18;font-weight:800;background:linear-gradient(105deg,#f6db9a,#f3b970);border:1px solid #ffe6ae;box-shadow:0 6px 20px #efae501a}
+.prism .pf-row {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.prism .pf-notice {margin:20vh auto;text-align:center}
+.prism .pf-shell {max-width:1250px;margin:auto}
+.prism .pf-top {min-height:clamp(86px,12vh,120px)}
+.prism .pf-brand {display:flex;align-items:center;gap:14px;margin-right:auto}
+.prism .pf-brand img {width:58px}
+.prism .pf-brand h1 {font-size:27px;letter-spacing:.22em;line-height:1.3}
+.prism .pf-brand small,.prism .pf-intro small,.prism .pf-modal>small {font-size:10px;letter-spacing:.32em;color:var(--gold)}
+.prism .pf-top button,.prism .pf-top a,.prism .pf-record button {background:none}
+.prism .pf-top a {border-color:transparent;color:var(--muted)}
+.prism .save-state {margin-right:12px;color:#84dcd2;font-size:13px}
+.prism .save-state::before {content:"";display:inline-block;margin:0 9px 2px;width:6px;height:6px;border-radius:50%;background:#68e3c9}
+.prism .hangar {display:grid;grid-template-columns:1.48fr 1fr;gap:clamp(16px,2vw,30px);min-height:min(77dvh,775px)}
+.prism .lineup {display:grid;grid-template-rows:1fr auto auto;gap:14px;min-width:0}
+.prism .hero-art,.prism .pf-loadout,.prism .smith,.prism .pf-modal {position:relative;border:1px solid #526177;border-radius:10px;overflow:hidden;box-shadow:0 20px 55px #02091642}
+.prism .hero-art {min-height:384px;background:#0f243a url(./forge.svg) 51% center / cover}
+.prism .hero-art::after {content:'';position:absolute;inset:8px;border:1px solid #efcb794f;pointer-events:none}
+.prism .hero-art::before {content:'';position:absolute;inset:0;background:linear-gradient(112deg,#041126cb 0%,transparent 53%),linear-gradient(0deg,#050e21ef 0%,transparent 32%)}
+.prism .portrait {background-repeat:no-repeat;background-size:300% 100%;aspect-ratio:400/336}
+.prism .portrait {position:absolute;bottom:11%;left:59%;height:110%;transform:translateX(-40%);filter:drop-shadow(0 8px 9px #020a17c9);animation:pf-rise .45s ease-out}
+.prism .face {background-image:url(./faces.webp);background-repeat:no-repeat;background-size:500% 100%;aspect-ratio:1}
+.prism .pf-close {position:absolute;bottom:0;height:101%;left:58%;transform:translateX(-50%);mask-image:linear-gradient(0deg,transparent 0%,black 26%),linear-gradient(90deg,transparent,black 12% 88%,transparent);mask-composite:intersect;animation:pf-rise .3s ease-out}
+.prism .pf-zoom {position:absolute;right:4%;top:5%;color:#ffeac8;background:#091c31cf;font-size:13px;min-height:36px;padding:6px 12px}
+.prism .pf-heroes .face {position:absolute;left:-3%;bottom:0;height:100%;mask-image:linear-gradient(90deg,black 78%,transparent)}
+.prism .pf-sigil {position:absolute;left:59%;bottom:13%;width:55%;height:8%;border-radius:50%;transform:translateX(-50%);border:1px solid #ffe3a378;box-shadow:0 0 24px #fab45440,inset 0 0 20px #ffbb6359;background:#ffbe6a15}
+@keyframes pf-rise {from{opacity:0;translate:15px 0}}
+.prism .pf-intro,.prism .pf-scroll {position:absolute;left:6%;text-shadow:0 2px 8px #06101f}
+.prism .pf-intro {top:9%}
+.prism .pf-intro h2 {font-size:clamp(50px,6vw,76px);line-height:1.35;margin:6px 0}
+.prism .pf-intro span {font-weight:700;letter-spacing:.18em}
+.prism .pf-scroll {bottom:6%;display:flex;align-items:center;gap:1em}
+.prism .pf-scroll b {font:700 23px var(--serif);color:var(--gold);letter-spacing:.1em}
+.prism .pf-scroll span {font-size:14px;letter-spacing:.08em}
+.prism .pf-heroes,.prism .pf-cores,.prism .pf-modes {display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.prism .pf-heroes button {position:relative;overflow:hidden;justify-content:end;padding-right:10%;min-height:93px;text-align:left}
+.prism .pf-heroes span {position:relative;text-shadow:0 2px 6px #071120}
+.prism .pf-heroes b {font:700 20px var(--serif);letter-spacing:.12em}
+.prism .pf-heroes small,.prism .gear-slot small {display:block;font-size:13px;color:var(--muted);margin-top:6px}
+.prism .pf-record {color:var(--muted);padding-left:6px;font-size:14px}
+.prism .pf-record b {color:var(--gold);font-size:19px;margin-left:4px;font-family:Georgia,serif}
+.prism .pf-loadout,.prism .smith,.prism .pf-modal {background:linear-gradient(140deg,#132f43f7,#08172df7 70%);border-color:#3d5d6d}
+.prism .pf-loadout {padding:clamp(16px,2.1vw,30px);display:flex;flex-direction:column;justify-content:space-between;gap:15px}
+.prism .pf-modes {grid-template-columns:1fr 1fr}
+.prism .pf-modes button {min-height:46px;font-size:16px}
+.prism .partners button {flex:1}
+.prism .pf-label {margin-top:6px}
+.prism .pf-label b {font:700 20px var(--serif);letter-spacing:.12em;color:#fff0ce}
+.prism .pf-label span {color:var(--muted);font-size:13px}
+.prism .pf-cores button {min-height:50px;font-size:16px;gap:12px}
+.prism .pf-cores i {display:block;width:14px;height:18px;background:linear-gradient(112deg,#fffb 30%,transparent 30%),linear-gradient(60deg,#00162280 43%,transparent 43%),var(--gem);clip-path:polygon(50% 0,100% 41%,50% 100%,0 41%)}
+.prism .pf-cores button[aria-pressed=true] {color:var(--gem);border-color:var(--gem);background:color-mix(in srgb,var(--gem) 13%,#071b30)}
+.prism .gear-slot {justify-content:flex-start;min-height:86px;text-align:left;background:#0613268a;gap:14px}
+.prism .gear-slot svg,.prism .pf-plus {width:51px}
+.prism .gear-slot b {font-size:16px}
+.prism .pf-plus {font-size:25px;color:var(--gold);padding:6px;border:1px dashed #bd90564f;text-align:center}
+.prism .gear-slot strong {margin-left:auto;color:var(--gold)}
+.prism .pf-path {display:grid;grid-template-columns:repeat(9,1fr);gap:5px}
+.prism .pf-path button {min-height:38px;padding:0;font:700 17px Georgia,serif}
+.prism .pf-path button.boss {border-color:#b68b5e;color:#ffc880}
+.prism .pf-path button:disabled {opacity:.55}
+.prism .pf-path button[aria-pressed=true] {background:#f6cc87;color:#181824}
+.prism .encounter {color:#ffdda0;letter-spacing:.05em}
+.prism .pf-loadout p {font-size:14px;margin-top:-7px}
+.prism .pf-start button {min-height:55px}
+.prism .pf-start .pf-gold {flex:1}
+.prism .smith,.prism .pf-modal {max-width:885px;padding:clamp(18px,3vw,42px);margin:8px auto}
+.prism .smith p,.prism .pf-modal p {margin:12px 0}
+.prism .inventory {padding:12px 20px;background:#071931;border-block:1px solid var(--line);font-size:17px}
+.prism .inventory b,.prism .manual b,.prism .pf-statistics b,.prism .pf-loot b {color:var(--gold)}
+.prism .pf-forge {display:grid;grid-template-columns:1fr 1fr;gap:24px;padding:20px 0}
+.prism .recipe-grid {display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.prism .recipe-grid button {flex-direction:column;padding:7px;gap:3px}
+.prism .recipe-grid svg {width:65px}
+.prism .recipe-grid small {color:var(--muted);font-size:12px}
+.prism .blueprint {display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;background:radial-gradient(at 50% 20%,#194568,#071426 74%);border-radius:5px;padding:18px}
+.prism .blueprint svg {width:118px;filter:drop-shadow(0 0 18px currentColor);animation:pf-rise .4s ease-out}
+.prism .blueprint h2 {font-size:23px}
+.prism .blueprint p {margin:3px;font-size:14px}
+.prism .blueprint strong {display:block;min-height:22px;color:#7ee9dc}
+.prism .transmute span {margin-right:auto;color:var(--gold)}
+.prism .cost {display:flex;gap:14px;margin:12px 0}
+.prism .cost .lacking {color:#ff9977}
+.prism .pf-modal.compact {max-width:552px;margin:clamp(16px,7vh,68px) auto;text-align:center}
+.prism .compact h2,.prism .manual h2 {margin:10px 0}
+.prism .compact .pf-row {justify-content:center;flex-wrap:wrap;margin-top:18px}
+.prism .pf-statistics {display:grid;grid-template-columns:repeat(3,1fr);gap:13px;background:#071628;margin:20px 0;padding:20px;border-block:1px solid #315271;color:var(--muted)}
+.prism .pf-statistics b {display:block;font:700 24px Georgia,serif;margin-top:3px}
+.prism.engaged {padding:0;background:#060e1c;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+.prism .duel {height:100dvh;min-height:350px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;touch-action:none;padding:8px 0 max(8px,env(safe-area-inset-bottom))}
+.prism .stage {width:min(100%,(100dvh - 186px)*1.90476,1600px);aspect-ratio:1600/840;position:relative;flex:none;background:#122d48 url(./forge.svg) center / 100% 100%;container-type:inline-size}
+.prism .duel[data-mode=training] .stage {width:min(100%,(100dvh - 234px)*1.90476,1600px)}
+.prism .stage canvas {display:block;width:100%;height:100%;position:absolute;inset:0}
+.prism .hud {position:absolute;inset:0 0 auto;display:flex;justify-content:space-between;align-items:start;padding:1.5% 3% 4%;background:linear-gradient(#061126ee,#06112677 60%,transparent);pointer-events:none}
+.prism .fighter {position:relative;width:41%;padding-left:7.2cqw;font-size:clamp(12px,1.5cqw,23px);font-weight:650;text-shadow:0 2px 4px black}
+.prism .fighter .face {position:absolute;top:0;left:0;width:6cqw;border:1px solid #f6db9a;box-shadow:0 0 0 3px #142238a3;border-radius:50%;background-color:#284860}
+.prism .fighter.opponent {padding-left:0;padding-right:7.2cqw}
+.prism .opponent .face {left:auto;right:0;transform:scaleX(-1);background-color:#633a4a}
+.prism .fighter strong {font:700 1.3em var(--serif);letter-spacing:.08em}
+.prism .fighter .pf-row {gap:4px;line-height:1.25}
+.prism .fighter small {display:inline-block;background:#07111ec9;padding:1px 6px;margin-right:6px;border-radius:3px;font-size:max(11px,1.1cqw)}
+.prism .opponent {text-align:right}
+.prism .opponent .pf-row {flex-direction:row-reverse}
+.prism .life,.prism .posture {height:1.25cqw;min-height:8px;background:#101528;box-shadow:0 0 0 1px #ac8868;margin:.54cqw 0;overflow:hidden;transform:skewX(-17deg)}
+.prism .life i,.prism .posture i {background:linear-gradient(#c3fff0,#40ddb5 45%,#15947e);height:100%;display:block}
+.prism .posture {height:.45cqw;min-height:3px;box-shadow:none}
+.prism .posture i {background:#f1c879}
+.prism .opponent i {margin-left:auto}
+.prism .opponent .life i {background:linear-gradient(#ffd4a8,#ff8c69 45%,#ce3655)}
+.prism .timer {font:700 clamp(17px,3.4cqw,58px) Georgia,serif;position:absolute;left:50%;transform:translateX(-50%);color:#ffdf9e}
+.prism .tell {position:absolute;left:50%;top:17%;transform:translateX(-50%);background:#081527db;color:#ffda9b;border:1px solid #cea35e;padding:.35em 1em;font-size:clamp(12px,1.48cqw,24px);font-weight:650;white-space:nowrap}
+.prism .tell.danger {color:white;background:#952932ed;border-color:#ffc198}
+.prism .battle-header,.prism .commands,.prism .lesson {width:min(100% - 24px,1120px)}
+.prism .battle-header {color:var(--gold);flex:none}
+.prism .rate {margin-left:auto;font:14px ui-monospace,monospace;color:var(--muted)}
+.prism .commands {display:flex;gap:8px;justify-content:center}
+.prism .commands button {background:linear-gradient(0deg,#020915 var(--cool),transparent var(--cool)),#112d48;flex:1;position:relative;display:grid;grid-template-columns:auto 1fr;grid-template-rows:1fr auto;gap:0 6px;min-height:72px;padding:8px 10px;touch-action:none}
+.prism .commands button.held {border-color:#fff2bf;box-shadow:inset 0 0 16px #f2b76e52}
+.prism .commands button[data-key=right] {margin-right:3%}
+.prism .commands button[data-key=attack],.prism .commands button[data-key=skill],.prism .commands button[data-key=core] {background:linear-gradient(0deg,#190f12 var(--cool),transparent var(--cool)),#543428;border-color:#ae7243}
+.prism .commands b {font-size:16px;white-space:nowrap}
+.prism .commands small {min-height:1.4em;color:#ffdc9e;grid-column:1/-1;line-height:1.25em}
+.prism .duel kbd {color:#bddeee;border:1px solid #9fbcca70;padding:2px 5px;border-radius:3px;font:600 14px ui-monospace,monospace}
+.prism .lesson {text-align:center;color:#ffdda0;min-height:26px}
+.prism .veil {position:absolute;inset:0;z-index:1;overflow:auto;background:#020915bd;display:grid;align-items:center;padding:14px;touch-action:pan-y}
+.prism.reduced * {animation:none;transition:none}
+
+@media(max-width:1110px){
+  .prism .hangar {grid-template-columns:1.3fr 1fr;gap:15px}
+  .prism .pf-loadout {padding:18px;gap:12px}
+  .prism .pf-heroes button {padding-right:6%}
+  .prism .pf-heroes b {font-size:18px}
+  .prism .pf-heroes small {font-size:12px}
+  .prism .pf-cores button {padding:8px;gap:7px}
+}
+@media(max-width:920px){
+  .prism .hangar {grid-template-columns:1fr 1fr}
+  .prism .hero-art {min-height:345px}
+  .prism .portrait {height:auto;width:127%;bottom:16%}
+  .prism .pf-intro {top:6%}
+  .prism .pf-intro h2 {font-size:42px}
+  .prism .pf-scroll {gap:10px}
+  .prism .pf-scroll b {font-size:18px}
+  .prism .pf-scroll span {font-size:13px}
+  .prism .pf-heroes button {min-height:75px}
+  .prism .commands button {padding:7px 5px;gap:3px}
+  .prism .commands b {font-size:14px}
+  .prism .pf-top button,.prism .pf-top a,.prism .pf-record button {padding:5px 9px}
+  .prism .gear-slot strong {white-space:nowrap}
+  .prism .gear-slot small {font-size:12px}
+  .prism .pf-record {font-size:13px}
+}
+@media(max-width:760px) {
+  .prism .pf-zoom {padding:5px 7px;font-size:12px}
+  .prism .pf-heroes .face {left:-6%;height:93%}
+  .prism .pf-close {left:63%;height:99%}
+  .prism {padding-inline:10px;font-size:14px}
+  .prism .pf-shell {max-width:580px}
+  .prism .save-state {display:none}
+  .prism .pf-top {gap:5px;min-height:72px}
+  .prism .pf-top button,.prism .pf-top a {font-size:12px;padding:5px}
+  .prism .pf-brand {gap:7px}
+  .prism .pf-brand h1 {font-size:19px}
+  .prism .pf-brand small {font-size:7px;letter-spacing:.24em}
+  .prism .pf-brand img {width:34px}
+  .prism .hangar {display:flex;flex-direction:column;gap:12px}
+  .prism .hero-art {min-height:0;aspect-ratio:1.8}
+  .prism .pf-sigil {bottom:14%}
+  .prism .portrait {height:111%;width:auto;bottom:12%}
+  .prism .pf-intro small {font-size:8px;letter-spacing:.22em}
+  .prism .pf-intro h2 {font-size:39px}
+  .prism .pf-scroll {bottom:7%}
+  .prism .lineup {gap:9px}
+  .prism .pf-heroes button {min-height:65px}
+  .prism .pf-heroes small {margin-top:3px}
+  .prism .pf-heroes,.prism .pf-cores {gap:6px}
+  .prism .pf-record button {min-height:34px}
+  .prism .pf-loadout {padding:13px;gap:11px}
+  .prism .gear-slot {min-height:66px;padding:6px 9px;gap:9px}
+  .prism .pf-modes button,.prism .pf-cores button {min-height:42px;font-size:14px}
+  .prism .pf-label {margin-top:0}
+  .prism .pf-label b {font-size:17px}
+  .prism .pf-path button {min-height:36px}
+  .prism .pf-forge {gap:12px;grid-template-columns:1fr;padding:14px 0}
+  .prism .recipe-grid {grid-template-columns:repeat(3,1fr);gap:6px}
+  .prism .recipe-grid svg {width:48px}
+  .prism .recipe-grid small {font-size:11px}
+  .prism .blueprint {padding:12px}
+  .prism .blueprint svg {width:66px}
+  .prism .inventory {font-size:14px;padding:8px}
+  .prism .transmute {flex-wrap:wrap;gap:5px}
+  .prism .transmute button {padding:6px 9px}
+  .prism .commands {display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+  .prism .commands button {min-height:70px;grid-template-columns:1fr;grid-template-rows:1fr auto}
+  .prism .commands button[data-key=right] {margin-right:0}
+  .prism .commands:not(:has([data-key=swap])) button[data-key=attack] {grid-column:span 2}
+  .prism .commands b {font-size:16px}
+  .prism .commands kbd {display:none}
+  .prism .duel {gap:15px}
+  .prism .stage,.prism .duel[data-mode=training] .stage {width:100%}
+  .prism .hud {padding:2% 2% 6%}
+  .prism .tell {font-size:11px;padding:1px 6px;top:22%}
+  .prism .fighter {font-size:11px}
+  .prism .fighter small {font-size:10px;padding:1px 2px;line-height:1.35}
+  .prism .lesson {min-height:48px}
+}
+@media(max-width:410px){
+  .prism .pf-heroes .face {left:-7%;height:84%}
+  .prism .pf-zoom {padding:4px;font-size:11px}
+  .prism .pf-brand img {display:none}
+  .prism .pf-brand h1 {font-size:17px}
+  .prism .pf-heroes b {font-size:16px}
+  .prism .pf-heroes small,.prism .pf-record {font-size:11px}
+  .prism .pf-top a {padding-inline:1px}
+  .prism .pf-intro h2 {font-size:32px}
+  .prism .pf-record {gap:4px}
+  .prism .pf-record b {font-size:16px}
+  .prism .pf-path {gap:3px}
+  .prism .pf-label span,.prism .gear-slot small {font-size:11px}
+  .prism .gear-slot svg,.prism .pf-plus {width:37px;padding:0}
+}
+@media(max-height:590px) and (orientation:landscape) {
+  .prism .duel {position:relative;min-height:298px;gap:2px;justify-content:flex-start;padding:0}
+  .prism .stage,.prism .duel[data-mode=training] .stage {width:min(100%,(100dvh - 55px)*1.90476)}
+  .prism .duel[data-mode=training] .stage {width:min(100%,(100dvh - 82px)*1.90476)}
+  .prism .battle-header {position:absolute;z-index:1;top:44%;right:5px;width:auto}
+  .prism .battle-header span,.prism .battle-header kbd,.prism .commands kbd {display:none}
+  .prism .battle-header button {padding:5px;font-size:12px;background:#061729ed}
+  .prism .commands {display:flex;gap:5px}
+  .prism .commands button {min-height:49px;display:flex;flex-direction:column;padding:2px 4px;gap:0}
+  .prism .commands b {font-size:14px}
+  .prism .commands small {font-size:11px}
+  .prism .lesson {min-height:22px;font-size:12px}
+  .prism .tell {top:20%;font-size:11px;padding:2px 5px}
+  .prism .duel .veil {touch-action:pan-y}
+  .prism .veil .pf-modal.compact {margin:0 auto}
+}
+.prism .pf-mobile-advice {display:none}
+@media(max-width:760px) and (orientation:portrait) and (min-height:620px) {
+  .prism.engaged {background:radial-gradient(at 50% 40%,#153352,#060e1c 70%)}
+  .prism .pf-mobile-advice {display:grid;gap:4px;color:var(--muted);font-size:13px;text-align:center;padding-block:10px}
+  .prism .pf-mobile-advice strong {font-family:var(--serif);color:var(--gold);font-size:18px;margin-bottom:4px;letter-spacing:.06em}
+  .prism .commands {margin-top:10px}
+  .prism .commands button {min-height:80px}
+}
+@media(max-width:420px) {
+  .prism .pf-top {min-height:60px}
+  .prism .pf-loadout {gap:9px}
+  .prism .pf-start button {min-height:47px}
+}

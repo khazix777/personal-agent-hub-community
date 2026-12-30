@@ -10,8 +10,9 @@ from starlette.responses import JSONResponse, Response
 from .modules.poker.rooms import ROOMS
 
 ASSET = re.compile(r"/assets/[a-zA-Z0-9_-]+-[a-zA-Z0-9_-]{8}\.(?:js|css)")
+IMAGE = re.compile(r"/assets/(?:figure[0-4]|portraits|faces|outfits)-[a-zA-Z0-9_-]{8}\.webp")
 PAGES = {"/", "/apps", "/apps/poker", "/apps/poker/rooms", "/apps/bridge",
-         "/apps/japanese", "/apps/spark", "/apps/aero", "/apps/dew"}
+         "/apps/japanese", "/apps/spark", "/apps/aero", "/apps/dew", "/apps/frostline", "/apps/ebbwatch", "/apps/prism", "/apps/tidebound"}
 ROOM_PAGES = {"/apps/poker/rooms/" + key for key in ROOMS}
 ROOM_API = {"/api/poker/rooms/" + key for key in ROOMS}
 REVIEWS = {"/api/poker/review"} | {p + "/review" for p in ROOM_API}
@@ -63,8 +64,16 @@ def assets(dist: Path):
     for p in [dist / "index.html", *folder.iterdir()]:
         url = "/" + p.relative_to(dist).as_posix()
         if (p.resolve(strict=True) != p or not p.is_file() or p.stat().st_nlink != 1
-                or url != "/index.html" and not ASSET.fullmatch(url)):
+                or url != "/index.html" and not ASSET.fullmatch(url) and not IMAGE.fullmatch(url)):
             raise ValueError
+        if IMAGE.fullmatch(url):
+            if p.stat().st_size > 1_500_000:
+                raise ValueError
+            data = p.read_bytes()
+            if data[:4] != b"RIFF" or data[8:12] != b"WEBP" or len(data) != int.from_bytes(data[4:8], "little") + 8:
+                raise ValueError
+            files[url] = (data, "image/webp")
+            continue
         mime = {".html": "text/html", ".css": "text/css", ".js": "text/javascript"}[p.suffix]
         files[url] = (p.read_bytes(), mime)
     if not any(k.endswith(".js") for k in files):

@@ -43,6 +43,9 @@ export function selectSite({ bind, subnet, port }, adapters) {
 }
 
 const types = new Map([
+  ['/assets/engine.js', 'text/javascript'], ['/assets/athlete.js', 'text/javascript'],
+  ...['figure0','figure1','figure2','figure3','figure4','faces','portraits','outfits']
+    .map(name => ['/assets/' + name + '.webp', 'image/webp']),
   ['/', 'text/html'], ['/assets/games.js', 'text/javascript'], ['/assets/games.css', 'text/css'],
 ])
 const security = {
@@ -77,7 +80,7 @@ export function guestServer(site, assets) {
       return
     }
     const data = assets.get(req.url)
-    res.writeHead(200, { ...security, 'Content-Type': types.get(req.url) + '; charset=utf-8',
+    res.writeHead(200, { ...security, 'Content-Type': types.get(req.url) + (req.url.endsWith('.webp') ? '' : '; charset=utf-8'),
       'Content-Length': data.length })
     res.end(req.method === 'GET' ? data : undefined)
   })

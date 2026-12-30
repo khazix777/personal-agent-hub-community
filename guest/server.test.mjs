@@ -3,6 +3,7 @@ import { once } from 'node:events'
 import { request } from 'node:http'
 import { test } from 'node:test'
 import { guestServer, selectSite } from './server.mjs'
+import { campaignFiles } from '../frontend/arcadeFiles.mjs'
 import { inspect } from './build.mjs'
 
 const config = { bind: '192.168.1.20', subnet: '192.168.1.0/24', port: 8443 }
@@ -33,12 +34,18 @@ test('source scope must be canonical, directly connected and include the host', 
   assert(allows('192.168.1.23'))
 })
 
-test('production inspection requires exactly three assets and no extra transport', () => {
+test('production inspection requires exact scripts, reviewed art and no extra transport', () => {
   const output = [
     { fileName: 'index.html', source: '<div></div>' }, { fileName: 'assets/games.css', source: 'body{}' },
-    { type: 'chunk', fileName: 'assets/games.js', code: '霆芽荒野 星隼航线 露庭守望 hub-guest:' },
+    { type: 'chunk', fileName: 'assets/games.js', code: '霆芽荒野 星隼航线 露庭守望 霜线疾降 潮碑守夜 星炉对决 潮痕 hub-guest:' },
+    ...['engine', 'athlete'].map(name => ({ type:'chunk', fileName:'assets/' + name + '.js', code:'const ok = true' })),
+    ...[...campaignFiles()].filter(([name]) => name.endsWith('.webp')).map(([name, source]) =>
+      ({ fileName:'assets/' + name.split('/').pop(), source })),
+
   ]
-  assert.equal(inspect(output).size, 3)
+  assert.equal(inspect(output).size, 13)
+  assert.throws(() => inspect([...output.slice(0,-1), {...output.at(-1),source:'fake'}]))
+  assert.throws(() => inspect([{...output[0],source:'x'.repeat(1024*1024+1)}, ...output.slice(1)]))
   assert.throws(() => inspect(output.slice(1)))
   assert.throws(() => inspect([...output, output[0]]))
   assert.throws(() => inspect([...output, { fileName: 'extra.js', source: 'x' }]))

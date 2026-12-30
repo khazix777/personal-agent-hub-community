@@ -12,6 +12,10 @@ const Japanese = defineAsyncComponent(() => import('./modules/japanese/Japanese.
 const Spark = defineAsyncComponent(() => import('./modules/spark/Spark.vue'))
 const Aero = defineAsyncComponent(() => import('./modules/aero/Aero.vue'))
 const Dew = defineAsyncComponent(() => import('./modules/dew/Dew.vue'))
+const Frostline = defineAsyncComponent(() => import('./modules/frostline/Frostline.vue'))
+const Ebbwatch = defineAsyncComponent(() => import('./modules/ebbwatch/Ebbwatch.vue'))
+const Prism = defineAsyncComponent(() => import('./modules/prism/Prism.vue'))
+const Tidebound = defineAsyncComponent(() => import('./modules/tidebound/Tidebound.vue'))
 const router = createRouter({
   history: createWebHistory(),
   routes: [
@@ -23,6 +27,10 @@ const router = createRouter({
     { path: '/apps/spark', component: { render: () => h(Spark) }, meta: { permission: 'spark' } },
     { path: '/apps/aero', component: { render: () => h(Aero) }, meta: { permission: 'aero' } },
     { path: '/apps/dew', component: { render: () => h(Dew) }, meta: { permission: 'dew' } },
+    { path: '/apps/frostline', component: { render: () => h(Frostline) }, meta: { permission: 'frostline' } },
+    { path: '/apps/ebbwatch', component: { render: () => h(Ebbwatch) }, meta: { permission: 'ebbwatch' } },
+    { path: '/apps/prism', component: { render: () => h(Prism) }, meta: { permission: 'prism' } },
+    { path: '/apps/tidebound', component: { render: () => h(Tidebound) }, meta: { permission: 'tidebound' } },
     { path: '/apps/japanese', component: { render: () => h(Japanese) }, meta: { permission: 'japanese' } },
     { path: '/apps/bridge', component: { render: () => h(Bridge) }, meta: { permission: 'bridge' } },
     { path: '/apps/poker/rooms', component: () => import('./modules/poker/Rooms.vue'), meta: { permission: 'poker' } },

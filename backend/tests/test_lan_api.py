@@ -1,5 +1,7 @@
 """Inner LAN API with disposable stores. No socket, live login or external service."""
 from concurrent.futures import ThreadPoolExecutor
+import json
+from pathlib import Path
 from secrets import token_urlsafe
 from threading import Barrier, Event
 from time import monotonic, sleep
@@ -113,7 +115,7 @@ def test_registration_ordinary_only_and_no_credential_echo(site, caplog):
     assert COOKIE not in client.cookies
     r = sign_in(client, dict(username="访客甲", password=password))
     assert r.json()["role"] == "user" and password not in r.text
-    expected = ["poker", "bridge", "japanese", "spark", "aero", "dew"]
+    expected = ["poker", "bridge", "japanese", "spark", "aero", "dew", "frostline", "ebbwatch", "prism", "tidebound"]
     assert r.json()["permissions"] == expected
     assert [a["id"] for a in client.get(APPS).json()] == expected
     assert r.json()["applications"] == client.get(APPS).json()
@@ -157,7 +159,7 @@ def test_cookie_rotation_stale_tabs_logout_and_expiry(site, tmp_path):
     assert player.get(SESSION).status_code == player.get("/api/health").status_code == 401
 
 
-def test_three_games_isolated_across_accounts_devices_and_restart(site, tmp_path):
+def test_seven_games_isolated_across_accounts_devices_and_restart(site, tmp_path):
     path = tmp_path / "hub.sqlite3"
     first, second, other_device = [new_client(site) for _ in range(3)]
     owner = credentials("营地访客甲")
@@ -171,6 +173,8 @@ def test_three_games_isolated_across_accounts_devices_and_restart(site, tmp_path
                      rocket=1, hard=False, sound=False, high=True),
         "dew": dict(amber=35, rank=0, cleared=1, stars=[3] + [0] * 25, deck=[1], sound=True),
     }
+    fixtures = Path(__file__).resolve().parents[2] / "frontend/tests/arcade/campaign-saves.json"
+    games.update({game: case["profile"] for game, case in json.loads(fixtures.read_text()).items()})
     for game, profile in games.items():
         url = "/api/arcade/" + game
         save = dict(revision=0, profile=profile)
@@ -182,7 +186,8 @@ def test_three_games_isolated_across_accounts_devices_and_restart(site, tmp_path
         assert second.put(url, json=save, headers=forged).status_code == 401
         assert second.put(url, json={**save, "user": owner["username"]}).status_code == 422
         assert second.get(url).json() == {"revision": 0, "profile": None}
-        assert second.put(url, json=dict(revision=0, profile=dict(profile, sound=False))).is_success
+        changed = dict(profile, reduced=True) if game == "ebbwatch" else dict(profile, sound=not profile["sound"])
+        assert second.put(url, json=dict(revision=0, profile=changed)).is_success
     assert not path.exists() and len(list(Accounts(path).players.glob("*.sqlite3"))) == 2
     restored = new_client(create_api(path))
     sign_in(restored, owner, LOGIN)

@@ -19,6 +19,10 @@ defineProps<{ name?: string }>()
     <path v-else-if="name==='logout'" d="M11 4H4v16h7m-1-8h11m-4-4 4 4-4 4"/>
     <path v-else-if="name==='spark'" d="M14 2 4 14h7l-1 8L20 10h-7z"/>
     <path v-else-if="name==='aero'" d="M10 9 2 15v2l8-2v3l-3 3h10l-3-3v-3l8 2v-2l-8-6Q12-5 10 9Z"/>
+    <path v-else-if="name==='frostline'" d="M2 19 10 4l6 11 2-4 4 8H2ZM7 10l3 2 2-2"/>
+    <path v-else-if="name==='ebbwatch'" d="M3 18q3-3 6 0t6 0 6 0M12 3v12H4L12 3Zm3 3 5 8h-5z"/>
+    <path v-else-if="name==='prism'" d="M4 8l4-5h8l4 5-8 13L4 8Zm0 0h16M8 8l4 13 4-13-4-5z"/>
+    <path v-else-if="name==='tidebound'" d="M14 4a2 2 0 1 0 4 0 2 2 0 0 0-4 0ZM4 10l4-3 6 2-4 5 5 2v5M10 14 6 19H2m12-10 3 4 5-2"/>
     <path v-else-if="name==='dew'" d="M12 22v-5C5 17 3 14 3 9q7 0 9 6 1-6 9-6 0 8-9 8M12 2Q6 9 12 10Q18 9 12 2Z"/>
     <path v-else-if="name==='poker'" d="M12 2C9 6 3 9 3 14a4 4 0 0 0 7 2l-1 5h6l-1-5a4 4 0 0 0 7-2C21 9 15 6 12 2Z"/>
     <path v-else-if="name==='bridge'" d="M2 17h20M6 20V5m12 15V5M2 12l4-5q6 10 12 0l4 5M10 12v5m4-5v5"/>

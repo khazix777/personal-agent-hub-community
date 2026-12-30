@@ -59,7 +59,7 @@ def sandbox(tmp, port):
     for file in ("package.json", "lan/start.cjs", "lan/start.py", "lan/build.mjs"):
         shutil.copyfile(ROOT / file, root / file)
     (root / "frontend").mkdir()
-    for folder in ("frontend/src", "frontend/package.json", "frontend/index.html", "frontend/tsconfig.json",
+    for folder in ("frontend/src", "frontend/arcadeFiles.mjs", "frontend/package.json", "frontend/index.html", "frontend/tsconfig.json",
                    "frontend/node_modules", "backend", ".venv"):
         (root / folder).symlink_to(ROOT / folder, target_is_directory=True)
     # In the isolated test checkout only, replace the interface provider
@@ -237,7 +237,7 @@ def browser(tmp, port):
         for action in (["-N", "--empty-password"],
                        ["-A", "-n", "fixture", "-t", "C,,", "-i", str(tmp / "ca.pem")]):
             subprocess.run(["certutil", "-d", "sql:" + str(db), *action], check=True, env=env)
-    subprocess.run(["node", "lan/browser.mjs", f"https://{LOCAL}:{port}"], env=env, cwd=ROOT, check=True, timeout=150)
+    subprocess.run(["node", "lan/browser.mjs", f"https://{LOCAL}:{port}"], env=env, cwd=ROOT, check=True, timeout=300)
 
 
 def main():

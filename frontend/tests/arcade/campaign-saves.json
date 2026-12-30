@@ -1,0 +1,18 @@
+{
+  "frostline": {
+    "profile": {"sound":true,"high":false,"hard":false,"calm":true,"xp":130,"gear":[1,0,0],"medals":[2,0,0],"times":[[28010,29221],[],[],[],[],[]],"scores":[120,0,0,0,0,0]},
+    "invalid":[{"xp":true},{"gear":[1,1,4]},{"times":[[4000,3000],[],[],[],[],[]]},{"scores":[1]}]
+  },
+  "ebbwatch": {
+    "profile":{"version":1,"medals":[1,0,0,0,0,0],"gear":[0,1,0],"talents":[1,0,0],"chapter":0,"orders":[],"reduced":false},
+    "invalid":[{"version":true},{"medals":[1,0,1,0,0,0]},{"talents":[4,0,0]},{"chapter":2},{"orders":[1072]},{"chapter":-1,"orders":[4000]}]
+  },
+  "prism": {
+    "profile":{"kind":0,"partner":1,"squad":false,"core":1,"gear":-1,"ranks":[0,0,0,0,0,0],"shards":[2,2,2],"dust":12,"cleared":[0,0],"wins":0,"losses":0,"streak":0,"best":0,"sound":false,"reduced":false},
+    "invalid":[{"kind":1},{"gear":2},{"cleared":[0,1000]},{"sound":1},{"ranks":[1,1,1]}]
+  },
+  "tidebound": {
+    "profile":{"coins":12,"best":100,"distance":70,"runs":2,"total":150,"turns":1,"collected":12,"skin":0,"owned":1,"levels":[0,0,0],"sound":true,"reduced":false,"quality":0,"target":120},
+    "invalid":[{"target":30},{"target":120.5},{"owned":2},{"skin":2},{"total":0},{"coins":10000000000},{"levels":[0,true,3]}]
+  }
+}

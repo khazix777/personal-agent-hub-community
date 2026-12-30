@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { createRequire } from 'node:module'
 import { execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
+import { campaignFiles, inlineSvg, imagePath, checkImage } from '../frontend/arcadeFiles.mjs'
 import { catalog } from './src/models.mjs'
 const read = (path) => readFileSync(path, 'utf8')
 assert.equal(
@@ -46,6 +47,7 @@ const files = [
   'Catalog.vue',
   'registry.ts',
   'style.css',
+  'modules/arcade/CampaignCover.vue',
   ...['Cover.vue', 'SaveNotice.vue', 'clock.ts', 'runtime.ts', 'sound.ts'].map((f) => 'modules/arcade/' + f),
   ...[
     'Spark.vue', 'CampSky.vue', 'StrategyPicker.vue', 'spark.css',
@@ -119,13 +121,20 @@ for (const file of files) {
   if (file === 'modules/poker/Rooms.vue') code = code.replace('refresh, 1500', 'refresh, 30000')
   put('src/' + file, code)
 }
+for (const [file, data] of campaignFiles()) {
+  put('src/' + file, file.endsWith('/Tidebound.vue')
+    ? data.toString().replace('本机当前账号', '当前云端账号') : data)
+}
 const cfg = JSON.parse(read('../frontend/tsconfig.json'))
 cfg.compilerOptions.paths = {
+  'three': [resolve('../frontend/node_modules/@types/three/index.d.ts')],
+  'three/*': [resolve('../frontend/node_modules/@types/three/*')],
   vue: [req.resolve('vue/package.json').replace('package.json', '')],
   'vue-router': [req.resolve('vue-router/package.json').replace('package.json', '')],
 }
 cfg.compilerOptions.typeRoots = [resolve('../frontend/node_modules/@types')]
 cfg.compilerOptions.types = ['node']
+cfg.compilerOptions.types.push(resolve("../frontend/node_modules/vite/client.d.ts"))
 put('tsconfig.json', JSON.stringify(cfg))
 execFileSync(process.execPath, [req.resolve('vue-tsc/bin/vue-tsc.js'), '--noEmit', '-p', root], {
   stdio: 'inherit',
@@ -138,11 +147,12 @@ await build({
   publicDir: false,
   resolve: {
     alias: {
+      three: resolve('../frontend/node_modules/three'),
       vue: req.resolve('vue/dist/vue.runtime.esm-bundler.js'),
       'vue-router': req.resolve('vue-router/dist/vue-router.mjs'),
     },
   },
-  build: { outDir: resolve('dist'), emptyOutDir: true, sourcemap: false },
+  build: { assetsInlineLimit: inlineSvg, outDir: resolve('dist'), emptyOutDir: true, sourcemap: false },
 })
 const { buildAtlas } = await import('../frontend/atlasBuild.ts')
 const atlas = await buildAtlas(resolve('../frontend'))
@@ -151,6 +161,11 @@ writeFileSync('dist/atlas-workspace.html', atlas)
 for (const file of readdirSync('dist', { recursive: true })) {
   if (file === 'assets') continue
   const normalized = file.replaceAll('\\', '/')
+  const image = imagePath.exec(normalized)
+  if (image) {
+    checkImage(image[1] + '.webp', readFileSync('dist/' + file))
+    continue
+  }
   assert(/^(index\.html|atlas-workspace\.html|assets\/[\w.-]+\.(js|css))$/.test(normalized))
   assert(
     !/sourceMappingURL|\/api\/(updates|admin)|127\.0\.0\.1|localhost:\d|ollama|oauth|LocalUpdate/i.test(
