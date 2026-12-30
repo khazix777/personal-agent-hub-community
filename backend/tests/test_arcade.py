@@ -1,5 +1,6 @@
 """Check local campaign saves through the session and revision boundaries."""
 import json
+from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
 
@@ -168,3 +169,23 @@ def test_extension_survives_short_write_and_corruption_is_not_replaced(tmp_path,
     assert restored.put(url, json=dict(profile=long, revision=3)).status_code == 409
     with transaction(path) as db:
         assert db.execute("SELECT profile FROM arcade_profile WHERE game=?", (key,)).fetchone() == ("bad",)
+
+
+@pytest.mark.parametrize("game,case", json.loads(
+    (Path(__file__).resolve().parents[2] / "frontend/tests/arcade/campaign-saves.json").read_text()
+).items())
+def test_new_campaign_authorization_and_restore(tmp_path, game, case):
+    path = tmp_path / "hub.sqlite3"
+    app = create_app(path)
+    base = "/api/arcade/" + game
+    payload = {"revision": 0, "profile": case["profile"]}
+    assert local_client(app).get(base).status_code == 401
+    a, b = register(app, "测试旅人甲"), register(app, "测试旅人乙")
+    assert a.put(base, headers={"X-Hub-Session": "wrong"}, json=payload).status_code == 401
+    for change in [*case["invalid"], {"other": 1}]:
+        assert a.put(base, json=dict(payload, profile=case["profile"] | change)).status_code == 422
+    assert a.put(base, json=payload).json() == {"revision": 1}
+    assert a.put(base, json=payload).status_code == 409
+    assert b.get(base).json() == {"revision": 0, "profile": None}
+    reopened = local_client(create_app(path), cookies=a.cookies)
+    assert reopened.get(base).json() == dict(payload, revision=1)

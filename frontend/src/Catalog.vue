@@ -6,6 +6,7 @@ import { applications } from './session'
 const actions: Record<string, string> = {
   bridge: '进入桥牌', poker: '进入牌桌', japanese: '进入学习馆',
   spark: '进入荒野', aero: '进入机库', dew: '进入露庭',
+  frostline: '前往雪场', ebbwatch: '翻开航海志', prism: '进入星炉', tidebound: '开始跑酷',
   news: '阅读新闻', atlas: '打开星图'
 }
 </script>
@@ -41,6 +42,10 @@ article[data-app=spark] { --tone:#0c6d5b; --ink:#9ee6c5; --tint:#275647; }
 article[data-app=aero] { --tone:#264fb3; --ink:#b4dfff; --tint:#263b6f; }
 article[data-app=news] { --tone:#156586; --ink:#a6edff; --tint:#174760; }
 article[data-app=atlas] { --tone:#324bc4; --ink:#80efff; --tint:#152453; }
+article[data-app=frostline] { --tone:#086584; --ink:#beeaff; --tint:#1c5572; }
+article[data-app=ebbwatch] { --tone:#165d65; --ink:#a2eee1; --tint:#16494d; }
+article[data-app=prism] { --tone:#873c26; --ink:#ffda95; --tint:#753724; }
+article[data-app=tidebound] { --tone:#12646e; --ink:#b5f0e5; --tint:#154651; }
 article[data-app=dew] { --tone:#44701b; --ink:#ddf3c4; --tint:#355a3c; }
 article[data-app=japanese] { --tone:#6146a6; --ink:#d0c4ff; --tint:#494177; }
 article:focus-within { border-color:var(--tone); }

@@ -71,7 +71,7 @@ async function handle(request, env) {
   const post = request.method === 'POST'
   const put = request.method === 'PUT'
   const writing = post || put
-  const game = /^\/api\/arcade\/(spark|aero|dew)$/.exec(pathname)?.[1]
+  const game = /^\/api\/arcade\/(spark|aero|dew|frostline|ebbwatch|prism|tidebound)$/.exec(pathname)?.[1]
   check(
     origin === env.ORIGIN && (protocol === 'https:' || origin === 'http://localhost:8793'),
     403,
@@ -83,12 +83,14 @@ async function handle(request, env) {
   }
   if (!pathname.startsWith('/api/')) {
     const page =
-      /^\/(apps(\/(japanese|bridge|spark|aero|dew|atlas|news|poker(\/friends|\/rooms(\/(pine|lake|hill))?)?))?|settings\/ai)?$/.test(
+      /^\/(apps(\/(japanese|bridge|spark|aero|dew|frostline|ebbwatch|prism|tidebound|atlas|news|poker(\/friends|\/rooms(\/(pine|lake|hill))?)?))?|settings\/ai)?$/.test(
         pathname,
       )
-    check(!post && (page || /^\/assets\/[\w.-]+\.(css|js)$/.test(pathname)), 404, '无此页面')
+    const art = /^\/assets\/(?:figure[0-4]|portraits|faces|outfits)-[\w-]{8}\.webp$/.test(pathname) && !search
+    check(!post && (page || art || /^\/assets\/[\w.-]+\.(css|js)$/.test(pathname)), 404, '无此页面')
     const asset = await env.ASSETS.fetch(new Request(origin + (page ? '/index.html' : pathname)))
     check(asset.ok, 404, '无此文件')
+    if (art) check(asset.headers.get('content-type')?.split(';')[0] === 'image/webp', 404, '无此图片')
     return new Response(asset.body, { headers: asset.headers })
   }
   const site = request.headers.get('Sec-Fetch-Site')

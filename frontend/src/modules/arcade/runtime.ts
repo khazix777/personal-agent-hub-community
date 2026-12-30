@@ -87,10 +87,10 @@ function snapshot(value: unknown) {
   })
 }
 
-// Bind to the mounting session. Only settings, loadouts and completed results
-// change the profile. The combat state never crosses the save API boundary.
+// Bind to the mounting session. Ebbwatch also saves bounded turn orders
+// for replay. No live physics, animation or input stream is persisted.
 export function useProfile<T extends object>(
-  game: 'spark' | 'aero' | 'dew', fresh: () => T, parse: (raw: unknown) => T
+  game: 'spark' | 'aero' | 'dew' | 'frostline' | 'ebbwatch' | 'prism' | 'tidebound', fresh: () => T, parse: (raw: unknown) => T
 ) {
   const api = useApi()
   const url = '/api/arcade/' + game

@@ -84,7 +84,7 @@ async function launch(dir, port, approve) {
     await wait(origin + '/')
     console.log('PASS npm run start:guest accepted interactive approval and printed loopback address')
     execFileSync(process.execPath, [resolve(guest, 'browser.mjs'), origin], {
-      cwd: root, stdio: 'inherit', timeout: 120000,
+      cwd: root, stdio: 'inherit', timeout: 360000,
     })
     assert(!done)
     child.stdin.write('\x03')

@@ -15,6 +15,14 @@ APPLICATIONS = (
          status="可玩", route="/apps/aero"),
     dict(id="dew", name="露庭守望", description="培育花草伙伴，收集露滴。在五座花园布置防线，迎战变异兽与五位首领。",
          status="可玩", route="/apps/dew"),
+    dict(id="frostline", name="霜线疾降", description="穿越三条雪道，掠过旗门、腾空翻转，挑战个人最佳用时。",
+         status="可玩", route="/apps/frostline"),
+    dict(id="ebbwatch", name="潮碑守夜", description="率领三位守灯人远航，在六章海岛战棋中利用地形与队友配合。",
+         status="可玩", route="/apps/ebbwatch"),
+    dict(id="prism", name="星炉对决", description="合成星器，选择职业和接力伙伴，挑战九关竞技场。",
+         status="可玩", route="/apps/prism"),
+    dict(id="tidebound", name="潮痕", description="在海岛遗迹间奔跑，转弯、跳跃和滑铲，摆脱身后的追逐。",
+         status="可玩", route="/apps/tidebound"),
     dict(id="news", name="AI 新闻角", description="查看采集状态。启用后可按日期和分类查找官方 AI 新闻原题。", status="可查看", route="/apps/news"),
     dict(id="atlas", name="Code Atlas", description="在隔离的浏览器页面查看代码关系、风险和差异。只导入获准公开的报告。", status="可分析", route="/apps/atlas"),
 )
@@ -29,12 +37,12 @@ class User:
     def can(self, capability: str) -> bool:
         if capability == "updates":
             return self.role == "admin" and self.username == ADMIN
-        return self.role in ("user", "admin") and capability in ("poker", "bridge", "japanese", "spark", "aero", "dew", "news", "atlas")
+        return self.role in ("user", "admin") and capability in ("poker", "bridge", "japanese", "spark", "aero", "dew", "frostline", "ebbwatch", "prism", "tidebound", "news", "atlas")
 
     def applications(self):
         return [app for app in APPLICATIONS if self.can(app["id"])]
 
     def profile(self, tag: str):
         return dict(username=self.username, role=self.role, applications=self.applications(),
-                    permissions=[p for p in ("poker", "updates", "bridge", "japanese", "spark", "aero", "dew", "news", "atlas") if self.can(p)],
+                    permissions=[p for p in ("poker", "updates", "bridge", "japanese", "spark", "aero", "dew", "frostline", "ebbwatch", "prism", "tidebound", "news", "atlas") if self.can(p)],
                     sessionTag=tag)

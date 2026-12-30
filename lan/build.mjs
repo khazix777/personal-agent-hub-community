@@ -1,4 +1,5 @@
-// Build only the six public, single-player apps. Nothing in the source tree,
+import { campaignFiles, inlineSvg, imagePath, checkImage } from '../frontend/arcadeFiles.mjs'
+// Build only the public, single-player apps. Nothing in the source tree,
 // dependency directories or this temporary staging directory is served.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
@@ -27,7 +28,7 @@ const modules = {
   bridge: ['Bridge.vue', 'bridge.css'],
   japanese: ['Japanese.vue', 'Fuji.vue', 'deck.ts'],
   learning: ['DailyGoal.vue', 'studio.css', 'useCourse.ts'],
-  arcade: ['Cover.vue', 'SaveNotice.vue', 'clock.ts', 'runtime.ts', 'sound.ts'],
+  arcade: ['CampaignCover.vue', 'Cover.vue', 'SaveNotice.vue', 'clock.ts', 'runtime.ts', 'sound.ts'],
   spark: [
     'Spark.vue', 'CampSky.vue', 'StrategyPicker.vue', 'spark.css',
     'art.ts', 'camp.ts', 'encounters.ts', 'paint.ts', 'riftFloor.ts', 'world.ts',
@@ -61,7 +62,7 @@ const edits = {
   ],
   'HubIcon.vue': [[/^ +<path v-else-if="name==='ai'".*$/m, '']],
   'AccessPanel.vue': [
-    ['个人应用与 AI 工作空间', '六款单人应用，进度随账号保存'],
+    ['个人应用与 AI 工作空间', '十款单人应用，进度随账号保存'],
     ['本机账号', '内网好友版 · 独立账号'],
   ],
   'Login.vue': [
@@ -74,7 +75,7 @@ const edits = {
     ["import { applications } from './session'", "import { applications, useApi } from './session'\nconst api = useApi()"],
     ["fetch('/api/health'", "api('/api/health'"],
     [' lang="en">WORKSPACE', '>内网好友版'],
-    ['从应用中心开始学习或对局，进度会保存在你的账号中。', '六款应用均为单人模式。用同一账号登录本站，即可继续学习、对局或闯关。'],
+    ['从应用中心开始学习或对局，进度会保存在你的账号中。', '十款应用均为单人模式。用同一账号登录本站，即可继续学习、对局或闯关。'],
   ],
   'session.ts': [
     ["role: 'admin' | 'user'", "role: 'user'"],
@@ -121,7 +122,7 @@ function assets(dir) {
     } else {
       assert(name === 'assets' && lstatSync(path).isDirectory(), '内网构建目录有未知文件')
       for (const asset of readdirSync(path)) {
-        assert(/^[\w-]+-[\w-]{8}\.(?:js|css)$/.test(asset) && lstatSync(resolve(path, asset)).isFile(),
+        assert((/^[\w-]+-[\w-]{8}\.(?:js|css)$/.test(asset) || imagePath.test('assets/' + asset)) && lstatSync(resolve(path, asset)).isFile(),
           '内网资源目录有未知文件')
       }
     }
@@ -134,13 +135,18 @@ function inspect(dir) {
   assert(entries.includes('index.html') && entries.includes('assets'))
   const files = readdirSync(resolve(dir, 'assets'))
   for (const file of ['index.html', ...files.map((name) => 'assets/' + name)]) {
+    const image = imagePath.exec(file)
+    if (image) {
+      checkImage(image[1] + '.webp', readFileSync(resolve(dir, file)))
+      continue
+    }
     const text = read(resolve(dir, file))
     assert(!/sourceMappingURL|__vite_dev|\/api\/(?:ai|admin|updates)|\/settings\/|LocalUpdate|localhost|127\.0\.0\.1|管理员|模型|oauth|ollama/i.test(text), file)
     // Vue's SVG namespace identifiers and error catalog are not resource loads.
-    const scanned = text.replaceAll(/http:\/\/www\.w3\.org\/(?:1999\/xlink|2000\/svg|1998\/Math\/MathML)|https:\/\/vuejs\.org\/error-reference\//g, '')
+    const scanned = text.replaceAll('createElementNS("http://www.w3.org/1999/xhtml",', "createElementNS(").replaceAll(/http:\/\/www\.w3\.org\/(?:1999\/xlink|2000\/svg|1998\/Math\/MathML)|https:\/\/vuejs\.org\/error-reference\//g, '')
     assert(!/(?:https?|wss?):\/\/|(?:src|href)=["']\/\//i.test(scanned), file)
   }
-  for (const page of ['Poker', 'Rooms', 'Bridge', 'Japanese', 'Spark', 'Aero', 'Dew']) {
+  for (const page of ['Poker', 'Rooms', 'Bridge', 'Japanese', 'Spark', 'Aero', 'Dew', 'Frostline', 'Ebbwatch', 'Prism', 'Tidebound']) {
     assert(files.some((f) => f.startsWith(page + '-') && f.endsWith('.js')), page)
   }
 }
@@ -156,6 +162,10 @@ const put = (file, data) => {
 try {
   put('index.html', read(resolve(frontend, 'index.html')).replace('Personal Agent Hub', '内网好友版 · Agent Hub'))
   for (const file of files) put('src/' + file, adapt(file))
+  for (const [file, data] of campaignFiles()) {
+    put('src/' + file, file.endsWith('/Tidebound.vue')
+      ? data.toString().replace('本机当前账号', '本站当前账号') : data)
+  }
   put('tsconfig.json', read(resolve(frontend, 'tsconfig.json')))
   execFileSync(process.execPath, [req.resolve('vue-tsc/bin/vue-tsc.js'), '--noEmit', '-p', root], {
     stdio: 'inherit',
@@ -167,7 +177,7 @@ try {
     envPrefix: [],
     publicDir: false,
     plugins: [vue()],
-    build: { sourcemap: false },
+    build: { assetsInlineLimit: inlineSvg, sourcemap: false, rollupOptions: { output: { chunkFileNames: chunk => chunk.name === 'three.module' ? 'assets/engine-[hash].js' : 'assets/[name]-[hash].js' } } },
   })
   const output = resolve(root, 'dist')
   inspect(output)

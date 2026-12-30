@@ -28,7 +28,7 @@ ROUTES = frozenset({
     *(("GET", path) for path in _ROOM_PATHS),
     *(("GET", path + "/review") for path in _ROOM_PATHS),
     *(("POST", path + "/actions") for path in _ROOM_PATHS),
-    *((method, "/api/arcade/" + game) for game in ("spark", "aero", "dew") for method in ("GET", "PUT")),
+    *((method, "/api/arcade/" + game) for game in ("spark", "aero", "dew", "frostline", "ebbwatch", "prism", "tidebound") for method in ("GET", "PUT")),
 })
 
 

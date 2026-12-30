@@ -19,7 +19,7 @@ BRIDGE = {("GET", "/api/bridge/state"), ("POST", "/api/bridge/bid"), ("POST", "/
 JAPANESE = {("GET", "/api/japanese/state"), ("POST", "/api/japanese/favorite"),
             ("POST", "/api/japanese/study"), ("POST", "/api/japanese/quiz")}
 ARCADE = {(method, "/api/arcade/" + game): game
-          for game in ("spark", "aero", "dew") for method in ("GET", "PUT")}
+          for game in ("spark", "aero", "dew", "frostline", "ebbwatch", "prism", "tidebound") for method in ("GET", "PUT")}
 
 
 class Credentials(BaseModel):

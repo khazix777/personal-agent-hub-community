@@ -1,12 +1,16 @@
-"""Versioned local saves for the three arcade campaigns."""
+"""Versioned local saves for single-player arcade campaigns."""
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..db import transaction
+from .frostline import Frostline
+from .ebbwatch import Ebbwatch
+from .prism import Prism
+from .tidebound import Tidebound
 
-Game = Literal["spark", "aero", "dew"]
+Game = Literal["spark", "aero", "dew", "frostline", "ebbwatch", "prism", "tidebound"]
 SparkScore = Annotated[int, Field(ge=0, le=9_999_999)]
 AeroScore = Annotated[int, Field(ge=0, le=99_999_999)]
 Part = Annotated[int, Field(ge=1, le=5)]
@@ -65,7 +69,7 @@ class Dew(Record):
 
 class Save(Record):
     revision: int = Field(ge=0, le=2**53 - 1)
-    profile: Spark | Aero | SparkCampaign | AeroCampaign | Dew
+    profile: Spark | Aero | SparkCampaign | AeroCampaign | Dew | Frostline | Ebbwatch | Prism | Tidebound
 
 
 # Keep the existing local format, including the optional preference in Spark.
@@ -128,7 +132,10 @@ def persist(db, game, revision, previous, profile):
     db.execute(UPSERT, (game, revision, SCHEMAS[game](**data).model_dump_json(exclude_unset=True)))
 
 
-SCHEMAS = {"spark": Spark, "aero": Aero, "dew": Dew}
+SCHEMAS = {
+    "spark": Spark, "aero": Aero, "dew": Dew,
+    "frostline": Frostline, "ebbwatch": Ebbwatch, "prism": Prism, "tidebound": Tidebound,
+}
 
 
 def arcade_router(game_path, lock):

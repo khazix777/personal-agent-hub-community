@@ -1,5 +1,6 @@
 // Only for the isolated HTTPS test fixture. The harness supplies a Chromium
 // profile that trusts its temporary CA. No production or LAN addresses here.
+import { campaigns } from '../frontend/tests/arcade/campaigns.mjs'
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { createRequire } from 'node:module'
@@ -50,9 +51,9 @@ async function authenticate(user, register) {
   assert(!await page.evaluate(() => document.cookie.includes('__Host-lan_session')))
   await link(page, '进入应用中心').click()
   const cards = page.locator('article[data-app]')
-  await expect(cards).toHaveCount(6)
+  await expect(cards).toHaveCount(10)
   const ids = await cards.evaluateAll(els => els.map(el => el.dataset.app))
-  assert.deepEqual(ids.sort(), ['aero', 'bridge', 'dew', 'japanese', 'poker', 'spark'])
+  assert.deepEqual(ids.sort(), ['aero', 'bridge', 'dew', 'ebbwatch', 'frostline', 'japanese', 'poker', 'prism', 'spark', 'tidebound'])
   await expect(page.locator('a[href^="/settings"], .update-bar')).toHaveCount(0)
   await expect(page.locator('body')).not.toContainText(/检查更新|模型设置|个人 API/)
 }
@@ -100,7 +101,7 @@ async function player(browser, mobile) {
 
 async function catalog(page) {
   await link(page.locator('nav'), '应用中心').click()
-  await expect(page.locator('article[data-app]')).toHaveCount(6)
+  await expect(page.locator('article[data-app]')).toHaveCount(10)
 }
 
 async function otherApps(page) {
@@ -225,7 +226,7 @@ async function run() {
     const a = await player(browser, false)
     const b = await player(browser, true)
     assert.notEqual(a.tag, b.tag)
-    console.log('PASS 2 browser contexts, trusted TLS, ordinary accounts, secure cookies, six cards')
+    console.log('PASS 2 browser contexts, trusted TLS, ordinary accounts, secure cookies, ten cards')
     await otherApps(a.page)
     console.log('PASS poker rooms and table, bridge deal and reload, Japanese study')
     const first = {}, second = {}
@@ -238,6 +239,11 @@ async function run() {
     await wrongSession(b, a.tag, second.dew)
     await restore(a, first)
     await restore(b, second)
+    for (const { page, mobile } of [a, b]) {
+      stage = 'campaigns ' + (mobile ? 'touch' : 'mouse')
+      await page.goto(origin)
+      await campaigns(page, { guest: false, mobile })
+    }
     stage = 'network and page errors'
     assert.equal(faults.length, 0)
     console.log('PASS cross-account read/write denied, both re-login restores, no page errors or external requests')

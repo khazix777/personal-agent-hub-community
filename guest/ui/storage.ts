@@ -1,6 +1,6 @@
 import { nextTick, onMounted, ref, watch, type Ref } from 'vue'
 
-type Game = 'spark' | 'aero' | 'dew'
+type Game = 'spark' | 'aero' | 'dew' | 'frostline' | 'ebbwatch' | 'prism' | 'tidebound'
 export interface SaveNoticeState {
   kind: 'loading' | 'unreadable' | 'unconfirmed' | 'checking'
   message: string

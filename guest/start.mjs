@@ -7,7 +7,7 @@ async function start() {
   if (!process.stdin.isTTY || !process.stdout.isTTY || process.argv.length !== 2) {
     throw new Error('请在交互终端运行 npm run start:guest。')
   }
-  console.log('游客版仅提供三款游戏。HTTP 无加密与防篡改保护，请勿输入敏感信息。')
+  console.log('游客版仅提供七款游戏。HTTP 无加密与防篡改保护，请勿输入敏感信息。')
   const prompt = createInterface({ input: process.stdin, output: process.stdout })
   let bind, subnet, port
   try {

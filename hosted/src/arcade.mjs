@@ -15,7 +15,38 @@ const strategy = integer(3)
 const sparkScore = integer(9_999_999)
 const aeroScore = integer(99_999_999)
 const settings = { high: flag, sound: flag }
+const option = integer(2)
+const counter = integer(9_999_999_999)
+const victories = integer(999_999)
 const schemas = {
+  frostline: {
+    ...settings, hard: flag, calm: flag, xp: sparkScore,
+    gear: list(3, integer(3)), medals: list(3, integer(7)), scores: list(6, sparkScore),
+    times: list(6, (board) => Array.isArray(board) && board.length <= 5 &&
+      board.every((ms, i) => integer(999_999, 1000)(ms) && (!i || ms >= board[i - 1]))),
+  },
+  ebbwatch: {
+    version: (v) => v === 1, reduced: flag, medals: list(6, option),
+    gear: list(3, option), talents: list(3, integer(15)), chapter: integer(5, -1),
+    orders: (orders) => Array.isArray(orders) && orders.length <= 144 && orders.every((order) => {
+      if (!integer(29_999)(order)) return false
+      const kind = Math.floor(order % 10_000 / 1000), target = order % 1000
+      return (kind === 1 && target < 72) || ((kind === 2 || kind === 3) && target < 10) ||
+        (kind === 4 && target === 0)
+    }),
+  },
+  prism: {
+    kind: option, partner: option, squad: flag, core: option, gear: integer(5, -1),
+    ranks: list(6, integer(3)), shards: list(3, integer(999)), dust: integer(9_999),
+    cleared: list(2, integer(999)), wins: victories, losses: victories, streak: victories,
+    best: victories, sound: flag, reduced: flag,
+  },
+  tidebound: {
+    coins: counter, best: counter, distance: counter, runs: counter, total: counter,
+    turns: counter, collected: counter, skin: option, owned: (n) => [1, 3, 5, 7].includes(n),
+    levels: list(3, integer(3)), sound: flag, reduced: flag, quality: option,
+    target: (n) => n === 60 || n === 120,
+  },
   spark: {
     ...settings,
     coins: sparkScore,
@@ -67,13 +98,27 @@ const extensions = {
   },
 }
 
+// Apply the same cross-field constraints on load and write. Ebbwatch's
+// bounded order log is replayed by the client before resuming a battle.
+function consistent(schema, p) {
+  if (schema === schemas.tidebound) return p.distance <= p.total && !!(p.owned & (1 << p.skin))
+  if (schema === schemas.prism) return p.kind !== p.partner && (p.gear === -1 || p.ranks[p.gear] > 0)
+  if (schema !== schemas.ebbwatch) return true
+  const cleared = p.medals.filter(Boolean).length
+  const points = Math.min(3, Math.floor((p.medals.reduce((a, b) => a + b) + 1) / 2))
+  return p.chapter <= cleared && !p.medals.slice(cleared).some(Boolean) &&
+    (p.chapter !== -1 || !p.orders.length) && p.talents.every((mask) =>
+      !((mask >> 2) & ~mask) && [1, 2, 4, 8].filter((bit) => mask & bit).length <= points)
+}
+
 function matches(schema, profile) {
   return (
     profile &&
     typeof profile === 'object' &&
     !Array.isArray(profile) &&
     Object.keys(profile).every((key) => Object.hasOwn(schema, key)) &&
-    Object.entries(schema).every(([key, validate]) => validate(profile[key]))
+    Object.entries(schema).every(([key, validate]) => validate(profile[key])) &&
+    consistent(schema, profile)
   )
 }
 
@@ -112,7 +157,7 @@ function split(game, incoming, previous, result) {
   if (game === 'spark' && base.strategy === undefined && previous?.strategy !== undefined) {
     base.strategy = previous.strategy
   }
-  if (game !== 'dew') {
+  if (Object.hasOwn(extensions, game)) {
     const count = game === 'spark' ? 4 : 3
     if (base.best.length > count) {
       const extra = { game, version: 1, best: base.best.slice(count) }
