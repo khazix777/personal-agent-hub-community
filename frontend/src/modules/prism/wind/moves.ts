@@ -108,6 +108,7 @@ export const roster:Kit[]=[
       sequence('引火',['lp','nearHp','wave'],'贴身轻拳，重拳命中后向前搓拳。'),
       sequence('拔地',['clk','chp','rise'],'轻脚打下段，蹲重拳后前、下、斜前下接拳。'),
       sequence('穿云',['nearHp','wave','super'],'火羽出手时再搓一圈，命中停顿中补拳。'),
+      sequence('燎原',['lp','lk','nearHp','wave'],'轻拳接轻脚，近身重拳命中后向前搓拳。'),
     ],
   }),
   build({
@@ -122,6 +123,7 @@ export const roster:Kit[]=[
       sequence('推岸',['lp','nearHp','wave'],'拳起手，贴身接掌推向边界。'),
       sequence('卷潮',['clk','chp','moon'],'先点踝再向后搓脚，用低扫收尾。'),
       sequence('重堤',['lk','wave','super'],'轻脚命中后向前搓拳，冲撞命中接超必杀。'),
+      sequence('破堤',['clk','nearHp','wave','super'],'点踝破站防，松下接重拳，再分两次前搓拳。'),
     ],
   }),
   build({
@@ -136,6 +138,7 @@ export const roster:Kit[]=[
       sequence('引弧',['clp','chp','wave'],'蹲姿两拳，命中后向前搓拳。'),
       sequence('回身',['lk','nearHk','moon'],'两次踢击接后搓脚，掠地电打完拉开距离。'),
       sequence('箭雨',['nearHp','wave','super'],'第一箭命中时立刻再搓拳，追击天穹雷阵。'),
+      sequence('回雷',['clp','lk','nearHk','moon'],'伏拳后松下，轻脚接重脚，后搓脚拉开。'),
     ],
   }),
   build({
@@ -150,6 +153,7 @@ export const roster:Kit[]=[
       sequence('追影',['lp','nearHp','wave'],'贴身两拳接前冲，继续保持压制。'),
       sequence('挑月',['clk','chp','rise'],'低踢起手接上旋，命中后可再超取消。'),
       sequence('残光',['nearHk','wave','super'],'近距离重踢取消接逐影步，再向前搓拳。'),
+      sequence('落月',['jhk','clk','chp','rise'],'轻点上，下落重脚破蹲防，接蹲轻脚、蹲重拳、前下斜前下拳。'),
     ],
   }),
   build({
@@ -164,6 +168,7 @@ export const roster:Kit[]=[
       sequence('暮色',['lp','nearHp','wave'],'贴近出拳接慢速光球。'),
       sequence('蚀影',['clk','chp','moon'],'下段起手接上段，踢开防守。'),
       sequence('日冕',['nearHp','wave','super'],'在光球命中停顿时输入第二段前搓拳。'),
+      sequence('掩日',['clp','clk','chp','moon'],'按住下，轻拳、轻脚、重拳，松下再后搓脚收尾。'),
     ],
   }),
   build({
@@ -178,6 +183,7 @@ export const roster:Kit[]=[
       sequence('寸劲',['lp','nearHk','rise'],'快速探拳，近身踢接穿林。'),
       sequence('踏云',['clk','chp','moon'],'点踝逼出低防，蹲拳接折云脚。'),
       sequence('千峰',['nearHp','wave','super'],'贴身抢攻，命中后快速追加超必杀。'),
+      sequence('落峰',['jhk','lp','nearHp','wave'],'轻点上，下落重脚破蹲防，落地轻拳、重拳、前搓拳。'),
     ],
   }),
 ]

@@ -13,7 +13,7 @@ assert.deepEqual(Object.keys(wind).sort(), [
 ])
 const windFiles = [
   'Arena.vue', 'Crosswind.vue', 'Manual.vue', 'Notation.vue', 'Stick.vue',
-  'clips.ts', 'fight.ts', 'frames.json', 'input.ts', 'media.ts', 'moves.ts',
+  'cast.ts', 'clips.ts', 'fight.ts', 'frames.json', 'input.ts', 'media.ts', 'moves.ts',
   'play.ts', 'projection.ts', 'rival.ts', 'scene.ts', 'wind.css',
   ...Object.keys(wind),
 ]
