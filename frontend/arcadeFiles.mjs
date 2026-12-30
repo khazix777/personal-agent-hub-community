@@ -1,8 +1,22 @@
 // Explicit runtime files only. Never walk directories for tests, tools or extra assets.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { lstatSync, readFileSync } from 'node:fs'
+import { lstatSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
+import wind from './windImages.json' with { type: 'json' }
+
+// Keep the local Vite glob as narrow as the staged builds. No additional
+// scripts, images or nested directories may enter this lazy component.
+assert.deepEqual(Object.keys(wind).sort(), [
+  'f0.webp', 'f1.webp', 'f2.webp', 'f3.webp', 'f4.webp', 'f5.webp', 'moon.webp',
+  'p0.webp', 'p1.webp', 'p2.webp', 'p3.webp', 'p4.webp', 'p5.webp',
+])
+const windFiles = [
+  'Arena.vue', 'Crosswind.vue', 'Manual.vue', 'Notation.vue', 'Stick.vue',
+  'clips.ts', 'fight.ts', 'frames.json', 'input.ts', 'media.ts', 'moves.ts',
+  'play.ts', 'projection.ts', 'rival.ts', 'scene.ts', 'wind.css',
+  ...Object.keys(wind),
+]
 
 export const campaigns = {
   frostline: [
@@ -22,7 +36,7 @@ export const campaigns = {
     'animation.ts', 'atlas.ts', 'battle.ts', 'commands.ts', 'crest.svg', 'faces.webp', 'figure0.webp',
     'figure1.webp', 'figure2.webp', 'figure3.webp', 'figure4.webp', 'forge.svg',
     'frames.json', 'guide.ts', 'portraits.webp', 'practice.ts', 'prism.css', 'progress.ts',
-    'relics.ts', 'render.ts',
+    'relics.ts', 'render.ts', ...windFiles.map(name => 'wind/' + name),
   ],
   tidebound: [
     'Tidebound.vue', 'art.ts', 'cover.svg', 'figures.ts', 'guide.ts',
@@ -47,11 +61,38 @@ const digests = {
   'portraits.webp': '9378dc1d3df50ab4dbd586212e1c5b221a806bfa13da82f38517684e03b5eacb',
 }
 
-export const images = Object.keys(digests).filter(name => name.endsWith('.webp'))
-export const imagePath = /^assets\/(figure[0-4]|portraits|faces|outfits)-[\w-]{8}\.webp$/
+export const images = [...Object.keys(digests).filter(name => name.endsWith('.webp')), ...Object.keys(wind)]
+// Apply the same lazy-entry and script limits to all four production builds.
+export const windChunk = {
+  name: 'check-wind-chunk',
+  apply: 'build',
+  enforce: 'post',
+  generateBundle(_, bundle) {
+    const chunks = Object.values(bundle).filter(item => item.type === 'chunk' &&
+      Object.keys(item.modules).some(id => id.replaceAll('\\', '/').includes('/prism/wind/')))
+    assert.equal(chunks.length, 1, '长风擂台必须独立打包')
+    const [entry] = chunks
+    assert(entry.name === 'Crosswind' && entry.isDynamicEntry && !entry.isEntry)
+    assert(Buffer.byteLength(entry.code) <= 128 * 1024, '长风擂台脚本超出预算')
+  },
+}
+
+export function assetFileNames({ names }) {
+  const name = names[0]
+  if (!Object.hasOwn(wind, name)) return 'assets/[name]-[hash][extname]'
+  return 'assets/' + name.slice(0, -5) + '-' + wind[name].sha256.slice(0, 8) + '.webp'
+}
+export const imagePath = /^assets\/(figure[0-4]|portraits|faces|outfits|[fp][0-5]|moon)-[\w-]{8}\.webp$/
 export const inlineSvg = file => file.endsWith('.svg') ? true : undefined
 
-export function checkImage(name, data) {
+export function checkImage(name, data, output) {
+  if (Object.hasOwn(wind, name)) {
+    const { bytes, sha256 } = wind[name]
+    if (output) assert.equal(output, assetFileNames({ names: [name] }), '未审核资源路径')
+    assert.equal(data.length, bytes, name)
+    assert.equal(createHash('sha256').update(data).digest('hex'), sha256, name)
+    return
+  }
   assert(Object.hasOwn(digests, name) && data.length <= 1_500_000, name)
   assert.equal(createHash('sha256').update(data).digest('hex'), digests[name], name)
 }
@@ -59,16 +100,24 @@ export function checkImage(name, data) {
 export function campaignFiles() {
   const root = resolve(import.meta.dirname, 'src/modules')
   const files = new Map()
+  let classicBytes = 0, windBytes = 0
+  const dir = resolve(root, 'prism/wind')
+  assert(lstatSync(dir).isDirectory())
+  assert.deepEqual(readdirSync(dir).sort(), windFiles.slice().sort(), '长风擂台目录含未审核文件')
   for (const [area, names] of Object.entries(campaigns)) {
     for (const name of names) {
-      assert(/^(art\/)?[a-zA-Z0-9]+\.(vue|ts|css|webp|svg|json)$/.test(name))
+      const arena = area === 'prism' && name.startsWith('wind/')
+      assert(arena ? windFiles.includes(name.slice(5)) : /^(art\/)?[a-zA-Z0-9]+\.(vue|ts|css|webp|svg|json)$/.test(name))
       const file = resolve(root, area, name)
       for (let dir = dirname(file); dir !== dirname(root); dir = dirname(dir)) assert(lstatSync(dir).isDirectory())
       assert(lstatSync(file).isFile())
       const bytes = readFileSync(file)
-      if (/\.(webp|svg)$/.test(name)) checkImage(name, bytes)
+      if (/\.(webp|svg)$/.test(name)) checkImage(arena ? name.slice(5) : name, bytes)
+      if (arena) windBytes += bytes.length
+      else if (area === 'prism') classicBytes += bytes.length
       files.set('modules/' + area + '/' + name, bytes)
     }
   }
+  assert(classicBytes <= 7 * 1024 * 1024 && windBytes <= 16_100_000, '星炉资源超出预算')
   return files
 }

@@ -43,8 +43,10 @@ export function selectSite({ bind, subnet, port }, adapters) {
 }
 
 const types = new Map([
+  ['/assets/Crosswind.js', 'text/javascript'],
   ['/assets/engine.js', 'text/javascript'], ['/assets/athlete.js', 'text/javascript'],
-  ...['figure0','figure1','figure2','figure3','figure4','faces','portraits','outfits']
+  ...['figure0','figure1','figure2','figure3','figure4','faces','portraits','outfits',
+    'f0','f1','f2','f3','f4','f5','p0','p1','p2','p3','p4','p5','moon']
     .map(name => ['/assets/' + name + '.webp', 'image/webp']),
   ['/', 'text/html'], ['/assets/games.js', 'text/javascript'], ['/assets/games.css', 'text/css'],
 ])

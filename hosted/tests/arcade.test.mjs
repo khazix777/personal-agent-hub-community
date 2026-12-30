@@ -1,3 +1,4 @@
+import wind from '../../frontend/windImages.json' with { type: 'json' }
 import skiCases from '../../frontend/tests/frostline/score-cases.json' with { type: 'json' }
 import newCampaigns from '../../frontend/tests/arcade/campaign-saves.json' with { type: 'json' }
 import assert from 'node:assert/strict'
@@ -99,11 +100,24 @@ test('only approved image names and content types are served', async () => {
       return new Response('', { headers: { 'Content-Type': type } })
     } },
   })
-  for (const path of ['figure5-12345678.webp', 'faces-12345678.webp?a=1', 'figure0.webp',
+  for (const path of ['f0-deadbeef.webp', 'f1.webp', 'f6-12345678.webp',
+    'f0-95214b0a.webp?cache', 'wind/f0-95214b0a.webp', 'f0%2f..%2ff0-95214b0a.webp',
+    'figure5-12345678.webp', 'faces-12345678.webp?a=1', 'figure0.webp',
     'unknown-12345678.webp', 'faces-12345678.svg', 'a%2f..%2ffaces-12345678.webp']) {
     assert.equal((await get(path)).status, 404)
   }
   assert.equal(calls, 0)
+  for (const [file, item] of Object.entries(wind)) {
+    const path = file.slice(0, -5) + '-' + item.sha256.slice(0, 8) + '.webp'
+    assert.equal((await get(path)).status, 200)
+    assert.equal((await get(path, 'text/html')).status, 404)
+    const truncated = await worker.fetch(new Request(origin + '/assets/' + path), {
+      ORIGIN: origin, ASSETS: { fetch: () => new Response('bad', {
+        headers: { 'Content-Type': 'image/webp', 'Content-Length': '3' },
+      }) },
+    })
+    assert.equal(truncated.status, 404)
+  }
   assert.equal((await get('figure4-12345678.webp', 'text/html')).status, 404)
   assert.equal((await get('figure4-12345678.webp')).status, 200)
 })

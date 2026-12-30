@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, shallowRef, watch, nextTick } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
+import { defineAsyncComponent, computed, onMounted, onUnmounted, ref, shallowRef, watch, nextTick } from 'vue'
 import SaveNotice from '../arcade/SaveNotice.vue'
 import { useProfile } from '../arcade/runtime'
 import { SoundBank } from '../arcade/sound'
@@ -16,6 +17,10 @@ import Relic from './Relic.vue'
 import crest from './crest.svg'
 import './prism.css'
 
+const router=useRouter()
+const route=useRoute()
+const arcade=computed(()=>route.hash!=='#forge')
+const Crosswind=defineAsyncComponent(()=>import('./wind/Crosswind.vue'))
 const {profile:p, saving, notice, ready, check}=useProfile('prism',fresh,parse)
 const images=shallowRef<HTMLImageElement[]>([])
 const imageError=ref(false)
@@ -114,9 +119,9 @@ async function prepare(kinds:number[]){
   }
 }
 function load(){
-  if(ready.value)void prepare(lineup(stage.value,p.value.kind,p.value.partner,p.value.squad))
+  if(!arcade.value && ready.value)void prepare(lineup(stage.value,p.value.kind,p.value.partner,p.value.squad))
 }
-watch([ready,current,mode,stage,()=>p.value.partner,view],()=>{
+watch([ready,arcade,current,mode,stage,()=>p.value.partner,view],()=>{
   if(view.value==='lobby')load()
 }, {immediate:true})
 function back(e:KeyboardEvent){
@@ -136,13 +141,16 @@ onUnmounted(()=>{
 </script>
 
 <template>
-  <section ref="focusArea" class="prism" :class="{reduced:reduce||p.reduced,engaged:view==='duel'}" aria-label="星炉对决">
+  <Crosswind v-if="ready && arcade" :reduced="reduce||p.reduced" :audio="p.sound"
+    @legacy="router.replace({hash:'#forge'})" />
+  <section v-else ref="focusArea" class="prism" :class="{reduced:reduce||p.reduced,engaged:view==='duel'}" aria-label="星炉对决">
     <div v-if="!ready" class="pf-notice"><SaveNotice :status="notice" @check="check"/><RouterLink to="/">返回首页</RouterLink></div>
     <Duel v-else-if="view==='duel'" :key="fight" :p="p" :stage="stage" :lesson="lesson"
       :images="images" :reduce="reduce||p.reduced" @leave="lobby" @restart="start(lesson)" @trained="start()" @finish="finished"/>
     <div v-else class="pf-shell">
       <header class="pf-top pf-row">
         <div class="pf-brand"><img :src="crest" alt=""><div><h1>星炉对决</h1><small>PRISM FOUNDRY</small></div></div>
+        <button v-if="view==='lobby'" :disabled="saving" @click="router.replace({hash:''})">街机格斗</button>
         <span class="save-state" role="status">{{ saving?'保存中…':'自动存档' }}</span>
         <button :aria-pressed="p.sound" @click="toggleSound">音效{{ p.sound?'开':'关' }}</button>
         <button :aria-pressed="p.reduced||reduce" :disabled="reduce" @click="p.reduced=!p.reduced">减少动态</button>

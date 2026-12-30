@@ -6,7 +6,7 @@ import { dirname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { execFileSync } from 'node:child_process'
 
-import { campaignFiles, images, inlineSvg, checkImage } from '../frontend/arcadeFiles.mjs'
+import { windChunk, campaignFiles, images, inlineSvg, checkImage } from '../frontend/arcadeFiles.mjs'
 
 const guest = import.meta.dirname
 const frontend = resolve(guest, '../frontend')
@@ -47,6 +47,7 @@ function source(file) {
 }
 
 const paths = new Map([
+  ['assets/Crosswind.js', '/assets/Crosswind.js'],
   ['assets/engine.js', '/assets/engine.js'], ['assets/athlete.js', '/assets/athlete.js'],
   ...images.map(name => ['assets/' + name, '/assets/' + name]),
   ['index.html', '/'], ['assets/games.js', '/assets/games.js'], ['assets/games.css', '/assets/games.css'],
@@ -64,7 +65,8 @@ export function inspect(output) {
       continue
     }
     const text = data.toString('utf8')
-    assert(data.length > 0 && data.length <= 1024 * 1024, url + ': ' + data.length)
+    const limit = url === '/assets/Crosswind.js' ? 128 * 1024 : 1024 * 1024
+    assert(data.length > 0 && data.length <= limit, url + ': ' + data.length)
     const scanned = text.replaceAll(/http:\/\/www\.w3\.org\/(?:1999\/xlink|2000\/svg|1998\/Math\/MathML)|https:\/\/vuejs\.org\/error-reference\//g, '')
     // Three uses the XHTML namespace and the GLSL texture-read primitive. Neither is a network call.
     const code = url === "/assets/engine.js" ? scanned.replaceAll('createElementNS("http://www.w3.org/1999/xhtml",', "createElementNS(").replaceAll(/\btexelFetch\(/g, "textureRead(") : scanned
@@ -119,7 +121,7 @@ export async function buildGuest() {
     })
     const result = await build({
       root, configFile: false, publicDir: false, envDir: false, envPrefix: [],
-      logLevel: 'silent', plugins: [vue()],
+      logLevel: 'silent', plugins: [vue(), windChunk],
       build: {
         write: false, sourcemap: false, assetsInlineLimit: inlineSvg, modulePreload: false, cssCodeSplit: false,
         rollupOptions: { output: {
@@ -137,6 +139,8 @@ export async function buildGuest() {
       for (const module of Object.keys(chunk.modules)) {
         const file = normalizePath(module.split('?')[0])
         if (approved.has(file) || file === '\0plugin-vue:export-helper') continue
+        // Vite wraps the single async component even without modulepreload.
+        if (file === '\0vite/preload-helper.js' && chunk.fileName === 'assets/games.js') continue
         if (file.startsWith(dependencies + 'three/')) {
           assert(['build/three.module.js', 'build/three.core.js', 'examples/jsm/utils/BufferGeometryUtils.js']
             .includes(file.slice(dependencies.length + 6)), '未许可的引擎模块')

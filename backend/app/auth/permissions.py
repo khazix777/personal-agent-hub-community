@@ -19,7 +19,7 @@ APPLICATIONS = (
          status="可玩", route="/apps/frostline"),
     dict(id="ebbwatch", name="潮碑守夜", description="率领三位守灯人远航，在六章海岛战棋中利用地形与队友配合。",
          status="可玩", route="/apps/ebbwatch"),
-    dict(id="prism", name="星炉对决", description="合成星器，选择职业和接力伙伴，挑战九关竞技场。",
+    dict(id="prism", name="星炉对决", description="长风擂台支持单挑、三人接力与训练，也可切换合成竞技。",
          status="可玩", route="/apps/prism"),
     dict(id="tidebound", name="潮痕", description="在海岛遗迹间奔跑，转弯、跳跃和滑铲，摆脱身后的追逐。",
          status="可玩", route="/apps/tidebound"),

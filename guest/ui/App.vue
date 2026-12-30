@@ -11,7 +11,7 @@ const games = [
   { id: 'dew', title: '露庭守望', kind: '花园塔防', levels: '25 关', pitch: '种下奇花，守住最后一道花篱。' },
   { id: 'frostline', title: '霜线疾降', kind: '滑雪竞速', levels: '3 条雪道', pitch: '掠过旗门，腾空翻转冲向终点。' },
   { id: 'ebbwatch', title: '潮碑守夜', kind: '海岛战棋', levels: '6 章', pitch: '三位守灯人，携手解开潮碑之谜。' },
-  { id: 'prism', title: '星炉对决', kind: '合成对战', levels: '每轮 9 关', pitch: '合成星器，携手伙伴挑战强敌。' },
+  { id: 'prism', title: '星炉对决', kind: '街机格斗', levels: '6 位选手', pitch: '单挑、三人接力与连招训练，也可切换合成竞技。' },
   { id: 'tidebound', title: '潮痕', kind: '遗迹跑酷', levels: '3 种风景', pitch: '跨过浪槛，穿越云桥逃离追逐。' },
 ] as const
 </script>

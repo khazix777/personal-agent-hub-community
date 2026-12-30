@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { createRequire } from 'node:module'
 import { execFileSync } from 'node:child_process'
 import assert from 'node:assert/strict'
-import { campaignFiles, inlineSvg, imagePath, checkImage } from '../frontend/arcadeFiles.mjs'
+import { windChunk, campaignFiles, inlineSvg, assetFileNames, imagePath, checkImage } from '../frontend/arcadeFiles.mjs'
 import { catalog } from './src/models.mjs'
 const read = (path) => readFileSync(path, 'utf8')
 assert.equal(
@@ -141,7 +141,7 @@ execFileSync(process.execPath, [req.resolve('vue-tsc/bin/vue-tsc.js'), '--noEmit
 })
 await build({
   root,
-  plugins: [vue()],
+  plugins: [vue(), windChunk],
   configFile: false,
   envFile: false,
   publicDir: false,
@@ -152,7 +152,7 @@ await build({
       'vue-router': req.resolve('vue-router/dist/vue-router.mjs'),
     },
   },
-  build: { assetsInlineLimit: inlineSvg, outDir: resolve('dist'), emptyOutDir: true, sourcemap: false },
+  build: { assetsInlineLimit: inlineSvg, outDir: resolve('dist'), emptyOutDir: true, sourcemap: false, rollupOptions: { output: { assetFileNames } } },
 })
 const { buildAtlas } = await import('../frontend/atlasBuild.ts')
 const atlas = await buildAtlas(resolve('../frontend'))
@@ -163,7 +163,7 @@ for (const file of readdirSync('dist', { recursive: true })) {
   const normalized = file.replaceAll('\\', '/')
   const image = imagePath.exec(normalized)
   if (image) {
-    checkImage(image[1] + '.webp', readFileSync('dist/' + file))
+    checkImage(image[1] + '.webp', readFileSync('dist/' + file), normalized)
     continue
   }
   assert(/^(index\.html|atlas-workspace\.html|assets\/[\w.-]+\.(js|css))$/.test(normalized))

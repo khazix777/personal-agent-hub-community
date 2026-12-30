@@ -1,5 +1,7 @@
 """The LAN listener serves an in-memory production build and an explicit API."""
 from dataclasses import dataclass
+import hashlib
+import json
 from ipaddress import IPv4Address, IPv4Network
 from pathlib import Path
 import re
@@ -11,6 +13,11 @@ from .modules.poker.rooms import ROOMS
 
 ASSET = re.compile(r"/assets/[a-zA-Z0-9_-]+-[a-zA-Z0-9_-]{8}\.(?:js|css)")
 IMAGE = re.compile(r"/assets/(?:figure[0-4]|portraits|faces|outfits)-[a-zA-Z0-9_-]{8}\.webp")
+# Only the thirteen pinned Wind images have dedicated byte limits.
+_WIND = {
+    f"/assets/{name[:-5]}-{item['sha256'][:8]}.webp": (item["bytes"], item["sha256"])
+    for name, item in json.loads((Path(__file__).resolve().parents[2] / "frontend/windImages.json").read_text()).items()
+}
 PAGES = {"/", "/apps", "/apps/poker", "/apps/poker/rooms", "/apps/bridge",
          "/apps/japanese", "/apps/spark", "/apps/aero", "/apps/dew", "/apps/frostline", "/apps/ebbwatch", "/apps/prism", "/apps/tidebound"}
 ROOM_PAGES = {"/apps/poker/rooms/" + key for key in ROOMS}
@@ -64,12 +71,16 @@ def assets(dist: Path):
     for p in [dist / "index.html", *folder.iterdir()]:
         url = "/" + p.relative_to(dist).as_posix()
         if (p.resolve(strict=True) != p or not p.is_file() or p.stat().st_nlink != 1
-                or url != "/index.html" and not ASSET.fullmatch(url) and not IMAGE.fullmatch(url)):
+                or url != "/index.html" and not ASSET.fullmatch(url) and not IMAGE.fullmatch(url) and url not in _WIND):
             raise ValueError
-        if IMAGE.fullmatch(url):
-            if p.stat().st_size > 1_500_000:
+        if url in _WIND or IMAGE.fullmatch(url):
+            size = p.stat().st_size
+            pinned = _WIND.get(url)
+            if (pinned and size != pinned[0]) or (not pinned and size > 1_500_000):
                 raise ValueError
             data = p.read_bytes()
+            if pinned and hashlib.sha256(data).hexdigest() != pinned[1]:
+                raise ValueError
             if data[:4] != b"RIFF" or data[8:12] != b"WEBP" or len(data) != int.from_bytes(data[4:8], "little") + 8:
                 raise ValueError
             files[url] = (data, "image/webp")

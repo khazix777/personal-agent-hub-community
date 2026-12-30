@@ -4,12 +4,16 @@ import { mkdirSync, renameSync, writeFileSync, realpathSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { documentRevision } from './revision'
 import vue from '@vitejs/plugin-vue'
+// @ts-expect-error Build checks shared by the local, guest, LAN and Worker bundles.
+import { windChunk, campaignFiles, assetFileNames } from './arcadeFiles.mjs'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
 
 export default defineConfig({
+  build: { rollupOptions: { output: { assetFileNames } } },
   plugins: [
-    vue(), documentRevision(root),
+    { name: 'check-arcade-assets', buildStart() { campaignFiles() } },
+    vue(), windChunk, documentRevision(root),
     {
       name: 'isolated-atlas',
       async buildStart() {
