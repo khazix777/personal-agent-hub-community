@@ -186,3 +186,31 @@ body:has(.ebb){background:#071824}
   .ew-party svg{width:34px}
   .ew-actor .ew-row{margin:4px 0}
 }
+
+/* Keep the board and controls in place during saves and the enemy sequence. */
+.ew-saved{display:inline-block;min-width:6.5em;text-align:right}
+.ew-command:not(.ew-end){min-height:530px}
+.ew-animation{padding:18px 10px;gap:11px;align-content:start}
+.ew-animation h3{min-height:2.8em}
+.ew-animation p{min-height:3.7em;font-variant-numeric:tabular-nums}
+.ew-animation .landed{color:var(--sea)}
+.ew-after{display:flex;flex-wrap:wrap;gap:4px 9px;color:var(--sea);font-size:13px}
+.ew-focus .ew-alternate{background:none;color:var(--muted);padding:4px 8px;font-size:13px}
+.ew-focus .ew-plan{border-color:var(--sea);color:var(--sea)}
+@media(max-width:840px){
+  .ew-command:not(.ew-end){min-height:500px}
+  /* A stable readout above the party keeps the next tap on the same button. */
+  .ew-focus,.ew-animation{order:-2;min-height:122px;align-content:center}
+  .ew-actor p{min-height:3.2em}
+  .ew-focus.intent{display:grid;grid-template-columns:minmax(0,1fr) minmax(98px,31%);gap:4px 8px}
+  .ew-focus.intent>*{grid-column:1}
+  .ew-focus.intent .ew-gold,.ew-focus.intent .ew-plan{grid-column:2;grid-row:1 / 4;align-self:center;padding:8px 6px;margin:0}
+  .ew-focus.intent .ew-alternate{grid-column:1/-1;min-height:36px;margin:0}
+  .ew-focus p,.ew-after{font-size:13px;line-height:1.45;margin:0}
+  .ew-focus strong{font-size:14px}
+  .ew-focus.intent .ew-after{gap:2px 8px}
+  .ew-animation{grid-template-columns:1fr auto;gap:4px 6px;padding:6px}
+  .ew-animation h3,.ew-animation p{grid-column:1;font-size:15px;min-height:0;margin:0}
+  .ew-animation button{grid-column:2;grid-row:1/4;align-self:center}
+  .ew-stage.magnified{max-height:min(47dvh,510px)}
+}

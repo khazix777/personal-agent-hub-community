@@ -20,6 +20,10 @@ const stride = 1.62
 export const turnLead = 4.5
 const cruise = (distance: number) => Math.min(15, 8 + distance * .005)
 const turnWindow = (index: number) => index ? 1.35 : 1.55
+// Use part of the generator's .55 s clear zone for an earlier visible decision.
+// Keep generation unchanged, including the seeded trail and turn deadline.
+const approach = .30
+const recovery = .15
 const powers: Power[] = ['magnet', 'shield', 'dash']
 
 // The odd-numbered bridges always turn back onto the original heading.
@@ -124,6 +128,9 @@ export class Run {
   feedback = ''
   events: string[] = []
 
+  queued: 'up' | 'down' | null = null
+  private choseExit = false
+  private centreAfter = 0
   private seed: number
   private levels: number[]
   private cursor = 0
@@ -145,7 +152,12 @@ export class Run {
   input(key: Input) {
     if (this.over) return
     if (key === 'up' || key === 'down') {
-      if (this.jump || this.slide) return
+      // Preserve one deliberate input late in the current animation. No
+      // immediate cancellation, auto-repeat or mid-air collision override.
+      if (this.jump || this.slide) {
+        if (this.recovering) this.queued ??= key
+        return
+      }
       if (key === 'up') this.jump = .0001
       else this.slide = .0001
       this.events.push(key === 'up' ? 'shot' : 'hit')
@@ -158,15 +170,34 @@ export class Run {
         this.notice(this.seg.exit === 1 ? '改向右转' : '改向左转', .7)
         return
       }
+      this.choseExit = true
       this.planned = direction
-      this.lane = 0
+      // A gold turn prompt can now precede the final coin. Commit the
+      // direction immediately but finish the current lane's trail first.
+      this.centreAfter = 0
+      for (const item of this.seg.items) {
+        if (!item.taken && item.kind === 'coin' && item.x === this.lane * stride) this.centreAfter = item.at
+      }
+      if (!this.centreAfter) this.lane = 0
       this.notice(this.seg.exit ? '已锁定转向' : direction < 0 ? '双倍金币' : '护盾航道', .72)
       return
     }
     this.lane = Math.max(-1, Math.min(1, this.lane + direction)) as Lane
   }
 
+  get recovering() {
+    return (this.jump > 0 && (1 - this.jump) * .9 <= recovery)
+      || (this.slide > 0 && (1 - this.slide) * .86 <= recovery)
+  }
+
+  // Only the promised right-hand fork reward crosses lanes. A normal
+  // shield (or any other pickup) still requires a deliberate lane choice.
+  routeShield(item: Item) {
+    return this.previous?.exit === 0 && this.lastTurn === 1 && item.kind === 'shield'
+  }
+
   private end(reason: string) {
+    this.queued = null
     this.reason = reason
     this.over = true
     this.gap = 0
@@ -230,7 +261,7 @@ export class Run {
       this.hazard(item)
       return
     }
-    if (Math.abs(this.x - item.x) > .8 && !this.dash && !(k === 'coin' && this.magnet)) return
+    if (Math.abs(this.x - item.x) > .8 && !this.dash && !this.routeShield(item) && !(k === 'coin' && this.magnet)) return
     if (k === 'coin') {
       this.coins += this.bonus ? 2 : 1
       this.events.push('loot')
@@ -251,12 +282,14 @@ export class Run {
     }
     const fork = !this.seg.exit
     if (fork) this.seed = Math.imul(this.seed ^ side, 0x85ebca6b)
-    this.bonus = fork && side === -1
+    this.bonus = fork && this.choseExit && side === -1
+    this.choseExit = false
     this.previous = this.seg
     this.along -= this.seg.length
     this.turns++
     this.lastTurn = side
     this.seg = bridge(this.seed, this.turns, this.distance - this.along, side, fork && side === 1)
+    this.centreAfter = 0
     this.planned = this.lane = 0
     this.x = this.cursor = 0
     this.inTurn = false
@@ -278,6 +311,11 @@ export class Run {
     }
     if (this.jump && (this.jump += dt / .9) >= 1) this.jump = 0
     if (this.slide && (this.slide += dt / .86) >= 1) this.slide = 0
+    if (!this.slide && !this.jump && this.queued) {
+      const next = this.queued
+      this.queued = null
+      this.input(next)
+    }
     if (this.stumble && (this.stumble += dt / .56) >= 1) this.stumble = 0
     this.height = 6 * this.jump * (1 - this.jump)
     const dx = this.lane * stride - this.x
@@ -293,7 +331,15 @@ export class Run {
       this.resolve(item)
     }
     const left = this.seg.length - this.along
-    this.inTurn ||= left <= turnLead + turnWindow(this.seg.index) * this.speed
+    if (this.centreAfter && (this.along >= this.centreAfter || left <= turnLead)) {
+      this.lane = 0
+      this.centreAfter = 0
+    }
+    // Dash can approach faster than the authored spacing. Never steal a
+    // lateral command from a gate that has not yet been resolved.
+    if (!this.inTurn && left <= turnLead + (turnWindow(this.seg.index) + approach) * this.speed) {
+      this.inTurn = !items.some(i => !i.taken && (i.kind === 'vault' || i.kind === 'duck' || i.kind === 'pillar'))
+    }
     if (!this.over && this.inTurn && !this.planned && left <= turnLead) {
       // Even at maximum dash speed, (4.5 - 20.7/120) / 20.7 > 1.62/9.8.
       // Lock every outcome here so the camera never needs a last-frame snap.

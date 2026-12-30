@@ -34,19 +34,25 @@ export function routes(field:Field, u:Unit, limit=u.root ? 0 : u.stride) {
 
 // Traverse the ray between cell centres. Exact corner crossings inspect both
 // adjacent squares, so a diagonal cannot squeeze past the corner of a column.
-export function sight(chapter:number, a:number, b:number) {
+export function obstruction(chapter:number, a:number, b:number) {
   const dx = column(b)-column(a), dy = row(b)-row(a)
   const sx = Math.sign(dx), sy = Math.sign(dy)*9
   const blocked = (p:number) => at(chapter,p) === '#'
   let p = a, ix = 1, iy = 1
   while (p !== b) {
     const across = ix*Math.abs(dy), down = iy*Math.abs(dx)
-    if (across === down && (blocked(p+sx) || blocked(p+sy))) return false
+    if (across === down) {
+      if (blocked(p+sx)) return p+sx
+      if (blocked(p+sy)) return p+sy
+    }
     if (across <= down) { p += sx; ix += 2 }
     if (across >= down) { p += sy; iy += 2 }
-    if (blocked(p)) return false
+    if (blocked(p)) return p
   }
-  return true
+  return -1
+}
+export function sight(chapter:number,a:number,b:number) {
+  return obstruction(chapter,a,b)===-1
 }
 export function reach(field:Field, u:Unit, skill:boolean) {
   if (skill && u.role === 'lin') return 2

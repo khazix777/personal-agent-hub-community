@@ -67,7 +67,7 @@ const { fps, unlock, sfx } = useArcade({
   step(dt) {
     const run = r.value
     run.step(dt,input.value)
-    input.value.action=false
+    input.consume()
     if (run.status!=='race') {
       input.reset()
       phase.value='result'
@@ -122,7 +122,7 @@ function key(e:KeyboardEvent) {
     else if(phase.value==='paused') resume()
     return
   }
-  if(running() && !(e.code==='Space' && e.target instanceof HTMLButtonElement)) input.key(e)
+  if(running() && !(e.type==='keydown' && e.code==='Space' && e.target instanceof HTMLButtonElement)) input.key(e)
 }
 function resize() {
   if(!scene || phase.value==='error') return
@@ -135,21 +135,29 @@ function time(seconds:number) {
 }
 const hint = computed(()=>{
   const run=r.value, f=run.next
-  if(run.gap<35) return '雪崩逼近 · 蹲伏加速'
+  if(run.crash && run.time<run.messageUntil) return run.message
   if(run.air) {
     if(run.rotating) return '后空翻  '+ Math.round(run.rotation*180/Math.PI)+'°'
-    return run.airtime >= run.flipDuration ? '再按跳跃 · 后空翻' : '准备落地'
+    return run.canFlip ? '再按跳跃 · 后空翻' : '准备落地'
   }
+  if(run.time<run.messageUntil && run.impact>0) return run.message
+  if(run.gap<35 && run.closing>0) return '雪崩逼近 · 直线蹲伏'
   if(run.time<2.1) return '穿过橙旗 · 蹲伏提速'
-  if(f?.kind==='jump' && f.s-run.s<34) return '对准蓝台 · 自动起跳'
+  if(f?.kind==='jump' && f.s-run.s<34) return run.lip ? '即将腾空 · 准备翻转' : '对准蓝台 · 自动起跳'
   if(f?.kind==='rock' && f.s-run.s<32 && Math.abs(run.offset-f.offset)<3) return '避开红旗岩石'
   if(run.time<run.messageUntil) return run.message
-  if(run.trail.icy(run.s)) return '蓝冰 · 提前换刃'
+  if(run.trail.icy(run.s)) return run.brake>.4 ? '蓝冰 · 刹车抓地' : '蓝冰 · 提前换刃'
   if(f) return ({rock:'岩石',gate:'旗门',jump:'跳台'})[f.kind]+'  '+Math.ceil(f.s-run.s)+' m'
   return '终点冲刺'
 })
 const turn = computed(()=>{
   const run=r.value
+  const f=run.next
+  // Point at a nearby gate or ramp, allowing the full width between posts.
+  if(f && f.kind!=='rock' && f.s-run.s<32) {
+    const diff=run.trail.center(f.s)+f.offset-run.x
+    return Math.abs(diff)>f.radius-.65 ? Math.sign(diff) : 0
+  }
   const diff=run.trail.center(run.s+24)-run.x
   return diff>4?1:diff< -4?-1:0
 })
@@ -236,7 +244,7 @@ onUnmounted(()=>{
             <p>W / ↑ 蹲伏加速，S / ↓ 刹车增强抓地。手机可同时按住方向与动作。</p>
           </section>
           <section><h2>飞越与得分</h2>
-            <p>对准蓝色箭头跳台自动腾空，或按空格起跳。离地后尽早再按一次空格翻转，太晚会摔倒。触屏使用跳跃键。</p>
+            <p>对准蓝色箭头跳台自动腾空，或按空格起跳。离地后尽早再按一次空格翻转，太晚会摔倒。临近台沿时可提前按下翻转。触屏使用跳跃键。</p>
             <p>连续过门、翻转落稳、快速冲线都可得分。完赛后按难度分别记入个人前五。</p>
           </section>
           <section><h2>雪崩追逐</h2>
@@ -271,7 +279,7 @@ onUnmounted(()=>{
         <div class="fl-storm fl-panel" :class="{urgent:r.gap<35}">
           雪崩　<b>{{ Math.ceil(r.gap) }} m</b>
           <div class="fl-line"><i :style="{width:100*r.gap/140+'%'}"/></div>
-          <small>{{ r.gap<35?'加速脱离！':r.speed*Math.cos(r.yaw)<r.chase?'正在逼近':'保持领先' }}</small>
+          <small>{{ r.closing>0 ? (r.gap<35?'加速脱离！':'正在逼近') : (r.gap<35?'正在拉开':'保持领先') }}</small>
         </div>
         <div class="fl-tip">← → 压弯　↑ 蹲伏　↓ 刹车　空格 跳跃 / 翻转　P 暂停</div>
         <span class="fl-fps">{{ fps }} FPS</span>

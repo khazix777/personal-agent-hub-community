@@ -96,15 +96,11 @@ function groom() {
 }
 
 export function terrain(trail: Trail,low: boolean) {
-  const root = new T.Group()
   const strips: Strip[]=[]
-  const mat = new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true})
-  const snow = new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true,map:groom()})
-  const tree = fir(low), far = low ? tree : fir(true), rock = stone()
+  const tree = fir(low), far = low ? undefined : fir(true), rock = stone()
   const w = trail.info.width, id = trail.id
   const start = -48, size = 48
   const palette = [0xeaf6ff,0xe1efff,0xffede2][id]
-  const sectors: {s:number,section:T.Group, near:T.Mesh[], distant:T.Mesh[]}[] = []
   let seed = 91+id
   const rand = () => ((seed = Math.imul(seed,1664525) + 1013904223 >>> 0) / 4294967296)
   function point(s:number,x:number,h=0): V {
@@ -114,8 +110,6 @@ export function terrain(trail: Trail,low: boolean) {
     return [trail.center(s)+x,trail.elevation(s)+bank+wild+h,-s]
   }
   for(let from=start;from<trail.info.length+140;from+=size) {
-    const section = new T.Group()
-    const near: T.Mesh[] = [], distant: T.Mesh[] = []
     const g = new Faces()
     const vertices: number[] = [], colors: number[] = [], uv: number[] = [], indices: number[] = []
     const xs = [-56,-29,-21,-16,-11,-5,-2,0].map(a=>a-w)
@@ -142,7 +136,6 @@ export function terrain(trail: Trail,low: boolean) {
     piste.setAttribute('color',new T.Float32BufferAttribute(colors,3))
     piste.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
     piste.setIndex(indices)
-    if(!low) section.add(new T.Mesh(piste,snow))
 
     const trees: T.Matrix4[] = [], stones: T.Matrix4[] = []
     function place(list:T.Matrix4[],s:number,x:number,height:number,r=height) {
@@ -230,33 +223,9 @@ export function terrain(trail: Trail,low: boolean) {
         }
       }
     }
-    if (low) {
-      strips.push({s:from,piste,markers:g.geo(),trees,stones})
-      continue
-    }
-    function batch(geo:T.BufferGeometry,list:T.Matrix4[]) {
-      const mesh = new T.InstancedMesh(geo,mat,list.length)
-      list.forEach((m,i)=>mesh.setMatrixAt(i,m))
-      section.add(mesh)
-      return mesh
-    }
-    near.push(batch(tree,trees))
-    distant.push(batch(far,trees.filter((_,i)=>i%2===0)))
-    batch(rock,stones)
-    section.add(new T.Mesh(g.geo(),mat))
-    root.add(section)
-    sectors.push({s:from,section,near,distant})
+    strips.push({s:from,piste,markers:g.geo(),trees,stones})
   }
-  if(low) return batchPiste(strips,size,tree,rock,snow.map!)
-  return {root, update(s:number) {
-    for(const e of sectors) {
-      const d = e.s-s
-      e.section.visible = d>-size-16 && d<190
-      if(!e.section.visible) continue
-      e.near[0].visible = d<38
-      e.distant[0].visible = d>=38
-    }
-  }}
+  return batchPiste(strips,size,tree,rock,groom(),far)
 }
 
 // Ground contact and an elongated, softer cast. The slope frame is shared

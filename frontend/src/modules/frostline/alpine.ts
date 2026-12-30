@@ -46,7 +46,7 @@ function skydome(palette: THREE.Color[], sun: THREE.Vector3, low: boolean) {
         sky = mix(sky,light,.6*exp(-d*4.5)) + light*.42*exp(-d*18.);
         sky = mix(sky,vec3(1.),1.-smoothstep(.017,.019,d));
         gl_FragColor = vec4(sky, 1.);
-        #include <colorspace_fragment>
+        gl_FragColor = sRGBTransferOETF(gl_FragColor);
       }
     `,
   })
@@ -68,7 +68,7 @@ function crest(line: number[], x: number) {
 }
 
 /** Camera-relative scenery, all distances beyond the playable mountain. */
-export function createAlpine(course: number, low: boolean): THREE.Group {
+export function createAlpine(course: number, low: boolean) {
   const palette = (colours[course] ?? colours[0]).map(hex => new THREE.Color(hex))
   const [, , light, rock, frost, snow, fog] = palette
   const sun = new THREE.Vector3(.28, [.061, .085, .042][course], -1).normalize()
@@ -81,11 +81,16 @@ export function createAlpine(course: number, low: boolean): THREE.Group {
   const base = new THREE.Color()
   const columns = low ? 168 : 320
   const layers = low ? [4, 6, 7] : [8, 11, 14]
-  const positions = new Float32Array(layers.reduce((a,b) => a+b) * columns * 18)
+  // Keep all three ranges in a single draw. Each sector contains four
+  // adjacent columns, with the nearest ridge first for early depth rejection.
+  const span = 4
+  const stride = layers.reduce((a,b) => a+b) * span * 6
+  const sectors = Array.from({length: columns/span}, () => ({min: Infinity, max: -Infinity}))
+  const positions = new Float32Array(sectors.length * stride * 3)
   const shades = new Float32Array(positions.length)
   let index = 0
-  ranges.forEach((_, n) => {
-    const band = low ? 2-n : n
+  let offset = 0
+  for (let band = ranges.length-1; band >= 0; band--) {
     const profile = ranges[band]
     const radius = [1630, 1000, 575][band]
     const baseHaze = [.52, .21, .06][band]
@@ -109,7 +114,7 @@ export function createAlpine(course: number, low: boolean): THREE.Group {
       const position = new THREE.Vector3(r*Math.sin(a), r*(ridge*(1-v)-drop), -r*Math.cos(a))
       const bank = .018 * Math.sin(15*a + phase) + .009 * Math.sin(47*a)
       const mist = THREE.MathUtils.smoothstep(bank - position.y / r, .06, .35)
-      return { position, haze: THREE.MathUtils.lerp(baseHaze, 1, mist) }
+      return { position, angle: a, haze: THREE.MathUtils.lerp(baseHaze, 1, mist) }
     }
     type Peak = ReturnType<typeof point>
     const vertex = ({ position, haze }: Peak) => {
@@ -136,21 +141,103 @@ export function createAlpine(course: number, low: boolean): THREE.Group {
     }
     let last = Array.from({ length: rows+1 }, (_, j) => point(0,j))
     for (let i=1; i<=columns; i++) {
+      const sector = Math.floor((i-1)/span)
+      if ((i-1)%span === 0) index = (sector*stride + offset)*3
       const next = Array.from({ length: rows+1 }, (_, j) => point(i,j))
+      const bounds = sectors[sector]
+      for (let j=0; j<=rows; j++) {
+        bounds.min = Math.min(bounds.min, last[j].angle, next[j].angle)
+        bounds.max = Math.max(bounds.max, last[j].angle, next[j].angle)
+      }
       for (let j=0; j<rows; j++) {
         face(last[j], last[j+1], next[j])
         face(next[j], last[j+1], next[j+1])
       }
       last = next
     }
-  })
+    offset += span*rows*6
+  }
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.BufferAttribute(positions,3))
   geometry.setAttribute('color', new THREE.BufferAttribute(shades,3))
-  const mountains = new THREE.Mesh(low ? bakeColour(geometry) : geometry, low ? paint(false) : new THREE.MeshBasicMaterial({
-    vertexColors: true, fog: false, toneMapped: false, side: THREE.DoubleSide,
-  }))
+  const mountains = new THREE.Mesh(bakeColour(geometry), paint(false))
   mountains.renderOrder = 100
   group.add(mountains)
-  return group
+  const relative = new THREE.Matrix4(), ray = new THREE.Vector3()
+  function update(camera: THREE.PerspectiveCamera) {
+    camera.updateWorldMatrix(true,false)
+    group.updateWorldMatrix(true,false)
+    relative.copy(group.matrixWorld).invert().multiply(camera.matrixWorld)
+    // In the camera-centred landscape all projected rays lie in the wedge
+    // spanned by the four corner rays if it is narrower than a half turn.
+    let left = Infinity, right = -Infinity
+    for (let x=-1; x<=1; x+=2) for (let y=-1; y<=1; y+=2) {
+      ray.set(x,y,0).applyMatrix4(camera.projectionMatrixInverse).transformDirection(relative)
+      const a = Math.atan2(ray.x,-ray.z)
+      left = Math.min(left, a)
+      right = Math.max(right, a)
+    }
+    // Fall back to the full range for a displaced viewer or a wrapped view.
+    if (ray.setFromMatrixPosition(relative).lengthSq() > 1e-8 || right-left >= Math.PI) {
+      geometry.setDrawRange(0, sectors.length*stride)
+      return
+    }
+    // Keep an angular margin for Float32 conversion and edge pixels.
+    let first = 0, end = sectors.length
+    while (first < end && sectors[first].max < left-.001) first++
+    while (end > first && sectors[end-1].min > right+.001) end--
+    geometry.setDrawRange(first*stride, (end-first)*stride)
+  }
+  return Object.assign(group, { update })
+}
+
+// The ridges and the sky translate exactly with the camera. Bake every
+// direction once at native angular density. Keep live geometry on large
+// displays so the cache never has to replace a sharper view.
+export function cacheAlpine(sky:ReturnType<typeof createAlpine>, renderer:THREE.WebGLRenderer) {
+  const [dome, mountains] = sky.children
+  let face = 0, initialized = false
+  let cached:THREE.Mesh|undefined
+  function resize(camera:THREE.PerspectiveCamera,height:number) {
+    const resolution = Math.ceil(height*camera.projectionMatrix.elements[5])
+    if (!initialized && resolution <= 896) {
+      face = Math.ceil(resolution/128)*128
+      const capture = new THREE.WebGLCubeRenderTarget(face)
+      const environment = new THREE.Scene()
+      sky.position.set(0,0,0)
+      const parent=sky.parent
+      environment.add(sky)
+      new THREE.CubeCamera(50,2400,capture).update(renderer,environment)
+      environment.remove(sky)
+      parent?.add(sky)
+      const material = new THREE.ShaderMaterial({
+        uniforms:{mountain:{value:capture.texture}},
+        side:THREE.BackSide, depthWrite:false,
+        vertexShader:`
+          varying vec3 ray;
+          void main() {
+            ray = position;
+            vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.);
+            gl_Position = p.xyww;
+          }`,
+        fragmentShader:`
+          varying vec3 ray;
+          uniform samplerCube mountain;
+          void main() { gl_FragColor = textureCube(mountain,ray); }`,
+      })
+      cached = new THREE.Mesh(new THREE.BoxGeometry(2,2,2),material)
+      material.addEventListener('dispose',()=>capture.dispose())
+      cached.renderOrder=100
+      cached.frustumCulled=false
+      sky.add(cached)
+    }
+    initialized=true
+    if (cached) {
+      cached.visible=resolution<=face
+      dome.visible=mountains.visible=!cached.visible
+    }
+  }
+  return {resize,update(camera:THREE.PerspectiveCamera) {
+    if (!cached?.visible) sky.update(camera)
+  }}
 }

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { createRider } from './rider.ts'
-import { createAlpine } from './alpine.ts'
+import { cacheAlpine, createAlpine } from './alpine.ts'
 import { createPowder } from './powder.ts'
 import { contact, terrain } from './terrain.ts'
 import { createMotion } from './motion.ts'
@@ -12,6 +12,7 @@ export function createScene(canvas: HTMLCanvasElement, trail: Trail, low: boolea
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(61,1,.08,2400)
   const sky = createAlpine(trail.id,low)
+  const backdrop = cacheAlpine(sky,renderer)
   const skier = createRider(low)
   const land = terrain(trail,low)
   const shade = contact()
@@ -29,6 +30,7 @@ export function createScene(canvas: HTMLCanvasElement, trail: Trail, low: boolea
     const scale = Math.min(low ? .78 : 1.5,window.devicePixelRatio || 1,
       Math.sqrt((low ? 460800 : 2073600)/(w*h)))
     renderer.setSize(Math.round(w*scale),Math.round(h*scale),false)
+    backdrop.resize(camera,canvas.height)
   }
   resize()
 
@@ -67,6 +69,7 @@ export function createScene(canvas: HTMLCanvasElement, trail: Trail, low: boolea
     if(!calm) camera.rotateZ(lean*.027+crash*.031*Math.sin(time*20))
     sky.position.copy(camera.position)
     land.update(s,camera)
+    backdrop.update(camera)
 
     effects.s=s
     effects.x=pose.x

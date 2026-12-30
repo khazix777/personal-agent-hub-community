@@ -44,13 +44,19 @@ export function guide(run:Run) {
         steps=Math.abs(dest-run.lane)
       }
     }
-    const needed=tower?!!direction:!(jump?run.jump:run.slide)
-    const urgent=tower || eta<.68
+    // Two consecutive bars of the same kind can be close enough that the
+    // previous animation is still playing when the next cue appears.
+    const progress=jump?run.jump:run.slide
+    const projected=progress + eta / (jump ? .9 : .86)
+    const covers=progress>0 && (jump ? 6*projected*(1-projected)>=.56 : projected>=.05 && projected<=.96)
+    const busy=(run.jump || run.slide) && !run.recovering
+    const needed=tower?!!direction:!covers && !run.queued
+    const urgent=tower || (!busy && eta<.68)
     return {
       next:needed?i.kind:'none',eta,direction,
       symbol:tower?direction===-1?'←':'→':jump?'↑':'↓',
       label:tower?(steps>1?'横移两次':'横移避开'):jump?'跳跃':'滑铲',
-      detail:urgent?'现在行动':'准备',distance:i.at-along,urgent,
+      detail:urgent?(!tower && run.recovering?'现在按，落地接续':'现在行动'):'准备',distance:i.at-along,urgent,
       visible:!run.dash && needed && eta<(seg.index===0?1.65:1.32)
     }
   }

@@ -240,6 +240,8 @@ export function paintModel(c:Ctx,role:string,x:number,y:number,height:number,opt
 // At board scale keep only eight idle samples per role. Moving actors and
 // full-body views use continuous poses at the actual requested resolution.
 const atlas=new Map<string,HTMLCanvasElement>()
+const lastIdle=new Map<string,number>()
+const rolesOnBoard=new Set(['lin','yan','su','raider','bolt','guard','priest','king'])
 let motion:HTMLCanvasElement | undefined
 
 function layer(width:number) {
@@ -249,29 +251,71 @@ function layer(width:number) {
   return image
 }
 
+function raster(image:HTMLCanvasElement,role:string,pose:Pose) {
+  const ctx=image.getContext('2d',{willReadFrequently:true})!
+  ctx.setTransform(2,0,0,2,0,0)
+  ctx.clearRect(0,0,image.width/2,140)
+  paintModel(ctx,role,50,120,stature,pose)
+  return ctx
+}
+
+function idleFigure(role:string,index:number) {
+  const key=role+index
+  const cached=atlas.get(key)
+  if (cached) return cached
+  const image=layer(100)
+  const ctx=raster(image,role,{phase:index*Math.PI/8.4})
+  // The dark rim keeps fine weapons legible against a pale or lit tile.
+  ctx.globalCompositeOperation='destination-over'
+  ctx.shadowBlur=2.4
+  ctx.shadowColor='#061728'
+  ctx.drawImage(image,0,0,100,140)
+  if (rolesOnBoard.has(role)) atlas.set(key,image)
+  return image
+}
+
+// Visit the next breathing pose for each visible role before filling later poses.
+// Never force work via a timeout. A missed sample is drawn on demand as usual.
+export function warmFigures(roles:string[]):()=>void {
+  if (typeof window==='undefined' || !window.requestIdleCallback) return () => {}
+  const unique=[...new Set(roles.filter(role=>rolesOnBoard.has(role)))]
+  const queue:{role:string,index:number}[]=[]
+  for (let offset=1;offset<=8;offset++) {
+    for (const role of unique) {
+      const index=((lastIdle.get(role)??-1)+offset)%8
+      if (!atlas.has(role+index)) queue.push({role,index})
+    }
+  }
+  let cursor=0
+  let handle:number | undefined
+  function warm(deadline:IdleDeadline) {
+    handle=undefined
+    while (cursor<queue.length && deadline.timeRemaining()>=5) {
+      const {role,index}=queue[cursor++]
+      if (atlas.has(role+index)) continue
+      idleFigure(role,index)
+      break
+    }
+    if (cursor<queue.length) handle=window.requestIdleCallback(warm)
+  }
+  if (queue.length) handle=window.requestIdleCallback(warm)
+  return () => {
+    cursor=queue.length
+    if (handle!==undefined) window.cancelIdleCallback(handle)
+    handle=undefined
+  }
+}
+
 export function paintFigure(c:Ctx,role:string,x:number,y:number,phase:number,
                             attack:number,step:number,flip:boolean,extra:Pose={}) {
-  const moving=!!(attack || step || extra.back)
-  const index=Math.round(phase*2.1*8/(Math.PI*2))%8
-  const key=role+index
-  let image=moving ? (motion??=layer(150)) : atlas.get(key)
-  if (!image || moving) {
-    image??=layer(100)
-    // Rasterise once at 2x on a small surface, avoiding hundreds of vector
-    // draw calls submitted to the full terrain surface on every frame.
-    const ctx=image.getContext('2d',{willReadFrequently:true})!
-    ctx.setTransform(2,0,0,2,0,0)
-    ctx.clearRect(0,0,150,140)
-    const pose=moving ? {phase,attack,step,...extra} : {phase:index*Math.PI/8.4}
-    paintModel(ctx,role,50,120,stature,pose)
-    if (!moving) {
-      // The dark rim keeps fine weapons legible against a pale or lit tile.
-      ctx.globalCompositeOperation='destination-over'
-      ctx.shadowBlur=2.4
-      ctx.shadowColor='#061728'
-      ctx.drawImage(image,0,0,100,140)
-      atlas.set(key,image)
-    }
+  let image:HTMLCanvasElement
+  if (attack || step || extra.back) {
+    image=(motion??=layer(150))
+    raster(image,role,{phase,attack,step,...extra})
+  } else {
+    const index=(Math.round(phase*2.1*8/(Math.PI*2))%8+8)%8
+    if (rolesOnBoard.has(role)) lastIdle.set(role,index)
+    image=idleFigure(role,index)
   }
   c.save()
   c.translate(x,y)

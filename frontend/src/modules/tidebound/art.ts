@@ -188,11 +188,16 @@ function bridge(seed:number, plaza=false, far=false, light=false) {
         b.gem(side*3.19,2.76,2,.145,.247,.04,sun)
       }
     }
+  }
+  const top = b.indices.length
+  for (const side of [-1,1]) {
     // Spandrels under the road and repeating arch silhouettes.
     b.part(new T.TorusGeometry(3.75,.41,light?3:5,light?8:16,Math.PI),'#456764',side*2.08,-4.64,0,0,Math.PI/2)
     b.column(side*2.08,-13,-4,.48,.64,17,patina)
   }
-  return b.mesh()
+  const result=b.mesh()
+  result.userData.deckIndices=top
+  return result
 }
 
 // Raised watercourses pass over the player with a clear 18 m arch.

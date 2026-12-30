@@ -102,6 +102,23 @@ export class Loft {
     geometry.setIndex(this.indices)
     geometry.computeVertexNormals()
     const material = new MeshPhongMaterial({ vertexColors: true, specular: 0x24211e, shininess: 24 })
+    // Both rigs have at most two influences per vertex. Share one weighted
+    // matrix between the normal and position paths, retaining Phong shading
+    // and the original bind transforms. Fall back to Three's stock chunks
+    // if a future shader layout or artist adds a third influence.
+    if (!this.weights.some((w,i) => (i & 3) >= 2 && w !== 0)) {
+      material.onBeforeCompile = shader => {
+        const chunks = ['skinbase_vertex','skinnormal_vertex','skinning_vertex'].map(k => '#include <' + k + '>')
+        if (!chunks.every(k => shader.vertexShader.includes(k))) return
+        shader.vertexShader = shader.vertexShader
+          .replace(chunks[0], `
+            mat4 tideSkin = skinWeight.x * getBoneMatrix(skinIndex.x)
+                          + skinWeight.y * getBoneMatrix(skinIndex.y);
+            tideSkin = bindMatrixInverse * tideSkin * bindMatrix;`)
+          .replace(chunks[1], 'objectNormal = mat3(tideSkin) * objectNormal;')
+          .replace(chunks[2], 'transformed = (tideSkin * vec4(transformed, 1.)).xyz;')
+      }
+    }
     const skin = new SkinnedMesh(geometry, material)
     skin.name = name
     skin.add(this.bones[0])

@@ -92,19 +92,33 @@ test('two touch pointers, mouse dragging, keyboard repeat and reset are independ
   assert.deepEqual(c.value,{steer:0,tuck:false,brake:false,action:false})
 })
 
-test('four low-mode batches retain the sector window and every in-view course rock',()=>{
+test('four low and five high terrain batches retain sector windows, tree LOD and every in-view course rock',()=>{
   // Only the procedural texture needs the DOM. No WebGL context is required.
   const original=globalThis.document
   globalThis.document={createElement:()=>({getContext:()=>({fillRect(){}})})}
   try {
-    for(const id of [0,1,2]){
+    for(const low of [true,false]) for(const id of [0,1,2]){
       const trail=new Trail(id)
-      const land=terrain(trail,true)
+      const land=terrain(trail,low)
       const camera=new PerspectiveCamera(61,16/9,.08,2400)
-      assert.equal(land.root.children.length,4)
-      const [surface,signs,trees,rocks]=land.root.children
+      assert.equal(land.root.children.length,low?4:5)
+      const [surface,signs,trees,rocks,distant]=land.root.children
       const matrix=new Matrix4(), coords=new Vector3()
-      const indicesPerStrip=surface.geometry.index.count/Math.ceil((trail.info.length+140+48)/48)
+      const strips=Math.ceil((trail.info.length+140+48)/48)
+      const indicesPerStrip=surface.geometry.index.count/strips
+      function repeat(station) {
+        const batches=low?[trees,rocks]:[trees,rocks,distant]
+        const snapshots=batches.map(({count,instanceMatrix:m})=>({
+          count,version:m.version,values:m.array.slice(0,count*16)
+        }))
+        land.update(station,camera)
+        batches.forEach(({count,instanceMatrix:m},i)=>{
+          const saved=snapshots[i]
+          assert.equal(count,saved.count)
+          assert.equal(m.version,saved.version,'unchanged camera must not trigger another matrix upload')
+          assert.deepEqual(m.array.subarray(0,count*16),saved.values)
+        })
+      }
       let checked=0
       for(const {s,offset,kind} of trail.features){
         if(kind!=='rock') continue
@@ -119,15 +133,53 @@ test('four low-mode batches retain the sector window and every in-view course ro
           coords.setFromMatrixPosition(matrix)
           if(Math.abs(coords.x-x)<1e-4 && Math.abs(coords.z+s)<1e-4) found=true
         }
-        assert.ok(found,`rock at ${s} on course ${id}`)
+        assert.ok(found,`rock at ${s} on course ${id}, low=${low}`)
         assert.ok(trees.count<trees.instanceMatrix.count)
         assert.ok(signs.geometry.drawRange.count>0)
         const first=Math.floor((station-16+48)/48)
-        const end=Math.ceil((station+105+48)/48)
+        const end=Math.min(strips,Math.ceil((station+(low?105:190)+48)/48))
         assert.deepEqual(surface.geometry.drawRange,{start:first*indicesPerStrip,count:(end-first)*indicesPerStrip})
+        repeat(station)
         checked++
       }
       assert.ok(checked>0)
+      if (!low) {
+        assert.ok(trees.geometry.attributes.position.count>distant.geometry.attributes.position.count)
+        // The former sector boundary (58 m) must no longer switch a whole
+        // stand in one frame. Transforms stay present across the LOD change.
+        camera.position.set(0,trail.elevation(96)+200,-112)
+        camera.lookAt(0,trail.elevation(96),-120)
+        const stand=mesh=>{
+          const transforms=[]
+          for(let i=0;i<mesh.count;i++){
+            mesh.getMatrixAt(i,matrix)
+            const s=-matrix.elements[14]
+            if(s>=96 && s<144) transforms.push(matrix.toArray())
+          }
+          return transforms
+        }
+        const keys=()=>[...stand(trees),...stand(distant)].map(m=>m.join(',')).sort()
+        land.update(20,camera)
+        const horizon=keys()
+        assert.ok(horizon.length>0)
+        assert.equal(stand(trees).length,0)
+        repeat(20)
+        land.update(58,camera)
+        const all=keys(), near=stand(trees).length
+        assert.equal(new Set(all).size,all.length)
+        assert.ok(horizon.every(key=>all.includes(key)))
+        assert.ok(stand(distant).length>0)
+        repeat(58)
+        land.update(58.01,camera)
+        assert.ok(stand(trees).length-near<3)
+        assert.deepEqual(keys(),all)
+        land.update(106,camera)
+        assert.deepEqual(keys(),all)
+        assert.equal(stand(distant).length,0)
+        repeat(106)
+        land.update(20,camera)
+        assert.deepEqual(keys(),horizon)
+      }
       land.update(0,camera)
       assert.equal(surface.geometry.drawRange.start,0)
     }

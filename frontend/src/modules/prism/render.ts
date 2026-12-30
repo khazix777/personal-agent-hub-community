@@ -16,15 +16,6 @@ const limit = (x:number, low=0, high=1)=>Math.max(low,Math.min(high,x))
 const tau = Math.PI*2
 type Context = CanvasRenderingContext2D
 
-export async function loadSheets() {
-  return Promise.all(sheets.map(async url => {
-    const img = new Image()
-    img.src = url
-    await img.decode()
-    return img
-  }))
-}
-
 // Drawing-hand coordinates projected from the bow rig at each wind-up frame.
 // The arrow is a light effect, attached to the serving until the damage tick.
 const nocks=[
@@ -56,6 +47,8 @@ function arrow(c:Context,frame:number,color:string){
   c.restore()
 }
 
+// Draw each pose straight from the decoded sheet. Preparing an intermediate
+// surface on the first frame of a new pose stalls rapid bow attacks.
 function model(c:Context, images:HTMLImageElement[], f:Fighter, x:number, frame:number, time:number, reduce:boolean) {
   const dir=f.side?-1:1, color=colors[f.kind]
   const [sx,sy,w,h,ox,oy]=frames[f.kind][frame]
@@ -137,17 +130,51 @@ function lane(c:Context,f:Fighter,origin:number,gap:number) {
 }
 
 interface Flash extends Effect { born:number; row:number }
+const labelAnchor = (e:Effect) => e.type==='cast' ? e.from : e.x
 export class Theatre {
   private effects:Flash[]=[]
   private poses=new Animator()
+  private lastBattle?:Battle
+  private lastContext?:Context
+  private lastTime=-1
+  private lastFall=0
+  private lastReduced=false
+  private effectsChanged=false
+  private width=0
+  private height=0
+
   add(event:Effect,time:number){
     if(event.type==='cast' && event.text==='普攻') return
-    const row=this.effects.filter(e=>time-e.born<.32 && Math.abs(e.x-event.x)<158).length%3
-    this.effects.push({...event,born:time,row})
+    this.effectsChanged=true
+    // A cast label appears above the caster. The following damage number
+    // belongs to the target, even when both effects refer to the same attack.
+    // Keep the newest label low and lift older ones so their upward movement
+    // cannot make the two lines converge.
+    if(event.text) {
+      const x=labelAnchor(event)
+      for(const e of this.effects) {
+        if(e.text && time>=e.born && time-e.born<.78 && Math.abs(labelAnchor(e)-x)<154)e.row++
+      }
+    }
+    this.effects.push({...event,born:time,row:0})
     if(this.effects.length>24) this.effects.shift()
   }
 
   draw(c:Context, images:HTMLImageElement[], b:Battle, reduced:boolean, fall=0) {
+    // RAF may run faster than the fixed simulation. Sampling the same movement
+    // twice would give a zero stride and insert an idle frame between two steps.
+    // Practice can rewind b.time, and the knockout clip has its own clock.
+    const repaint=this.lastBattle===b && this.lastTime===b.time && this.lastFall===fall
+    if(repaint && !this.effectsChanged && this.lastContext===c && this.lastReduced===reduced &&
+       this.width===c.canvas.width && this.height===c.canvas.height) return
+    this.effectsChanged=false
+    this.lastBattle=b
+    this.lastContext=c
+    this.lastTime=b.time
+    this.lastFall=fall
+    this.lastReduced=reduced
+    this.width=c.canvas.width
+    this.height=c.canvas.height
     const [hero,enemy]=[b.left[0],b.right[0]]
     c.clearRect(0,0,1600,840)
     const time=b.time+fall
@@ -163,17 +190,19 @@ export class Theatre {
     const gap=enemy.x-hero.x
     lane(c,hero,left,gap)
     lane(c,enemy,right,gap)
-    model(c,images,enemy,right,this.poses.frame(enemy,right,time,reduced,fall),time,reduced)
-    model(c,images,hero,left,this.poses.frame(hero,left,time,reduced,fall),time,reduced)
+    model(c,images,enemy,right,this.poses.frame(enemy,right,time,reduced,fall,repaint),time,reduced)
+    model(c,images,hero,left,this.poses.frame(hero,left,time,reduced,fall,repaint),time,reduced)
     const project=(x:number)=>x+(Math.abs(x-hero.x)<Math.abs(x-enemy.x)?left-hero.x:right-enemy.x)
-    this.effects=this.effects.filter(e=>time>=e.born && time-e.born<.78)
+    let keep=0
     for(const e of this.effects){
       const age=time-e.born
+      if(age<0 || age>=.78) continue
+      this.effects[keep++]=e
       const combo=e.type==='combo'||e.type==='phase'
       const color=hues[e.element]??'#ffe5ae'
       const dir=e.side?-1:1
       const from=project(e.from), x=e.type==='cast'?from:project(e.x)
-      if(age<.32 && ['hit','block','combo'].includes(e.type)) {
+      if(age<.32 && (e.type==='hit'||e.type==='block'||e.type==='combo')) {
         const u=age/.32
         c.save()
         c.globalAlpha=(1-u)**.7
@@ -209,7 +238,7 @@ export class Theatre {
         }
         c.restore()
       }
-      if(!e.text || e.type==='dash') continue
+      if(!e.text || e.type==='dash' || e.row>2) continue
       const font=combo?54:e.type==='hit'?46:32
       c.save()
       c.globalAlpha=limit((.78-age)*4)
@@ -219,10 +248,11 @@ export class Theatre {
       c.lineWidth=8
       c.strokeStyle='#080e23e3'
       c.fillStyle=combo?'#fff0a0':e.type==='hit'?(e.side?'#ff9579':'#f2ffff'):color
-      const tx=limit(x,145,1455), ty=366-e.row*56-(reduced?0:age*84)
+      const tx=limit(x,145,1455), ty=372-e.row*59-(reduced?0:age*54)
       c.strokeText(e.text,tx,ty)
       c.fillText(e.text,tx,ty)
       c.restore()
     }
+    this.effects.length=keep
   }
 }

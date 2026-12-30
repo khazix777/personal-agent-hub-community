@@ -153,14 +153,16 @@ export function createView(canvas:HTMLCanvasElement) {
     const mesh = pool[key]
     matrix.makeRotationY(angle).setPosition(x,y,z)
     box.copy(shapes[key].boundingBox!).applyMatrix4(matrix)
-    if (frustum.intersectsBox(box)) mesh.setMatrixAt(mesh.count++,matrix)
+    if (!frustum.intersectsBox(box)) return
+    if (angle && mesh.geometry.userData.deckIndices) mesh.geometry.setDrawRange(0,Infinity)
+    mesh.setMatrixAt(mesh.count++,matrix)
   }
   function shade(x:number,z:number,w:number,d:number) {
     matrix.makeScale(w,1,d).setPosition(x,.019,z)
     shadow.setMatrixAt(shadow.count++,matrix)
   }
 
-  let width=0,height=0,tier=2,quality=-1,samples=0,totalMs=0,frame=0
+  let width=0,height=0,tier=2,quality=-1,samples=0,totalMs=0,stable=0,frame=0
   let current=-1,heading=0,lastCoins=0,flash=-1
   const eye=new T.Vector3()
   const aim=new T.Vector3()
@@ -181,14 +183,18 @@ export function createView(canvas:HTMLCanvasElement) {
       quality=p.quality
       tier=quality===1?0:2
       switchDetail(tier===0)
-      samples=totalMs=0
+      stable=samples=totalMs=0
       resize()
     } else if (quality===0 && ms>0) {
       totalMs+=ms
       if (++samples<(ms>55?5:24)) return
       const mean=totalMs/samples
-      const next=mean>23 ? Math.max(0,tier-1) : mean<17.2 ? Math.min(2,tier+1) : tier
-      if (tier!==next) { tier=next; switchDetail(tier===0); resize() }
+      // A brief easy stretch after a bank should not resize two render
+      // targets and reload a skinned LOD. Downshift promptly, promote only
+      // after three seconds at a sustainable rate (also on 60 Hz displays).
+      stable=mean<17.2 ? stable+totalMs : 0
+      const next=mean>23 ? Math.max(0,tier-1) : stable>=3000 ? Math.min(2,tier+1) : tier
+      if (tier!==next) { stable=0; tier=next; switchDetail(tier===0); resize() }
       samples=totalMs=0
     }
   }
@@ -235,8 +241,9 @@ export function createView(canvas:HTMLCanvasElement) {
         if(coin && d>detail+14) continue
         const a=coin?Math.sin(seconds*3.8+at*.16)*1.03:Math.sin(seconds*3)*.49
         const y=(coin?.87:1.24)+.08*Math.sin(3*seconds+at)
-        put(kind,x,-at,a,y)
-        if(tier>0 && d<detail) shade(x,-at,coin?.51:1,.47)
+        const pickup=run.routeShield(item)?x+(run.x-x)*smooth(clamp(1-d/6)):x
+        put(kind,pickup,-at,a,y)
+        if(tier>0 && d<detail) shade(pickup,-at,coin?.51:1,.47)
       }
     }
   }
@@ -260,6 +267,13 @@ export function createView(canvas:HTMLCanvasElement) {
       else heading-=run.lastTurn*halfPi
       current=run.seg.index
       stage.rotation.y=heading
+    }
+    // Build the alternate meshes before the first simulation tick. A slow
+    // device can otherwise have to loft the entire alternate skin and bridge
+    // at the exact moment auto quality is trying to recover from a stall.
+    if (p.quality===0 && tier!==0 && !models[1]) {
+      lighter ??= lighterCastings()
+      models[1]=createRunner(skin,true)
     }
     for (const mesh of batches) mesh.count=0
     const t=run.time+defeat
@@ -329,6 +343,14 @@ export function createView(canvas:HTMLCanvasElement) {
     camera.updateMatrixWorld()
     matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(stage.matrixWorld)
     frustum.setFromProjectionMatrix(matrix)
+    // From above this straight span the entire supporting arch projects
+    // through the solid 5.6 m deck. A cross bridge sharing the batch
+    // restores the full draw range in put(), as does every corner.
+    const above=!sign && run.along>7 && !defeat
+    for(const mesh of [pool.moss,pool.span,pool.distant]) {
+      const g=mesh.geometry
+      g.setDrawRange(0,above?g.userData.deckIndices:Infinity)
+    }
     course(run,time)
     for(const mesh of batches) {
       mesh.visible=mesh.count>0
@@ -346,8 +368,9 @@ export function createView(canvas:HTMLCanvasElement) {
     matte.visible=false
     landscape.land.visible=true
     if(tier===0 && !sign && !bounce && !defeat && !run.height && zone%1<.72) {
-      const key=[heading,Math.floor(zone)%3,canvas.width,canvas.height].join('/')
+      const key=[heading,Math.floor(zone)%3,canvas.width,canvas.height,camera.aspect].join('/')
       if(key!==baked) {
+        landscape.cull(camera)
         stage.visible=false
         backdrop.setSize(canvas.width,canvas.height)
         renderer.setRenderTarget(backdrop)
@@ -358,7 +381,7 @@ export function createView(canvas:HTMLCanvasElement) {
       }
       matte.visible=true
       landscape.land.visible=false
-    }
+    } else landscape.cull(camera)
     renderer.render(scene,camera)
     const info=renderer.info.render
     canvas.dataset.calls=String(info.calls)
