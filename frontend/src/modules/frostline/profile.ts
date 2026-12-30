@@ -88,7 +88,7 @@ export function settle(p: Profile, id: number, hard: boolean, result: {
     p.scores[index] = Math.max(p.scores[index], Math.min(maxPoints, Math.round(score)))
     let earned = 1
     if (passed * 100 >= gatesPerRoute[id] * 65) earned |= 2
-    if (flips >= 2 && time <= routes[id].par + 15) earned |= 4
+    if (flips >= 2 && ms <= (routes[id].par + 15)*1000) earned |= 4
     medals = earned & ~p.medals[id]
     p.medals[id] |= earned
   }

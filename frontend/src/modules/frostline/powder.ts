@@ -22,8 +22,13 @@ const { clamp } = T.MathUtils
 // Unlike point sprites their apparent diameter is independent of buffer size.
 function sprayBatch(capacity: number) {
   const geometry = new T.InstancedBufferGeometry()
-  geometry.setAttribute('position', new T.Float32BufferAttribute([-1,-1,0, 1,-1,0, 1,1,0, -1,1,0], 3))
-  geometry.setIndex([0,1,2, 0,2,3])
+  // Circumscribe both the circle and crystal. The four transparent
+  // corners of every large avalanche billboard never reach the shader.
+  const k = .415
+  geometry.setAttribute('position', new T.Float32BufferAttribute([
+    -k,-1,0, k,-1,0, 1,-k,0, 1,k,0, k,1,0, -k,1,0, -1,k,0, -1,-k,0
+  ], 3))
+  geometry.setIndex([0,1,2, 0,2,3, 0,3,4, 0,4,5, 0,5,6, 0,6,7])
   const shape = new T.InstancedBufferAttribute(new Float32Array(capacity*4), 4)
     .setUsage(T.DynamicDrawUsage)
   const style = new T.InstancedBufferAttribute(new Float32Array(capacity*3), 3)
@@ -55,8 +60,10 @@ function sprayBatch(capacity: number) {
         float a = mix(r*r, smoothstep(0., .32, crystal), detail.z);
         float light = clamp(detail.y + .36*local.y, 0., 1.);
         vec3 ice = mix(vec3(.29,.49,.69), vec3(1.), light);
-        gl_FragColor = vec4(ice, a*detail.x);
-        #include <colorspace_fragment>
+        // Bright snow only (linear .29 ... 1). Approximate the transfer
+        // curve here to within 1.13 8-bit levels, without three pow calls.
+        vec3 display = sqrt(ice + (.217-.06*ice)*ice*(1.-ice));
+        gl_FragColor = vec4(display, a*detail.x);
       }
     `,
   })
@@ -64,13 +71,19 @@ function sprayBatch(capacity: number) {
   mesh.frustumCulled = false
   mesh.renderOrder = 6
   function add(x: number, y: number, z: number, radius: number, alpha: number, light: number, crisp: number) {
+    if (alpha < 1/255) return
     const i = geometry.instanceCount++
     shape.setXYZW(i, x, y, z, radius)
     style.setXYZ(i, alpha, light, crisp)
   }
   function finish() {
     mesh.visible = geometry.instanceCount > 0
-    if (mesh.visible) shape.needsUpdate = style.needsUpdate = true
+    if (!mesh.visible) return
+    for (const buffer of [shape,style]) {
+      buffer.clearUpdateRanges()
+      buffer.addUpdateRange(0,geometry.instanceCount*buffer.itemSize)
+      buffer.needsUpdate=true
+    }
   }
   return { mesh, add, finish }
 }
@@ -181,7 +194,11 @@ export function createPowder(low: boolean) {
     }
     tracks.mesh.visible = size >= 2
     tracks.mesh.geometry.setDrawRange(0, max(0,size-1)*24)
-    tracks.position.needsUpdate = true
+    if (tracks.mesh.visible) {
+      tracks.position.clearUpdateRanges()
+      tracks.position.addUpdateRange(0,size*18)
+      tracks.position.needsUpdate=true
+    }
 
     // Roll the approaching cloud up the sides of the chase camera. Use
     // camera space to keep the race line unobstructed on portrait screens.

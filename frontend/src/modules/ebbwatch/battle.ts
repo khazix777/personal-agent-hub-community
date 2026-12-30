@@ -12,7 +12,11 @@ export interface Battle extends Field {
   events: string[]
   result: 'playing' | 'won' | 'lost'
 }
-export interface Frame { units:Unit[], motion: Motion }
+// Presentation snapshots are never saved. One command may settle an entire
+// enemy phase before the first animation starts.
+export interface Frame {
+  units:Unit[], motion:Motion, round:number, held:number, seals:number[], eventCount:number
+}
 export function begin(chapter:number, kit:Loadout): Battle {
   const {start,foes} = deployment[chapter]
   return {
@@ -40,7 +44,8 @@ function finish(b:Battle) {
 }
 function log(b:Battle, line:string) { b.events.push('第'+b.round+'轮 · '+line) }
 function frame(b:Battle, frames:Frame[]|undefined, motion:Motion) {
-  frames?.push({units:b.units.map(u => ({...u})), motion})
+  frames?.push({units:b.units.map(u => ({...u})), motion,
+    round:b.round, held:b.held, seals:b.seals.slice(), eventCount:b.events.length})
 }
 function walk(b:Battle,u:Unit,path:number[],frames?:Frame[]) {
   if (path.length === 1) return

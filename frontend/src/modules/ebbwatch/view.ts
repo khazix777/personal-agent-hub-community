@@ -28,6 +28,8 @@ export interface BoardView {
   danger: number[]
   path: number[]
   seals: number[]
+  aim?: {from:number,to:number,blocked:number}
+  options?: number[]
   motion?: Motion
   progress: number
   reduced: boolean

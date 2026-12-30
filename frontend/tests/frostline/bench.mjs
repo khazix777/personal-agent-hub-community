@@ -2,6 +2,7 @@
 // advances the same pose sequence independent of the browser presentation rate.
 import { chromium } from '@playwright/test'
 import assert from 'node:assert/strict'
+import { mkdir,writeFile } from 'node:fs/promises'
 const origin = new URL(process.argv[2] || 'http://127.0.0.1:5173')
 const path = process.argv[3]==='path'
 assert.ok(['127.0.0.1','localhost'].includes(origin.hostname))
@@ -20,6 +21,7 @@ try {
       const c = document.querySelector('canvas')
       c.style.width=(low?821:640)+'px'
       c.style.height=(low?462:360)+'px'
+      const setup=performance.now()
       const scene=createScene(c,t,low)
       const gl=c.getContext('webgl2')
       const debug=gl.getExtension('WEBGL_debug_renderer_info')
@@ -29,6 +31,7 @@ try {
       const start=r.s
       scene.draw(r,false)
       gl.readPixels(316,181,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4))
+      const init=performance.now()-setup
       let previous,calls=0,triangles=0,submitMs=0
       const frames=[]
       for(let i=0;i<=75;i++){
@@ -50,16 +53,24 @@ try {
         previous=now
       }
       const error=gl.getError()
+      const image=c.toDataURL()
       scene.dispose()
       frames.sort((a,b)=>a-b)
       const count=frames.length+1
-      return {renderer,low,path,buffer:[c.width,c.height],start,station:r.s,frames:frames.length,error,
+      return {renderer,low,path,init,image,buffer:[c.width,c.height],start,station:r.s,frames:frames.length,error,
         calls:calls/count,triangles:triangles/count,submitMs:submitMs/count,
-        fps:1000*frames.length/frames.reduce((a,b)=>a+b),p95:frames[Math.ceil(frames.length*.95)-1]}
+        fps:1000*frames.length/frames.reduce((a,b)=>a+b),p50:frames[29],p95:frames[56],p99:frames[59],
+        over50:frames.filter(t=>t>50).length,over100:frames.filter(t=>t>100).length,intervals:frames}
     },{low,path})
     assert.deepEqual(summary.buffer,[640,360])
     assert.equal(summary.error,0)
     assert.ok(summary.calls>0 && summary.triangles>0)
+    if(process.argv[4]) {
+      const folder=process.argv[4]
+      await mkdir(folder,{recursive:true})
+      await writeFile(folder+'/'+(low?'low':'high')+'.png',Buffer.from(summary.image.split(',')[1],'base64'))
+    }
+    delete summary.image
     console.log(JSON.stringify(summary))
     await page.close()
   }

@@ -1,3 +1,4 @@
+import { impact } from './flow'
 import { lane } from './rig'
 import { paintFigure, stature } from './figures'
 import { paintScene } from './scenery'
@@ -44,6 +45,7 @@ function tile(c: Brush, pos: Point, path: Path2D, fill: string, edge: string, we
 }
 
 function drawFloor(c: Brush, view: BoardView, points: Point[], pulse: number) {
+  if (view.motion && !view.seals.length) return
   const full = new Path2D('M0-27L51 0 0 27-51 0Z')
   const inner = new Path2D('M0-21L40 0 0 21-40 0Z')
   const corners = new Path2D('M-18-18L0-28 18-18M-18 18L0 28 18 18M-36-9L-54 0-36 9M36-9L54 0 36 9')
@@ -77,6 +79,21 @@ function drawFloor(c: Brush, view: BoardView, points: Point[], pulse: number) {
       oval(c, points[p].x, points[p].y, 5, 5, aqua, ink, 2)
     }
   }
+  if (view.aim) {
+    const {from,to,blocked}=view.aim
+    const a=points[from], b=points[blocked<0 ? to : blocked]
+    const ray=new Path2D()
+    ray.moveTo(a.x,a.y); ray.lineTo(b.x,b.y)
+    c.setLineDash([6,5])
+    outline(c,ray,ink,5)
+    outline(c,ray,blocked<0 ? cream : red,2.5)
+    c.setLineDash([])
+    if (blocked>=0) tile(c,b,corners,'transparent',red,4)
+  }
+  for (const p of view.options??[]) {
+    tile(c, points[p], corners, 'transparent', ink, 7)
+    tile(c, points[p], corners, 'transparent', gold, 3)
+  }
   if (points[view.cursor]) {
     tile(c, points[view.cursor], corners, 'transparent', '#684222', 7)
     tile(c, points[view.cursor], corners, 'transparent', cream, 4)
@@ -87,7 +104,7 @@ function drawFloor(c: Brush, view: BoardView, points: Point[], pulse: number) {
 function positions(view: BoardView, points: Point[], progress: number): Actor[] {
   const action = view.motion
   const target = view.units.find(u => u.id === action?.target)
-  const hit = Math.sin(Math.PI * clamp((progress - .61) / .33))
+  const hit = Math.sin(Math.PI * clamp((progress - impact) / .33))
   const alive = view.units.filter(u => u.hp > 0)
   const moving = action && action.path.length > 1
   const path = moving ? action.path : []
@@ -105,7 +122,7 @@ function positions(view: BoardView, points: Point[], progress: number): Actor[] 
     const faceLeft = unit.id >= 3
     const dx = (x1 - x0) * 300 / stature * (faceLeft ? -1 : 1)
     const dy = (b.y - a.y) * 300 / stature
-    let attack = 0, step = dx ? t : 0, guard = false
+    let attack = 0, step = 0, guard = false
     if (action?.id === unit.id) {
       if (moving) step = t
       else {
@@ -148,7 +165,7 @@ function bars(actors: Actor[]) {
   return placed
 }
 
-function drawParty(c: Brush, view: BoardView, actors: Actor[], phase: number, pulse: number) {
+function drawParty(c: Brush, view: BoardView, actors: Actor[], marks:Point[], phase: number, pulse: number) {
   for (const { unit, x, y } of actors) {
     const active = unit.id === view.active
     oval(c, x - 4, y + 3, 28, 10, '#06122267')
@@ -161,10 +178,9 @@ function drawParty(c: Brush, view: BoardView, actors: Actor[], phase: number, pu
   }
   for (const { unit, x, y, faceLeft, step, attack, dx, dy, guard } of actors) {
     if (unit.done && unit.id < 3 && unit.id !== view.motion?.id) c.globalAlpha = .88
-    paintFigure(c, unit.role, x, y, phase + unit.id * .4, attack, step, faceLeft, { dx, dy, guard })
+    paintFigure(c, unit.role, x, y, (attack || step ? phase : Math.floor(phase * 5) / 5) + unit.id * .4, attack, step, faceLeft, { dx, dy, guard })
     c.globalAlpha = 1
   }
-  const marks = bars(actors)
   for (const [index, { unit }] of actors.entries()) {
     const active = unit.id === view.active
     c.save()
@@ -175,7 +191,7 @@ function drawParty(c: Brush, view: BoardView, actors: Actor[], phase: number, pu
     c.fillRect(-20, -4, 40, 8)
     c.strokeRect(-20, -4, 40, 8)
     let hp = unit.hp
-    if (unit.id === view.motion?.target && (view.reduced || view.progress >= .65)) hp += view.motion.value
+    if (unit.id === view.motion?.target && (view.reduced || view.progress >= impact)) hp += view.motion.value
     c.fillStyle = teamColor(unit.id)
     c.fillRect(-18, -2, 36 * clamp(hp / unit.max), 4)
     if (active) {
@@ -217,7 +233,7 @@ function effects(c: Brush, view: BoardView, actors: Actor[], progress: number) {
   const ward = action.skill && action.value === 0
   const bow = source.unit.role === 'yan' || source.unit.role === 'bolt'
   const bright = healing || ward ? aqua : action.skill ? gold : teamColor(action.id)
-  const p = clamp((progress - .43) / .22)
+  const p = clamp((progress - .43) / (impact-.43))
   if (source !== goal && p > 0 && p < 1 && !view.reduced) {
     const lead = Math.min(34, Math.abs(goal.x - source.x) * .6) * Math.sign(goal.x - source.x)
     const dx = goal.x - source.x - lead, dy = goal.y - source.y + (bow ? 20 : 12)
@@ -247,8 +263,8 @@ function effects(c: Brush, view: BoardView, actors: Actor[], progress: number) {
     }
     c.restore()
   }
-  if (progress < .6) return
-  const t = (progress - .6) / .4
+  if (progress < impact) return
+  const t = (progress - impact) / (1-impact)
   c.save()
   c.translate(goal.x, goal.y - 35)
   if (!view.reduced) {
@@ -293,57 +309,110 @@ function effects(c: Brush, view: BoardView, actors: Actor[], progress: number) {
 
 export function createBoard(canvas: HTMLCanvasElement) {
   const c = canvas.getContext('2d', { alpha: false })!
-  const scene = document.createElement('canvas')
-  const background = scene.getContext('2d', { alpha: false })!
+
+  const scenes=new Map<number,HTMLCanvasElement>()
   const positionsByStage = charts.map((_, chapter) =>
     Array.from({ length: 72 }, (_, p) => project(chapter, p)))
-  let stage = -1, ratio = 0, last = ''
+  let stage=-1, ratio=0, tick=-1
+  let last:BoardView|undefined
+  let actors:Actor[]=[], marks:Point[]=[]
 
   function draw(view: BoardView, seconds: number) {
     const zoom = canvas.parentElement?.classList.contains('magnified')
     const dpr = zoom ? 2 : Math.min(1.5, window.devicePixelRatio || 1)
-    if (stage !== view.chapter || ratio !== dpr) {
-      stage = view.chapter
-      ratio = dpr
-      canvas.width = scene.width = Math.round(width * dpr)
-      canvas.height = scene.height = Math.round(height * dpr)
-      background.setTransform(dpr, 0, 0, dpr, 0, 0)
-      paintScene(background, charts[stage], stage)
-      c.setTransform(dpr, 0, 0, dpr, 0, 0)
-      c.lineCap = c.lineJoin = 'round'
-      last = ''
+    if (stage!==view.chapter) {
+      stage=view.chapter
+      scenes.clear()
+      last=undefined
     }
-    // The idle bank changes every 200 ms. Always render active motion at the
-    // caller's actual animation cadence, regardless of the idle frame index.
-    const tick = view.reduced ? 0 : Math.floor(seconds * 5)
-    const stamp = view.motion ? '' : JSON.stringify([tick, view.reduced, view.active, view.cursor,
-      view.moves, view.range, view.danger, view.path, view.seals, view.units])
-    if (stamp && stamp === last) return
-    last = stamp
-    const phase = tick / 5
-    const pulse = view.reduced ? 0 : .5 + .5 * Math.sin(phase * 2.6)
-    const points = positionsByStage[stage]
-    const progress = view.reduced ? 1 : clamp(view.progress)
-    const actors = positions(view, points, progress)
-    c.drawImage(scene, 0, 0, width, height)
-    drawFloor(c, view, points, pulse)
-    drawParty(c, view, actors, phase, pulse)
-    effects(c, view, actors, progress)
+    // Keep only the current chapter at overview and zoom resolution.
+    let scene=scenes.get(dpr)
+    if (!scene) {
+      scene=document.createElement('canvas')
+      scene.width=Math.round(width*dpr); scene.height=Math.round(height*dpr)
+      const background=scene.getContext('2d',{alpha:false})!
+      background.setTransform(dpr,0,0,dpr,0,0)
+      paintScene(background,charts[stage],stage)
+      if (scenes.size===2) scenes.clear()
+      scenes.set(dpr,scene)
+    }
+    if (ratio!==dpr) {
+      ratio=dpr
+      canvas.width=scene.width; canvas.height=scene.height
+      c.setTransform(dpr,0,0,dpr,0,0)
+      c.lineCap=c.lineJoin='round'
+      last=undefined
+    }
+    const nextTick=view.reduced ? 0 : Math.floor(seconds*5)
+    if (last===view && !view.motion && nextTick===tick) return
+    const points=positionsByStage[stage]
+    const progress=view.reduced ? 1 : clamp(view.progress)
+    const nextActors=positions(view,points,progress), nextMarks=bars(nextActors)
+    // Restore a single region containing complete silhouettes. Clipping a
+    // neighbour's antialiased ring midway through its stroke makes it shimmer
+    // even if the neighbour is stationary. Include the previous pose and all
+    // seals, the full projectile path, displaced bars and floating damage.
+    let x0=0,y0=0,x1=scene.width,y1=scene.height
+    if (last===view) {
+      let l=width,r=0,t=height,b=0
+      const touch=({x,y}:Point, left=110,top=185,bottom=50)=>{
+        l=Math.min(l,x-left); r=Math.max(r,x+left)
+        t=Math.min(t,y-top); b=Math.max(b,y+bottom)
+      }
+      for (const actor of actors) touch(actor)
+      for (const actor of nextActors) touch(actor)
+      const floor=(p:number)=>touch(points[p],62,35,35)
+      for (const p of view.seals) floor(p)
+      if (!view.motion) {
+        for (const area of [view.moves,view.range,view.danger,view.path,view.options??[]]) {
+          for (const p of area) floor(p)
+        }
+        if (view.cursor>=0) floor(view.cursor)
+        if (view.aim && view.aim.blocked>=0) floor(view.aim.blocked)
+      }
+      x0=Math.max(0,Math.floor(l*dpr)); x1=Math.min(x1,Math.ceil(r*dpr))
+      y0=Math.max(0,Math.floor(t*dpr)); y1=Math.min(y1,Math.ceil(b*dpr))
+    }
+    tick=nextTick
+    last=view
+    actors=nextActors; marks=nextMarks
+    const phase=view.reduced ? 0 : view.motion ? seconds : tick/5
+    const pulse=view.reduced ? 0 : .5+.5*Math.sin(tick*.52)
+    const w=x1-x0,h=y1-y0
+    if (w<=0 || h<=0) return
+    c.save()
+    c.resetTransform()
+    c.drawImage(scene,x0,y0,w,h,x0,y0,w,h)
+    c.setTransform(dpr,0,0,dpr,0,0)
+    drawFloor(c,view,points,pulse)
+    drawParty(c,view,actors,marks,phase,pulse)
+    effects(c,view,actors,progress)
+    c.restore()
   }
 
-  function pick(chapter: number, clientX: number, clientY: number) {
-    const rect = canvas.getBoundingClientRect()
-    if (!rect.width || !rect.height) return -1
-    const x = (clientX - rect.left) * width / rect.width
-    const y = (clientY - rect.top) * height / rect.height
-    // Test the foremost pavement first, matching the scenery painter's order
-    // where a raised tile can overlap its lower neighbour.
-    const points = positionsByStage[chapter]
-    for (let i = points.length - 1; i >= 0; i--) {
-      const pos = points[i]
-      if (Math.abs(pos.x - x) / 55 + Math.abs(pos.y - y) / 29 <= 1 && at(chapter, i) !== '~') return i
+  function pick(chapter:number,clientX:number,clientY:number) {
+    const rect=canvas.getBoundingClientRect()
+    if (!rect.width || !rect.height) return {pos:-1,other:-1}
+    const x=(clientX-rect.left)*width/rect.width, y=(clientY-rect.top)*height/rect.height
+    const points=positionsByStage[chapter]
+    let floor=-1, figure=-1
+    for(let i=points.length-1;i>=0;i--) {
+      const p=points[i]
+      if (Math.abs(p.x-x)/55+Math.abs(p.y-y)/29<=1 && at(chapter,i)!=='~') { floor=i; break }
     }
-    return -1
+    // Health bars and bodies are offset from tile centres. Keep the centre
+    // available for a precise tile click and expose both choices on overlap.
+    for(let i=actors.length-1;i>=0;i--) {
+      const bar=marks[i],a=actors[i]
+      const ring=Math.abs(a.x-x)/26+Math.abs(a.y-y)/14<=1
+      const body=Math.abs(x-a.x)<=12 && y>=a.y-91 && y<a.y-10
+      if (ring || body || (Math.abs(bar.x-x)<=22 && Math.abs(bar.y-y)<=7)) {
+        figure=a.unit.pos; break
+      }
+    }
+    if (figure<0 || floor===figure) return {pos:floor,other:-1}
+    const precise=floor>=0 && Math.hypot(points[floor].x-x,points[floor].y-y)<6
+    return precise ? {pos:floor,other:figure} : {pos:figure,other:floor}
   }
-  return { draw, pick }
+  return {draw,pick}
 }

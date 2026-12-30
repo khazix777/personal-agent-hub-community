@@ -13,7 +13,7 @@ export const campaigns = {
   ebbwatch: [
     'BattleView.vue', 'Cover.vue', 'Ebbwatch.vue', 'FigureStudy.vue', 'art/crest.vue',
     'art/lin.vue', 'art/su.vue', 'art/yan.vue', 'battle.ts', 'chronicle.ts',
-    'combat.ts', 'company.ts', 'ebbwatch.css', 'figures.ts', 'grid.ts',
+    'combat.ts', 'company.ts', 'ebbwatch.css', 'figures.ts', 'flow.ts', 'grid.ts',
     'progress.ts', 'regalia.ts', 'render.ts', 'rig.ts', 'scenery.ts',
     'terrain.ts', 'view.ts', 'visage.ts',
   ],
