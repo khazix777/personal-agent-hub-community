@@ -19,9 +19,9 @@ export const campaigns = {
   ],
   prism: [
     'Cover.vue', 'Duel.vue', 'Prism.vue', 'Relic.vue', 'Workshop.vue',
-    'animation.ts', 'battle.ts', 'crest.svg', 'faces.webp', 'figure0.webp',
+    'animation.ts', 'atlas.ts', 'battle.ts', 'commands.ts', 'crest.svg', 'faces.webp', 'figure0.webp',
     'figure1.webp', 'figure2.webp', 'figure3.webp', 'figure4.webp', 'forge.svg',
-    'frames.json', 'guide.ts', 'portraits.webp', 'prism.css', 'progress.ts',
+    'frames.json', 'guide.ts', 'portraits.webp', 'practice.ts', 'prism.css', 'progress.ts',
     'relics.ts', 'render.ts',
   ],
   tidebound: [

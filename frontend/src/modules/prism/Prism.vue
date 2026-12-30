@@ -8,7 +8,8 @@ import Workshop from './Workshop.vue'
 import { type Battle, roster, SKILLS } from './battle'
 import { counter, elements, names, perk, roles, roman, special, titles, combo } from './guide'
 import { fresh, parse, RECIPES, settle } from './progress'
-import { loadSheets } from './render'
+import { sheets } from './render'
+import { Atlas, lineup } from './atlas'
 import portraits from './portraits.webp'
 import { hues } from './relics'
 import Relic from './Relic.vue'
@@ -18,6 +19,15 @@ import './prism.css'
 const {profile:p, saving, notice, ready, check}=useProfile('prism',fresh,parse)
 const images=shallowRef<HTMLImageElement[]>([])
 const imageError=ref(false)
+const loading=ref(false)
+const atlas=new Atlas(async kind=>{
+  const image=new Image()
+  image.decoding='async'
+  image.src=sheets[kind]
+  await image.decode()
+  return image
+})
+let generation=0
 const sound=new SoundBank()
 const view=ref<'lobby'|'forge'|'guide'|'duel'|'result'>('lobby')
 const fight=ref(0)
@@ -50,8 +60,13 @@ function choose(i:number) {
   if(i===p.value.partner) p.value.partner=p.value.kind
   p.value.kind=i
 }
-function start(training=false) {
-  if(!images.value.length || !ready.value) return
+async function start(training=false,target=stage.value) {
+  if(!ready.value || loading.value) return
+  const kinds=lineup(training?1:target,p.value.kind,p.value.partner,p.value.squad)
+  if(!kinds.every(kind=>images.value[kind])){
+    if(!await prepare(kinds)) return
+  }
+  stage.value=target
   lesson.value=training
   if(p.value.sound){sound.unlock();sound.play('power')}
   view.value='duel'
@@ -63,12 +78,13 @@ function finished(b:Battle){
   view.value='result'
 }
 function lobby(){
+  generation++
+  loading.value=false
   if(view.value==='result') jump(maxStage.value)
   view.value='lobby'
 }
 function next(){
-  jump(stage.value+1)
-  start()
+  void start(false,Math.min(stage.value+1,maxStage.value))
 }
 function toggleSound(){
   p.value.sound=!p.value.sound
@@ -78,21 +94,41 @@ function toggleSound(){
 function forgeSound(){
   if(p.value.sound){sound.unlock();sound.play('power')}
 }
-async function load(){
+async function prepare(kinds:number[]){
+  const token=++generation
   imageError.value=false
-  try { images.value=await loadSheets() }
-  catch {imageError.value=true}
+  loading.value=true
+  try {
+    const result=await atlas.prepare(kinds)
+    if(token!==generation)return false
+    images.value=result
+    return true
+  } catch {
+    if(token===generation){
+      imageError.value=true
+      if(view.value==='duel' || view.value==='result')lobby()
+    }
+    return false
+  } finally {
+    if(token===generation)loading.value=false
+  }
 }
+function load(){
+  if(ready.value)void prepare(lineup(stage.value,p.value.kind,p.value.partner,p.value.squad))
+}
+watch([ready,current,mode,stage,()=>p.value.partner,view],()=>{
+  if(view.value==='lobby')load()
+}, {immediate:true})
 function back(e:KeyboardEvent){
   if(e.code==='Escape' && ['forge','guide'].includes(view.value)) lobby()
 }
 function reducedChange(){reduce.value=reducedSystem.matches}
 onMounted(()=>{
-  void load()
   window.addEventListener('keydown',back)
   reducedSystem.addEventListener('change',reducedChange)
 })
 onUnmounted(()=>{
+  generation++
   window.removeEventListener('keydown',back)
   reducedSystem.removeEventListener('change',reducedChange)
   sound.close()
@@ -178,8 +214,8 @@ onUnmounted(()=>{
           <p>{{ counter[opponents[0]] }}</p>
           <div v-if="imageError" class="pf-row" role="alert">角色资源加载失败<button @click="load">重新加载</button></div>
           <div v-else class="pf-row pf-start">
-            <button :disabled="!images.length" @click="start(true)">演武教学</button>
-            <button class="pf-gold" :disabled="!images.length" @click="start()">{{ images.length?'挑战第 '+pad(stage)+' 关　›':'加载武装…' }}</button>
+            <button :disabled="loading || !images.length" @click="start(true)">演武教学</button>
+            <button class="pf-gold" :disabled="loading || !images.length" @click="start()">{{ !loading && images.length?'挑战第 '+pad(stage)+' 关　›':'加载武装…' }}</button>
           </div>
         </div>
       </div>
@@ -196,8 +232,8 @@ onUnmounted(()=>{
         <h3>五秒内衔接元素</h3>
         <p>焰冰熔裂追加爆发伤害，焰雷过载持续灼烧，冰雷冻结短暂眩晕。同元素可以共鸣增伤。格挡能阻止符核挂印。</p>
         <p v-if="level">{{ RECIPES[p.gear].name }} · {{ perk(p.gear,level) }}</p>
-        <p>每三关迎战一位半血蚀变的神王，九关后进入难度更高的下一轮。装配和战果自动保存，中途离开会从本场开头重试。</p>
-        <div class="pf-row"><button @click="lobby">返回备战</button><button class="pf-gold" :disabled="!images.length" @click="start(true)">进入演武教学</button></div>
+        <p>第五关起，连续抢攻容易被反震。停顿或穿插格挡可以打乱对方的判断。每三关迎战一位半血蚀变的神王，九关后进入难度更高的下一轮。装配和战果自动保存，中途离开会从本场开头重试。</p>
+        <div class="pf-row"><button @click="lobby">返回备战</button><button class="pf-gold" :disabled="loading || !images.length" @click="start(true)">进入演武教学</button></div>
       </section>
 
       <section v-else-if="summary" class="pf-modal compact outcome" data-focus tabindex="-1" aria-live="polite">
@@ -215,8 +251,8 @@ onUnmounted(()=>{
         </div>
         <div class="pf-row">
           <button @click="lobby">返回备战</button>
-          <button @click="start()">重新挑战</button>
-          <button v-if="summary.b.result==='win' && stage<999" class="pf-gold" @click="next">{{ stage%9?'下一关':'下一轮' }}　›</button>
+          <button :disabled="loading" @click="start()">重新挑战</button>
+          <button v-if="summary.b.result==='win' && stage<999" class="pf-gold" :disabled="loading" @click="next">{{ loading?'加载武装…':stage%9?'下一关':'下一轮' }}　›</button>
         </div>
       </section>
     </div>

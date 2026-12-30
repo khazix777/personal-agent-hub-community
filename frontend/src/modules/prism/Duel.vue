@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, computed, nextTick, watch } from 'vue'
+import { ref, shallowRef, shallowReactive, onMounted, onUnmounted, computed, nextTick, watch } from 'vue'
 import { useArcade } from '../arcade/runtime'
 import { CD, CORE_REACH, HEAVY, LIMIT, REACH, SKILLS, createBattle, tick, type Battle, type Fighter, type Input } from './battle'
 import { names, elements, combo } from './guide'
+import { Commands } from './commands'
+import { Practice } from './practice'
 import { Theatre } from './render'
 import type { Profile } from './progress'
 
@@ -20,11 +22,11 @@ const ended=ref(false)
 const tutorial=ref(0)
 const lessons=[
   '按住 D 前进，直到蓝色射程线变绿。',
-  '靠近对手，按住 J 发动普攻。',
-  '按住 K 用职业技破防，挂上元素印记。',
+  '靠近对手，按住 J 让普攻命中。',
+  '按 K 用职业技命中，挂上元素印记。',
   '5 秒内按住 L 符核，触发联动或共鸣。',
-  '按 I 格挡普攻和符核。命中前一刻按下可反震。',
-  '按空格闪避重击，配合方向键控制落点。'
+  '按住 I 挡住来袭符核。命中前一刻格挡可反震。',
+  '现在按空格闪避重击！'
 ]
 if(squad) lessons.push('按 U 与伙伴换位，后备角色也能恢复冷却。')
 const trained=computed(()=>props.lesson && tutorial.value>=lessons.length)
@@ -36,11 +38,24 @@ const controls: {id:keyof Input,key:string,label:string}[]=[
   {id:'attack',key:'J',label:'普攻'}, {id:'skill',key:'K',label:'重击'}, {id:'core',key:'L',label:'符核'}
 ]
 if(squad) controls.push({id:'swap',key:'U',label:'换人'})
-const held=new Map<string|number,keyof Input>()
-const input:Input={}
-let tap:Input={}
-let queued:'skill'|'core'|'attack'|undefined
-let ttl=0
+const inputs=new Commands()
+const drill=new Practice()
+const hint=ref('')
+const lit=shallowReactive<Input>({})
+const keysDown=new Map<string|number,keyof Input>()
+const flash=new Map<keyof Input,number>()
+let dirty=true
+let finishedHud=false
+const strikeName={core:'符核',attack:'普攻',skill:'重击'}
+function timing(f:Fighter){
+  if(f.stun)return '眩晕 '+f.stun.toFixed(1)+'s'
+  if(f.dashTime)return '闪避'
+  if(f.braced)return f.braced<=.24 && !f.parryLock?'精准格挡':'格挡'
+  if(f.casting)return strikeName[f.casting]+'前摇 '+f.windup.toFixed(1)+'s'
+  if(f.link)return '命中 · 可接'+strikeName[f.link]
+  if(f.recovery)return '收招 '+f.recovery.toFixed(1)+'s'
+  return ''
+}
 let context:CanvasRenderingContext2D|null=null
 let finishedTimer=0, hudTime=-1, fall=0
 function status(f:Fighter) {
@@ -55,6 +70,7 @@ function snapshot(){
       reserve: reserve ? names[reserve.kind]+' '+reserve.hp : ''
     })),
     combo:combo(me.kind,me.core),
+    timing:timing(me), next:inputs.next?strikeName[inputs.next]:'',
     timer:Math.max(0,Math.ceil(LIMIT-b.time)), plan:foe.plan,
     threat:foe.casting && gap<=foe.range?(foe.casting==='skill'?'破防 · 闪避':'可格挡')+' '+foe.windup.toFixed(1)+'s':'',
     keys:controls.map(({id,key,label})=>{
@@ -62,26 +78,22 @@ function snapshot(){
       const cd=id==='left'||id==='right'||id==='guard'?0:me.cd[id]
       return {id,key,label:id==='skill'?SKILLS[me.kind]:id==='core'?elements[me.core]+'核':label,
         hint:cd>0?cd.toFixed(1)+'s':id==='swap'&&!b.left[1]?.hp?'阵亡':gap>reach?'靠近':id==='guard'?'按住':id==='skill'?'破防':'',
-        pressed:!!input[id], fill:cd?cd/CD[id as keyof typeof CD]:0}
+        pending:inputs.next===id, link:me.link===id, fill:cd?Math.ceil(cd/CD[id as keyof typeof CD]*64)/64:0}
     })
   }
 }
-const hud=ref(snapshot())
+const hud=shallowRef(snapshot())
 const game=useArcade({
   running:()=>running.value && !paused.value,
   sound:()=>props.p.sound,
   pause,
   step(dt){
     if(ended.value) { fall+=dt; return }
-    // Carry a short tap over to the next simulation tick even between two frames.
-    const command={...input,...tap}
-    // Briefly buffer a follow-up tapped during a windup or recovery.
-    if(queued && ttl>0) command[queued]=true
-    ttl--
-    tick(b,command)
-    if(queued && (b.left[0].casting===queued || ttl<=0 || command.swap || command.dash)) queued=undefined
-    tap={}
-    const hero=b.left[0], foe=b.right[0]
+    const command=inputs.read(b)
+    const next=inputs.next
+    tick(b,command,props.lesson?drill.instruction(b):undefined)
+    inputs.acknowledge(b)
+    if(next!==inputs.next || b.events.length)dirty=true
     for(const ev of b.events){
       theatre.add(ev,b.time)
       if(ev.type==='hit') game.sfx(ev.side?'hurt':'hit')
@@ -89,15 +101,10 @@ const game=useArcade({
       if(ev.type==='swap'||ev.type==='block') game.sfx('power')
     }
     if(props.lesson){
-      // Practice has no reward. Restore health and leave time for each action.
-      hero.hp=hero.maxHp
-      foe.hp=foe.maxHp
-      if(b.time>80) b.time=0
-      const done=[foe.x-hero.x<=REACH[hero.kind] && command.right,
-        hero.casting==='attack',hero.casting==='skill',hero.casting==='core',
-        hero.action==='guard',hero.dashTime>0,b.events.some(e=>!e.side&&e.type==='swap')]
-      if(done[tutorial.value]) {
-        tutorial.value++
+      const advanced=drill.advance(b,command)
+      tutorial.value=drill.step
+      hint.value=drill.hint
+      if(advanced) {
         game.sfx('loot')
         if(trained.value) {
           paused.value=true
@@ -115,17 +122,27 @@ const game=useArcade({
   },
   draw(){
     if(context) theatre.draw(context,props.images,b,props.reduce,fall)
-    if(b.time-hudTime>=1/25 || b.time<hudTime || ended.value){
+    if(flash.size){
+      const now=performance.now()
+      for(const [key,until] of flash) if(now>=until){
+        flash.delete(key)
+        if(![...keysDown.values()].includes(key)) lit[key]=false
+      }
+    }
+    if(!finishedHud && (dirty || b.time-hudTime>=.06 || b.time<hudTime || ended.value)){
       hud.value=snapshot()
       hudTime=b.time
+      dirty=false
+      finishedHud=ended.value
     }
   }
 })
 function resetInput(){
-  held.clear()
-  queued=undefined
-  for(const k of Object.keys(input) as (keyof Input)[]) delete input[k]
-  tap={}
+  inputs.reset()
+  keysDown.clear()
+  flash.clear()
+  for(const {id} of controls)lit[id]=false
+  dirty=true
 }
 function pause(){
   if(paused.value||ended.value) return
@@ -141,18 +158,19 @@ function resume(){
 function press(key:string|number,id:keyof Input) {
   if(paused.value||ended.value) return
   game.unlock()
-  held.set(key,id)
-  input[id]=tap[id]=true
-  if(id==='attack'||id==='skill'||id==='core'){
-    queued=id
-    ttl=32
-  }
+  inputs.press(key,id,b.left[0])
+  keysDown.set(key,id)
+  lit[id]=true
+  flash.set(id,performance.now()+100)
+  dirty=true
 }
 function release(key:string|number) {
-  const id=held.get(key)
-  if(!id) return
-  held.delete(key)
-  input[id]=[...held.values()].includes(id)
+  const id=keysDown.get(key)
+  if(!id)return
+  keysDown.delete(key)
+  inputs.release(key)
+  if(!flash.has(id) && ![...keysDown.values()].includes(id))lit[id]=false
+  dirty=true
 }
 function pointer(e:PointerEvent,id:keyof Input) {
   if(e.button!==0) return
@@ -172,7 +190,7 @@ function down(e:KeyboardEvent) {
 }
 function up(e:KeyboardEvent){release(e.code)}
 function click(e:MouseEvent,id:keyof Input){
-  if(e.detail===0 && !paused.value) tap[id]=true
+  if(e.detail===0 && !paused.value){press('click',id);release('click')}
 }
 onMounted(()=>{
   running.value=true
@@ -203,16 +221,19 @@ onUnmounted(()=>{
         <div v-for="(s,i) in hud.sides" :key="i" class="fighter" :class="{opponent:i}">
           <i class="face" aria-hidden="true" :style="{backgroundPosition:s.kind*25+'% 0'}"></i>
           <div class="pf-row"><strong>{{ s.name }}</strong><span>{{ s.hp }} / {{ s.max }}</span></div>
-          <div class="life"><i :style="{width:(s.hp/s.max*100)+'%'}"></i></div>
-          <div class="posture"><i :style="{width:s.guard+'%'}"></i></div>
+          <div class="life"><i :style="{transform:'scaleX('+s.hp/s.max+')'}"></i></div>
+          <div class="posture"><i :style="{transform:'scaleX('+s.guard/100+')'}"></i></div>
           <small v-if="s.reserve">后备　{{ s.reserve }}</small>
           <small v-if="s.status">{{ s.status }}</small>
         </div>
         <div class="timer">{{ lesson?'∞':hud.timer }}</div>
       </div>
+      <div v-if="hud.timing||hud.next" class="pf-timing">
+        {{ hud.timing }}<b v-if="hud.next"> 已排入{{ hud.next }}</b>
+      </div>
       <div class="tell" :class="{danger:hud.threat}" role="status">{{ hud.threat||('敌策 · '+hud.plan) }}</div>
     </div>
-    <div class="lesson" v-if="lesson && !trained" role="status">{{ tutorial+1 }}/{{ lessons.length }}　{{ lessons[tutorial] }}</div>
+    <div class="lesson" v-if="lesson && !trained" role="status">{{ tutorial+1 }}/{{ lessons.length }}　{{ hint||lessons[tutorial] }}</div>
     <div class="pf-mobile-advice" v-if="!lesson">
       <strong>{{ hud.combo }}</strong>
       <span>靠近后按住普攻，在五秒内接职业技与符核。</span>
@@ -220,9 +241,10 @@ onUnmounted(()=>{
     </div>
     <div class="commands" :inert="paused">
       <button v-for="key in hud.keys" :key="key.id" :data-key="key.id" :aria-label="key.label"
-        :class="{held:key.pressed}" :style="{'--cool':(key.fill*100)+'%'}" @pointerdown="pointer($event,key.id)"
+        :class="{held:lit[key.id],pending:key.pending,linked:key.link}" @pointerdown="pointer($event,key.id)"
         @pointerup="release($event.pointerId)" @pointercancel="release($event.pointerId)" @lostpointercapture="release($event.pointerId)"
         @contextmenu.prevent @click="click($event,key.id)">
+        <i aria-hidden="true" :style="{transform:'scaleY('+key.fill+')'}"></i>
         <kbd>{{ key.key }}</kbd><b>{{ key.label }}</b><small>{{ key.hint }}</small>
       </button>
     </div>

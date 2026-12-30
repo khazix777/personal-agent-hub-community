@@ -129,6 +129,8 @@ body:has(.prism) .hub-header { display:none }
 .prism .opponent .pf-row {flex-direction:row-reverse}
 .prism .life,.prism .posture {height:1.25cqw;min-height:8px;background:#101528;box-shadow:0 0 0 1px #ac8868;margin:.54cqw 0;overflow:hidden;transform:skewX(-17deg)}
 .prism .life i,.prism .posture i {background:linear-gradient(#c3fff0,#40ddb5 45%,#15947e);height:100%;display:block}
+.prism .fighter .life i,.prism .fighter .posture i {transform-origin:left}
+.prism .opponent .life i,.prism .opponent .posture i {transform-origin:right}
 .prism .posture {height:.45cqw;min-height:3px;box-shadow:none}
 .prism .posture i {background:#f1c879}
 .prism .opponent i {margin-left:auto}
@@ -140,11 +142,17 @@ body:has(.prism) .hub-header { display:none }
 .prism .battle-header {color:var(--gold);flex:none}
 .prism .rate {margin-left:auto;font:14px ui-monospace,monospace;color:var(--muted)}
 .prism .commands {display:flex;gap:8px;justify-content:center}
-.prism .commands button {background:linear-gradient(0deg,#020915 var(--cool),transparent var(--cool)),#112d48;flex:1;position:relative;display:grid;grid-template-columns:auto 1fr;grid-template-rows:1fr auto;gap:0 6px;min-height:72px;padding:8px 10px;touch-action:none}
+.prism .commands button {background:#112d48;isolation:isolate;overflow:hidden;flex:1;position:relative;display:grid;grid-template-columns:auto 1fr;grid-template-rows:1fr auto;gap:0 6px;min-height:72px;padding:8px 10px;touch-action:none}
 .prism .commands button.held {border-color:#fff2bf;box-shadow:inset 0 0 16px #f2b76e52}
 .prism .commands button[data-key=right] {margin-right:3%}
-.prism .commands button[data-key=attack],.prism .commands button[data-key=skill],.prism .commands button[data-key=core] {background:linear-gradient(0deg,#190f12 var(--cool),transparent var(--cool)),#543428;border-color:#ae7243}
+.prism .commands button[data-key=attack],.prism .commands button[data-key=skill],.prism .commands button[data-key=core] {background:#543428;--cool-ink:#190f12;border-color:#ae7243}
+.prism .commands button i {position:absolute;inset:0;z-index:-1;background:var(--cool-ink,#020915);transform-origin:bottom;pointer-events:none}
+.prism .commands button.linked {border-color:#7ff8ef;color:#9afff4}
+.prism .commands button.pending {border-color:#ffe7ab;color:#ffe7ab}
+.prism .commands button.held {outline:2px solid #ffecad;outline-offset:-3px}
 .prism .commands b {font-size:16px;white-space:nowrap}
+.prism .pf-timing {position:absolute;bottom:2%;left:50%;transform:translateX(-50%);background:#071526db;border-radius:4px;line-height:1.4;padding:.12em .8em;color:#ecfaff;font-size:clamp(10px,1.35cqw,20px);white-space:nowrap;font-variant-numeric:tabular-nums}
+.prism .pf-timing b {color:var(--gold);margin-left:.4em}
 .prism .commands small {min-height:1.4em;color:#ffdc9e;grid-column:1/-1;line-height:1.25em}
 .prism .duel kbd {color:#bddeee;border:1px solid #9fbcca70;padding:2px 5px;border-radius:3px;font:600 14px ui-monospace,monospace}
 .prism .lesson {text-align:center;color:#ffdda0;min-height:26px}

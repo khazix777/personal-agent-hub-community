@@ -2,6 +2,8 @@
 const STEP = 1 / 120
 const MIN_GAP = 154
 const DASH = 0.36
+export const RECOVERY = 0.21
+export const LINK_DELAY = 0.08
 const END = 1475
 const START = 125
 export const LIMIT = 90
@@ -14,7 +16,7 @@ const ATTUNEMENT = [0, 1, 2, 2, 0]
 const waves = [[1, 0], [0, 1], [4, 2], [2, 1], [3, 2], [4, 3], [0, 3], [2, 3], [4, 1]]
 
 type Side = 0 | 1
-type Strike = 'attack' | 'skill' | 'core'
+export type Strike = 'attack' | 'skill' | 'core'
 export type Input = Partial<Record<keyof typeof CD | 'guard' | 'left' | 'right', boolean>>
 export interface Build {
   kind: number
@@ -46,8 +48,11 @@ export interface Fighter extends Build {
   // Animation and recovery never run on a render clock.
   duration: number
   recovery: number
+  followThrough: 'attack' | 'skill'
+  link: '' | 'skill' | 'core'
   dashTime: number
   dashDir: number
+  threatened: boolean
   hurt: number
   braced: number
   parryLock: number
@@ -56,6 +61,7 @@ export interface Fighter extends Build {
   brain: Brain
 }
 export interface Effect {
+  strike?: Strike
   type: 'hit' | 'cast' | 'block' | 'dash' | 'swap' | 'combo' | 'phase' | 'miss'
   x: number
   from: number
@@ -80,6 +86,9 @@ interface Brain {
   guardHabit: number
   pressure: number
   observed: number
+  chain: number
+  memory: number
+  intercept: number
   cycle: number
   intent: Input
 }
@@ -101,9 +110,11 @@ function fighter(side: Side, build: Build, stage: number, squad: boolean): Fight
     cd: { attack: 0, skill: 0, core: 0, dash: 0, swap: 0 },
     guard: 100, shield: 0, element: -1, aura: 0, burn: 0, slow: 0, stun: 0,
     phase: 1, plan: ['追猎', '守阵', '游射', '迂回', '日蚀'][kind],
-    duration: 0, recovery: 0, dashTime: 0, dashDir: 0, hurt: 0, braced: 0,
+    duration: 0, recovery: 0, followThrough: 'attack', link: '',
+    dashTime: 0, dashDir: 0, threatened: false, hurt: 0, braced: 0,
     parryLock: 0, burnDamage: 0, charged: false,
-    brain: { think: 0, next: stage === 1 ? 1.7 : 0.8, guardHabit: 0, pressure: 0, observed: 0, cycle: 0, intent: {} },
+    brain: { think: 0, next: stage === 1 ? 1.7 : 0.8, guardHabit: 0, pressure: 0, observed: 0,
+      chain: 0, memory: 0, intercept: 0, cycle: 0, intent: {} },
   }
 }
 
@@ -150,6 +161,17 @@ function decide(stage: number, f: Fighter, seen: Visible, canTag: boolean): Inpu
   const guarding = seen.action === 'guard'
   mind.guardHabit = clamp(mind.guardHabit + STEP * (guarding ? 1 : -0.38), 3)
   mind.pressure = clamp(mind.pressure + STEP * (gap < 310 ? 1 : -0.55), 3)
+  // Learn from consecutive visible windups. A pause or a defensive beat
+  // breaks the pattern. Count each telegraph once, including the long ones.
+  if (stage >= 5) {
+    mind.memory = decrease(mind.memory)
+    mind.intercept = decrease(mind.intercept)
+    if (!mind.memory || guarding) mind.chain = 0
+    if (seen.casting && !mind.observed && gap <= seen.range) {
+      mind.chain = Math.min(3, mind.chain + 1)
+      mind.memory = 1.12
+    }
+  }
   mind.observed = seen.casting ? mind.observed + STEP : 0
   mind.next = decrease(mind.next)
   mind.think = decrease(mind.think)
@@ -172,6 +194,18 @@ function decide(stage: number, f: Fighter, seen: Visible, canTag: boolean): Inpu
   }
   const punishing = mind.guardHabit > 0.42 || guarding
   const near = mind.pressure > 0.6
+  // A practiced opponent can read a repeated jab a little earlier. It still
+  // needs a free stance and cannot cancel a committed attack to intercept.
+  if (mind.chain >= 3 && mind.observed >= 0.09 && gap <= seen.range &&
+      seen.casting !== 'skill' && f.guard > 28 && !f.parryLock) {
+    mind.chain = 0
+    mind.intercept = seen.windup + 0.04
+  }
+  if (mind.intercept) {
+    f.plan = '截断连击'
+    intent.guard = true
+    return intent
+  }
   const inDanger = gap <= seen.range && mind.observed >= (sentinel ? 0.08 : 0.16)
   if (inDanger && seen.casting === 'skill' && !cd.dash && seen.windup < 0.3 && (twin || near && stage >= 5 || stage > 9)) {
     f.plan = '避重击'
@@ -193,7 +227,8 @@ function decide(stage: number, f: Fighter, seen: Visible, canTag: boolean): Inpu
   const desired = bow ? 700 : REACH[kind] - 50
   intent.left = !wantSpace && gap > desired
   intent.right = wantSpace
-  f.plan = punishing ? '寻机破防' : wantSpace ? '拉开身位' : intent.left ? '压近' : bow ? '游射' : '伺机'
+  f.plan = mind.chain >= 2 && f.guard > 28 ? '预判连击'
+    : punishing ? '寻机破防' : wantSpace ? '拉开身位' : intent.left ? '压近' : bow ? '游射' : '伺机'
   if (mind.next) return intent
   const heavy = !cd.skill && gap <= HEAVY[kind]
   const core = !cd.core && gap <= CORE_REACH
@@ -212,6 +247,8 @@ function decide(stage: number, f: Fighter, seen: Visible, canTag: boolean): Inpu
 
 function cancel(f: Fighter) {
   f.casting = ''
+  f.link = ''
+  f.threatened = false
   f.range = f.windup = f.recovery = f.braced = f.dashTime = 0
 }
 
@@ -271,11 +308,10 @@ function impact(b: Battle, f: Fighter, target: Fighter, strike: Strike) {
   const gap = distance(f, target)
   const heavy = strike === 'skill'
   const normal = strike === 'attack'
-  const reachable = gap <= f.range
-  if (heavy && (f.kind === 0 || f.kind === 3)) {
-    move(f, target, direction(f) * Math.min(gap - MIN_GAP, f.range - REACH[f.kind]))
-  }
-  if (target.dashTime) {
+  const reachable = gap <= f.range + 1e-8
+  // A dash may have carried the defender outside a real attack. Walking out
+  // before pressing dash, however, is just a whiff and awards no cooldown.
+  if (target.dashTime && target.threatened) {
     if (!target.side) b.stats.dodges++
     if (target.gear === 2) {
       const reduction = (target.level + 1) / 2
@@ -285,7 +321,7 @@ function impact(b: Battle, f: Fighter, target: Fighter, strike: Strike) {
     emit(b, 'miss', f, target.x, '闪避')
     return
   }
-  if (!reachable) {
+  if (!reachable || target.dashTime) {
     emit(b, 'miss', f, target.x, '落空')
     return
   }
@@ -332,10 +368,17 @@ function impact(b: Battle, f: Fighter, target: Fighter, strike: Strike) {
   }
   const amount = damage(b, f, target, raw)
   if (normal && f.gear === 0) heal(f, amount * (f.level + 1) / 10)
+  if (!normal && amount && target.hp) {
+    const next = heavy ? 'core' : 'skill'
+    if (f.cd[next] < RECOVERY) f.link = next
+  }
   emit(b, 'hit', f, target.x, amount ? '−' + amount : '护盾', element)
 }
 
 function beginCast(b: Battle, f: Fighter, target: Fighter, strike: Strike, range: number) {
+  target.threatened = false
+  f.link = ''
+  f.recovery = 0
   f.casting = strike
   f.action = strike === 'attack' ? 'attack' : 'skill'
   f.range = range
@@ -346,6 +389,20 @@ function beginCast(b: Battle, f: Fighter, target: Fighter, strike: Strike, range
   f.cd[strike] = CD[strike] * (f.phase === 2 ? 0.78 : 1)
   const text = strike === 'attack' ? '普攻' : strike === 'core' ? '符核' : SKILLS[f.kind]
   emit(b, 'cast', f, target.x, text, skillElement(f, strike))
+  b.events[b.events.length - 1].strike = strike
+}
+
+// The lunge spends its extra reach progressively, keeping the telegraph's
+// far endpoint fixed. A blocked step is spent too, so contact is always melee.
+function advanceCast(f: Fighter, target: Fighter) {
+  const progress = 1 - f.windup / f.duration
+  f.progress = 0.58 * progress
+  if (f.casting !== 'skill' || (f.kind !== 0 && f.kind !== 3)) return
+  const t = clamp((progress - .32) / .64, 1)
+  const range = HEAVY[f.kind] - (HEAVY[f.kind] - REACH[f.kind]) * t * t * (3 - 2 * t)
+  const step = f.range - range
+  if (step > 0) move(f, target, direction(f) * step)
+  f.range = range
 }
 
 function swap(b: Battle, team: Fighter[]) {
@@ -376,6 +433,7 @@ function act(b: Battle, team: Fighter[], other: Fighter[], input: Input) {
   const axis = Number(!!input.right) - Number(!!input.left)
   if (input.dash && !f.cd.dash) {
     cancel(f)
+    f.threatened = !!target.casting && distance(f, target) <= target.range + 1e-8
     f.dashTime = DASH
     f.dashDir = axis || -direction(f)
     f.cd.dash = CD.dash
@@ -388,31 +446,38 @@ function act(b: Battle, team: Fighter[], other: Fighter[], input: Input) {
     return
   }
   if (f.casting) {
-    f.progress = 0.58 * (1 - f.windup / f.duration)
+    advanceCast(f, target)
     return
   }
   if (input.guard && f.guard > 1) {
     f.braced += STEP
     f.action = 'guard'
     f.progress = 1
-    f.recovery = 0
     return
   }
   if (f.braced) {
     f.braced = 0
     f.parryLock = Math.max(f.parryLock, 0.18)
   }
+  const gap = distance(f, target)
+  const speed = (f.side ? 234 + Math.min(136, b.stage * 12) : 350) * (f.slow ? 0.46 : 1)
   if (f.recovery) {
-    f.progress = 1 - 0.42 * f.recovery / 0.21
+    // Immediate blocks do not erase the strike's recovery. Only the matching
+    // follow-up after a landed spell can start during the remaining animation.
+    if (f.link && input[f.link] && !f.cd[f.link] && f.recovery <= RECOVERY - LINK_DELAY) {
+      const reach = f.link === 'core' ? CORE_REACH : HEAVY[f.kind]
+      if (gap <= reach) return beginCast(b, f, target, f.link, reach)
+    }
+    if (axis) move(f, target, axis * speed * STEP * .3)
+    f.action = f.followThrough
+    f.progress = 1 - 0.42 * f.recovery / RECOVERY
     return
   }
 
-  const gap = distance(f, target)
   if (input.core && !f.cd.core && gap <= CORE_REACH) return beginCast(b, f, target, 'core', CORE_REACH)
   if (input.skill && !f.cd.skill && gap <= HEAVY[f.kind]) return beginCast(b, f, target, 'skill', HEAVY[f.kind])
   if (input.attack && !f.cd.attack && gap <= REACH[f.kind]) return beginCast(b, f, target, 'attack', REACH[f.kind])
-  const speed = f.side ? 234 + Math.min(136, b.stage * 12) : 350
-  move(f, target, axis * speed * STEP * (f.slow ? 0.46 : 1))
+  move(f, target, axis * speed * STEP)
   f.action = f.hurt ? 'hurt' : axis ? 'move' : 'idle'
   f.progress = f.hurt ? 1 - f.hurt / 0.14 : 0
 }
@@ -427,6 +492,8 @@ function update(b: Battle, f: Fighter, enemy: Fighter) {
   f.windup = decrease(f.windup)
   f.dashTime = decrease(f.dashTime)
   f.recovery = decrease(f.recovery)
+  if (!f.recovery) f.link = ''
+  if (!f.dashTime) f.threatened = false
   f.parryLock = decrease(f.parryLock)
   f.stun = decrease(f.stun)
   f.hurt = decrease(f.hurt)
@@ -457,8 +524,11 @@ function resolve(b: Battle, f: Fighter, target: Fighter) {
   if (!f.casting || f.windup || !target.hp) return
   const strike = f.casting
   f.casting = ''
-  f.recovery = 0.21
+  f.recovery = RECOVERY
+  f.followThrough = strike === 'attack' ? 'attack' : 'skill'
+  const first = b.events.length
   impact(b, f, target, strike)
+  for (let i = first; i < b.events.length; i++) b.events[i].strike = strike
   f.range = 0
 }
 
@@ -474,7 +544,7 @@ function knockout(b: Battle) {
   return b.result !== 'playing'
 }
 
-export function tick(b: Battle, input: Input) {
+export function tick(b: Battle, input: Input, coach?: Input) {
   b.events.length = 0
   if (b.result !== 'playing') return
   b.time += STEP
@@ -484,7 +554,7 @@ export function tick(b: Battle, input: Input) {
   if (knockout(b)) return
 
   // Both sides commit before damage. A dash may cancel a windup at the cost of its CD.
-  const intent = decide(b.stage, right[0], telegraph(left[0]), right.length > 1 && right[1].hp > right[0].hp)
+  const intent = coach ?? decide(b.stage, right[0], telegraph(left[0]), right.length > 1 && right[1].hp > right[0].hp)
   const held = input.dash && b.dashHeld || input.swap && b.swapHeld
   act(b, left, right, held ? { ...input, dash: input.dash && !b.dashHeld, swap: input.swap && !b.swapHeld } : input)
   act(b, right, left, intent)

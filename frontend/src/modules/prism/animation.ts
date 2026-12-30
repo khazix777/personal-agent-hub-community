@@ -16,19 +16,28 @@ const strike=(progress:number,impact:number,last:number)=>
 export const heightScale=(kind:number)=>kind===4?169:153
 
 export class Animator {
-  private steps=new WeakMap<Fighter,{x:number,phase:number}>()
-  frame(f:Fighter,x:number,time:number,reduced:boolean,fall:number) {
-    const last=this.steps.get(f)
-    const dx=last?x-last.x:0
-    const action=f.hurt && !f.casting && f.hp && !f.dashTime && !f.braced?'hurt':f.action
+  private steps=new WeakMap<Fighter,{x:number,phase:number,moving:boolean}>()
+  frame(f:Fighter,x:number,time:number,reduced:boolean,fall:number,repaint=false) {
+    let step=this.steps.get(f)
+    if(!step) {
+      step={x,phase:0,moving:false}
+      this.steps.set(f,step)
+    }
+    const dx=x-step.x
+    if(!repaint || dx) step.moving=Math.abs(dx)>.01
+    step.x=x
+    // A hit still shows its damage effect, but cannot erase the contact pose,
+    // dodge or guard. A real stun explicitly selects the hurt clip.
+    const recoil=f.hurt && f.hp && !f.casting && !f.recovery && !f.dashTime && !f.braced
+    const action=recoil && f.action!=='guard' && f.action!=='dash'?'hurt':f.action
     const p=limit(f.progress)
     // The planted foot moves 1.18 m per stride in the IK clip. Reverse on retreat
     // and stop cycling at the arena boundary or if the opponent blocks a step.
-    const phase=action==='move'&&last?(last.phase+dx*(f.side?-1:1)/(1.18*heightScale(f.kind))+4)%1:0
-    this.steps.set(f,{x,phase})
+    const phase=action==='move'?step.phase+dx*(f.side?-1:1)/(1.18*heightScale(f.kind)):0
+    step.phase=phase-Math.floor(phase)
     switch(action) {
       case 'move':
-        return !reduced && Math.abs(dx)>.01 ? 6+Math.round(phase*10)%10 : 0
+        return !reduced && step.moving ? 6+Math.round(step.phase*10)%10 : 0
       case 'idle': return reduced?0:Math.floor(time*4)%6
       case 'attack': return 16+strike(p,6,11)
       case 'skill': return 28+strike(p,7,13)
