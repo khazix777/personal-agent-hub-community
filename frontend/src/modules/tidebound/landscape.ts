@@ -110,7 +110,7 @@ const common = `
 `
 // The matte, gradients and vertex palette are authored in display sRGB.
 // Apply the same color grade to every background layer before presentation.
-export const grade = `
+const grade = `
   vec3 dusk = mat3(0.62,0.40,0.17, 0.88,0.39,0.14, -0.35,0.05,0.43) * color;
   dusk += vec3(0.05,0.04,0.10);
   vec3 dawn = mat3(.47,.21,.09, .17,.38,.35, .10,.20,.56) * color;
@@ -266,7 +266,7 @@ export function createLandscape(scene: Scene) {
   const beams = [0xffe4ad,0xffb568,0xffd5dc].map(v => new Color(v))
   const blues = [0xd8f6ff,0xffe6de,0xbfc9ff].map(v => new Color(v))
   return {
-    land, sun, sky, fog, season, cull,
+    land, sun, sky, fog, cull,
     update(camera: PerspectiveCamera, t: number, zone: number, quality: number) {
       land.position.set(camera.position.x, 0, camera.position.z)
       const a = Math.floor(zone) % 3, b = (a + 1) % 3, w = zone % 1

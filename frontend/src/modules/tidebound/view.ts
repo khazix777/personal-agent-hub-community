@@ -2,7 +2,7 @@ import { corner } from './guide'
 import * as T from 'three'
 import { castings, lighterCastings, sandstone, type Casting } from './art'
 import { createRunner, createHunter, type Pose } from './figures'
-import { createLandscape, grade } from './landscape'
+import { createLandscape } from './landscape'
 import type { Run } from './run'
 import type { Profile } from './progress'
 
@@ -90,18 +90,12 @@ export function createView(canvas:HTMLCanvasElement) {
   const landscape=createLandscape(scene)
   renderer.info.autoReset=false
   const backdrop=new T.WebGLRenderTarget(1,1,{depthBuffer:true})
-  // Keep one ungraded distant pass on straight bridges in economy mode.
-  // Apply the live season and the distant parallax on the existing blit.
-  const ground = new T.PerspectiveCamera()
-  const lift = {value:0}
+  // Landscape shaders already write display RGB. Sample the untagged
+  // target verbatim, avoiding another colour-space conversion.
   const matte=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
-    uniforms:{frame:{value:backdrop.texture},season:landscape.season,lift},
-    vertexShader:'uniform float lift; varying vec2 at; void main(){at=uv+vec2(0.,lift);gl_Position=vec4(position.xy,1.,1.);}',
-    fragmentShader:`uniform sampler2D frame; uniform vec2 season; varying vec2 at;
-      void main(){
-        vec3 color=texture2D(frame,at).rgb;
-        ${grade}
-      }`,
+    uniforms:{frame:{value:backdrop.texture}},
+    vertexShader:'varying vec2 at; void main(){at=uv;gl_Position=vec4(position.xy,1.,1.);}',
+    fragmentShader:'uniform sampler2D frame; varying vec2 at; void main(){gl_FragColor=texture2D(frame,at);}',
     depthWrite:false
   }))
   matte.frustumCulled=false
@@ -368,31 +362,23 @@ export function createView(canvas:HTMLCanvasElement) {
     renderer.info.reset()
     const zone=run.distance/regionLength
     landscape.update(camera,time, Math.floor(zone)%3+smooth(clamp((zone%1-.72)/.28)),p.reduced?0:tier)
+    // Distant terrain follows the camera in X/Z. With a fixed projection on
+    // low, the same view is valid across a straight. Reuse only that distant
+    // pass. Always redraw the actual mesh during a bank or change in light.
     matte.visible=false
     landscape.land.visible=true
-    if(tier===0 && !sign && !bounce && !defeat) {
-      const key=[heading,canvas.width,canvas.height,camera.aspect].join('/')
-      // The ground-level camera for the bake is invariant even when the
-      // first draw on a new heading occurs mid-jump. Gameplay stays in 3D.
-      const pitch=Math.atan2(eye.y-aim.y,back+2.55)-Math.atan2(eye.y-aim.y+.01*run.height,back+2.55)
+    if(tier===0 && !sign && !bounce && !defeat && !run.height && zone%1<.72) {
+      const key=[heading,Math.floor(zone)%3,canvas.width,canvas.height,camera.aspect].join('/')
       if(key!==baked) {
-        ground.copy(camera)
-        ground.position.y-=run.height*.22
-        ground.rotateX(pitch)
-        ground.updateMatrixWorld()
-        landscape.cull(ground)
-        const season=landscape.season.value
-        landscape.season.value=[0,0]
+        landscape.cull(camera)
         stage.visible=false
         backdrop.setSize(canvas.width,canvas.height)
         renderer.setRenderTarget(backdrop)
-        renderer.render(scene,ground)
+        renderer.render(scene,camera)
         renderer.setRenderTarget(null)
         stage.visible=true
-        landscape.season.value=season
         baked=key
       }
-      lift.value=(run.height*.22/80-pitch)*camera.projectionMatrix.elements[5]*.5
       matte.visible=true
       landscape.land.visible=false
     } else landscape.cull(camera)
